@@ -26,14 +26,14 @@ nonisolated enum SpoolSortOption: String, SortOption, CaseIterable, Identifiable
 
     var label: String {
         switch self {
-        case .name: return "Name"
-        case .vendor: return "Manufacturer"
-        case .material: return "Material"
-        case .remainingWeight: return "Remaining Weight"
-        case .lastUsed: return "Last Used"
-        case .recent: return "Recent"
-        case .location: return "Location"
-        case .id: return "Spool ID"
+        case .name: return String(localized: "Name", comment: "Spool list sort option: by filament name.")
+        case .vendor: return String(localized: "Manufacturer", comment: "Spool list sort option: by manufacturer.")
+        case .material: return String(localized: "Material", comment: "Spool list sort option: by material.")
+        case .remainingWeight: return String(localized: "Remaining Weight", comment: "Spool list sort option: by remaining filament weight.")
+        case .lastUsed: return String(localized: "Last Used", comment: "Spool list sort option: by when the spool was last used.")
+        case .recent: return String(localized: "Recent", comment: "Spool list sort option: by most recent activity.")
+        case .location: return String(localized: "Location", comment: "Spool list sort option: by storage location.")
+        case .id: return String(localized: "Spool ID", comment: "Spool list sort option: by spool ID number.")
         }
     }
 

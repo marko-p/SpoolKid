@@ -106,8 +106,7 @@ struct MigrationFixView: View {
                     Text(label)
                         .font(.headline)
                 } footer: {
-                    Text("This is missing what the server needs before it can be uploaded. "
-                         + "The correction is saved to the item on this iPhone.")
+                    Text("This is missing what the server needs before it can be uploaded. The correction is saved to the item on this iPhone.", comment: "Footer of the Fix sheet in the migration review.")
                 }
 
                 if needs.contains(.name) {
@@ -164,9 +163,7 @@ struct MigrationFixView: View {
                         Text("Manufacturer")
                     } footer: {
                         if !manufacturers.isEmpty {
-                            Text("Includes the manufacturers already on "
-                                 + "\(backendName). Choosing one links to it — "
-                                 + "it won't be created twice.")
+                            Text("Includes the manufacturers already on \(backendName). Choosing one links to it — it won't be created twice.", comment: "Footer under the manufacturer name field in the migration Fix sheet. %@ is the backend name, such as Spoolman.")
                         }
                     }
                 }

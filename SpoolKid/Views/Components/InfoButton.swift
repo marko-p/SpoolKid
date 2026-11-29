@@ -40,7 +40,7 @@ struct InfoButton: View {
         // row one tap target and never fires (ScaleWeightRow, 2026-09-08).
         .buttonStyle(.borderless)
         .accessibilityLabel("About \(title)")
-        .popoverTip(introTip)
+        .tipPopover(introTip)
         .popover(isPresented: $isShowingInfo) {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(lines, id: \.self) { line in

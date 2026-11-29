@@ -4,6 +4,7 @@ final class TagIdentityExplanationUITests: XCTestCase {
     private func launch(_ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-disableVocabularyRefresh", "YES", "-disableMessages", "YES", "-has_completed_welcome", "YES", "-changelog_auto_show", "NO", "-support_opted_out", "YES"] + extra
+        app.pinEnglish()
         app.launch()
         return app
     }

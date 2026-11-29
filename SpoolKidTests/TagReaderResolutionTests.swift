@@ -125,14 +125,14 @@ private final class StubTransport: PrinterTransport {
     @Test func aRunFollowsTheResolvedReaderNotTheSelection() async throws {
         let printer = await printer(pluginReady: true)
         let store = try store()
-        let toolhead = TagReaderRun.start(.toolhead(0), purpose: .write(format: .openSpool), printer: printer, store: store)
+        let toolhead = try #require(TagReaderRun.starting(.toolhead(0), purpose: .write(format: .openSpool), printer: printer, store: store, deviceReadsNFC: true))
         #expect(toolhead.progressText == "Writing with RFID reader 1…")
         #expect(toolhead.offersOtherSide)
-        let dropped = TagReaderRun.start(.toolhead(0), purpose: .write(format: .openPrintTag), printer: printer, store: store)
+        let dropped = try #require(TagReaderRun.starting(.toolhead(0), purpose: .write(format: .openPrintTag), printer: printer, store: store, deviceReadsNFC: true))
         #expect(dropped.reader == .iPhone)
         #expect(dropped.progressText == nil)
         #expect(TagReaderRun.iPhone.progressText == nil)
-        let read = TagReaderRun.start(.toolhead(0), purpose: .read, printer: printer, store: store)
+        let read = try #require(TagReaderRun.starting(.toolhead(0), purpose: .read, printer: printer, store: store, deviceReadsNFC: true))
         #expect(read.progressText == "Reading from RFID reader 1…")
         #expect(!read.offersOtherSide)
     }

@@ -78,7 +78,9 @@ final class MigrationService: ObservableObject {
     /// The note for a row that uploaded but whose server id this iPhone could
     /// not save. The id stays pending, so a later save that succeeds keeps it;
     /// lost instead, the row reads as not uploaded and is offered again.
-    static let stampNotSavedNote = "It was uploaded, but this iPhone could not save that yet. If it never does, a later upload offers it again."
+    static var stampNotSavedNote: String {
+        String(localized: "It was uploaded, but this iPhone could not save that yet. If it never does, a later upload offers it again.", comment: "Migration result list: the reason shown for a row that uploaded but whose server ID this iPhone could not save.")
+    }
 
     private let context: ModelContext
     private let writer: any SpoolDataRepository
@@ -188,8 +190,7 @@ final class MigrationService: ObservableObject {
             localSpools = try unsyncedLocalSpools(using: localVendors)
         } catch {
             logger.error("Could not read local rows to migrate: \(error.localizedDescription)")
-            buildError = "The on-device Library could not be read, so there is nothing "
-                + "to migrate from yet. Try again — nothing has been changed or deleted."
+            buildError = String(localized: "The on-device Library could not be read, so there is nothing to migrate from yet. Try again — nothing has been changed or deleted.", comment: "Migration error when the on-device Library could not be read.")
             return nil
         }
 
@@ -233,7 +234,7 @@ final class MigrationService: ObservableObject {
                 notStored.append(MigrationFailure(label: label, reason: note))
             }
         }
-        let unreadableRow = "This item could not be read from the on-device Library."
+        let unreadableRow = String(localized: "This item could not be read from the on-device Library.", comment: "Migration result list: the reason shown for a row that could not be read.")
         // A row whose server id could not be saved still reads as not
         // uploaded, so it holds the wipe like any other note.
         func stamp<T: PersistentModel, C>(_ type: T.Type, _ item: MigrationItem<C>, serverId: Int) {
@@ -281,7 +282,7 @@ final class MigrationService: ObservableObject {
             let vendorLocalId = filament.vendor?.localId
             if let requiredVendorLocalId = vendorLocalId, vendorIdMap[requiredVendorLocalId] == nil {
                 skipped.append(MigrationFailure(
-                    label: item.label, reason: "Its manufacturer was not uploaded."
+                    label: item.label, reason: String(localized: "Its manufacturer was not uploaded.", comment: "Migration result list: the reason shown for a filament that was skipped because its manufacturer did not upload.")
                 ))
                 progress.done += 1
                 continue
@@ -322,7 +323,7 @@ final class MigrationService: ObservableObject {
             guard let filamentLocalId = spool.filament?.localId,
                   filamentIdMap[filamentLocalId] != nil else {
                 skipped.append(MigrationFailure(
-                    label: item.label, reason: "Its filament was not uploaded."
+                    label: item.label, reason: String(localized: "Its filament was not uploaded.", comment: "Migration result list: the reason shown for a spool that was skipped because its filament did not upload.")
                 ))
                 progress.done += 1
                 continue
@@ -348,7 +349,7 @@ final class MigrationService: ObservableObject {
                     // Outside Tag Links the facade refuses it (R13).
                     if merged != serverUIDs, !(await writer.setCardUIDs(spoolId: serverId, uids: merged)) {
                         let unlinked = merged.filter { !serverUIDs.contains($0) }
-                        let reason = "Tags \(unlinked.joined(separator: ", ")) were not linked to it."
+                        let reason = Self.tagsNotLinked(unlinked)
                         notStored.append(MigrationFailure(
                             label: item.label,
                             reason: [reason, writer.errorMessage].compactMap { $0 }.joined(separator: "\n")
@@ -359,7 +360,7 @@ final class MigrationService: ObservableObject {
                     // were not linked, so the row is kept.
                     notStored.append(MigrationFailure(
                         label: item.label,
-                        reason: "Tags \(localUIDs.joined(separator: ", ")) were not linked to it."
+                        reason: Self.tagsNotLinked(localUIDs)
                     ))
                 }
                 stamp(LocalSpool.self, item, serverId: serverId)
@@ -378,7 +379,7 @@ final class MigrationService: ObservableObject {
                     created += 1
                     noteNotStored(item.label)
                     if !tags.isEmpty, !(await writer.setCardUIDs(spoolId: createdSpool.id, uids: tags)) {
-                        let reason = "Tags \(tags.joined(separator: ", ")) were not linked to it."
+                        let reason = Self.tagsNotLinked(tags)
                         notStored.append(MigrationFailure(
                             label: item.label,
                             reason: [reason, writer.errorMessage].compactMap { $0 }.joined(separator: "\n")
@@ -497,7 +498,7 @@ final class MigrationService: ObservableObject {
             // by the planner's rule, so what is reused here is what the planner
             // will match there.
             guard let vendor = await ManufacturerName.resolve(name, in: local.vendors, create: { await local.addVendor(name: $0) }) else {
-                return local.errorMessage ?? "The manufacturer could not be created."
+                return local.errorMessage ?? String(localized: "The manufacturer could not be created.", comment: "Migration error when fixing up a filament's manufacturer.")
             }
             vendorLocalId = vendor.id
         }
@@ -509,7 +510,7 @@ final class MigrationService: ObservableObject {
             diameter: fix.diameter
         )
         guard await local.updateFilament(id: fix.localId, draft: draft) else {
-            return local.errorMessage ?? "The filament could not be updated."
+            return local.errorMessage ?? String(localized: "The filament could not be updated.", comment: "Migration error when fixing up a filament.")
         }
         return nil
     }
@@ -580,7 +581,11 @@ private extension MigrationService {
             return MigrationLocalSpool(
                 localId: spool.localId,
                 filamentLocalId: filament.localId,
-                filamentKey: key
+                filamentKey: key,
+                displayLabel: MigrationPlanner.displayLabel(
+                    manufacturer: filament.vendor?.name, name: filament.name, material: filament.material,
+                    diameter: filament.diameter, weight: filament.weight, fallbackID: filament.localId
+                )
             )
         }
     }
@@ -674,8 +679,8 @@ private extension MigrationService {
             switch await writer.linkFilamentTag(filamentId: serverId, uid: uid) {
             case .linked: continue
             case .failed(let message): reason = message
-            case .heldBySpool(let id): reason = "Tag \(uid) is linked to spool #\(id)."
-            case .heldByFilament(let id): reason = "Tag \(uid) is linked to filament #\(id)."
+            case .heldBySpool(let id): reason = String(localized: "Tag \(uid) is linked to spool #\(id).", comment: "Migration result list: why a filament's tag was not linked. %@ is the tag's ID; %lld is the spool's ID.")
+            case .heldByFilament(let id): reason = String(localized: "Tag \(uid) is linked to filament #\(id).", comment: "Migration result list: why a filament's tag was not linked. %@ is the tag's ID; %lld is the filament's ID.")
             }
             unlinked.append(uid)
             if !reasons.contains(reason) { reasons.append(reason) }
@@ -683,8 +688,12 @@ private extension MigrationService {
         guard !unlinked.isEmpty else { return nil }
         return MigrationFailure(
             label: label,
-            reason: (["Tags \(unlinked.joined(separator: ", ")) were not linked to it."] + reasons).joined(separator: "\n")
+            reason: ([Self.tagsNotLinked(unlinked)] + reasons).joined(separator: "\n")
         )
+    }
+
+    private static func tagsNotLinked(_ uids: [String]) -> String {
+        String(localized: "Tags \(uids.formatted(.list(type: .and, width: .narrow))) were not linked to it.", comment: "Migration result list: why tags did not come along. %@ is the tag IDs, such as '04AA, 04BB'.")
     }
 
     func filamentDraft(from filament: LocalFilament, vendorIdMap: [Int: Int]) -> FilamentDraft {

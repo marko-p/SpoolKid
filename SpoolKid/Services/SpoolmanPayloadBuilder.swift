@@ -52,7 +52,7 @@ enum SpoolmanPayloadBuilder {
             return .unchanged
         case .set(let value):
             guard let wire = TransmissionDistance.spoolmanWireValue(value, fieldType: fieldType) else {
-                return .refused("TD was not saved: this Spoolman's td field is \(fieldType), not a number.")
+                return .refused(String(localized: "TD was not saved: this Spoolman's td field is \(fieldType), not a number.", comment: "Note when saving a filament's transmission distance (TD) to Spoolman. %@ is the field type Spoolman reports, such as text. td is the field name; keep it. Spoolman is a product name."))
             }
             extra[TransmissionDistance.fieldKey] = wire
         case .setNil:
@@ -60,7 +60,7 @@ enum SpoolmanPayloadBuilder {
             // Probed 2026-11-02: `{}` is a no-op, and `"null"` / `""` are 400s
             // for a float field — no request removes the last extra key.
             guard !extra.isEmpty else {
-                return .refused("TD could not be cleared: Spoolman cannot remove a filament's last extra field.")
+                return .refused(String(localized: "TD could not be cleared: Spoolman cannot remove a filament's last extra field.", comment: "Note when clearing a filament's transmission distance (TD) in Spoolman. Spoolman is a product name."))
             }
         }
         return .extra(extra)
@@ -224,11 +224,10 @@ enum SpoolmanPayloadBuilder {
     ) -> String? {
         guard multiColorKeys(hexes: hexes, direction: direction).isEmpty else { return nil }
         if case .set = hexes {
-            return "The multi-colour list was not saved: Spoolman needs a direction to go with it."
+            return String(localized: "The multi-color list was not saved: Spoolman needs a direction to go with it.", comment: "Note when saving a multi-color filament to Spoolman. Spoolman is a product name.")
         }
         if case .set = direction {
-            return "The multi-colour direction was not saved: Spoolman only accepts one "
-                + "alongside a list of colours."
+            return String(localized: "The multi-color direction was not saved: Spoolman only accepts one alongside a list of colors.", comment: "Note when saving a multi-color filament to Spoolman. Spoolman is a product name.")
         }
         return nil
     }

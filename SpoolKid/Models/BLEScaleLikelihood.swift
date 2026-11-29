@@ -69,19 +69,19 @@ nonisolated enum BLEScaleHeuristic {
     static func rank(name: String, advertised: [String]) -> (BLEScaleLikelihood, String?) {
         let services = Set(advertised.map(short))
         if let match = services.intersection(weighing).sorted().first {
-            return (.likely, "advertises a weighing service (\(match))")
+            return (.likely, String(localized: "advertises a weighing service (\(match))", comment: "Hint under a device in the Bluetooth scale list. %@ is a short Bluetooth service code such as 181D; keep it as is."))
         }
         // Checked before the generic serial bridges, and above a name match,
         // because it promises more than "probably a scale" — it promises a
         // scale SpoolKid can already read.
         if services.intersection(aiLink).count >= 2 {
-            return (.likely, "looks like an AiLink scale — SpoolKid can read these")
+            return (.likely, String(localized: "looks like an AiLink scale — SpoolKid can read these", comment: "Hint under a device in the Bluetooth scale list. AiLink is a scale protocol name; do not translate it."))
         }
         if names.contains(where: name.lowercased().contains) {
-            return (.likely, "its name looks like a scale")
+            return (.likely, String(localized: "its name looks like a scale", comment: "Hint under a device in the Bluetooth scale list."))
         }
         if let match = services.intersection(serialBridges).sorted().first {
-            return (.possible, "speaks over \(match), which cheap scales use")
+            return (.possible, String(localized: "speaks over \(match), which cheap scales use", comment: "Hint under a device in the Bluetooth scale list. %@ is a short Bluetooth service code such as FFE0; keep it as is."))
         }
         return (.unlikely, nil)
     }

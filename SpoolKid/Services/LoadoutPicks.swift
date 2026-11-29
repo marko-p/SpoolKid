@@ -56,8 +56,8 @@ nonisolated struct LoadoutPicks: Codable, Equatable, Sendable {
 /// How a match reads.
 nonisolated enum LoadoutPlanText {
     static func label(deltaE: Double) -> String {
-        if deltaE < 2 { return "Looks the same" }
-        if deltaE < 5 { return "Close" }
-        return "Visible difference"
+        if deltaE < 2 { return String(localized: "Looks the same", comment: "Color Matching result: how close a spool's color is to the picked color; the difference is too small to see.") }
+        if deltaE < 5 { return String(localized: "Close (color match)", defaultValue: "Close", comment: "Color Matching result: how close a spool's color is to the picked color; a small difference. Not the Close button.") }
+        return String(localized: "Visible difference", comment: "Color Matching result: how close a spool's color is to the picked color; a difference you can see.")
     }
 }

@@ -72,7 +72,7 @@ struct OCRReviewView: View {
     }
 
     private var parsedNetWeightG: Double? {
-        Self.normalizedDouble(netWeightG)
+        Self.normalizedWeight(netWeightG)
     }
 
     static func buildScanResult(
@@ -84,7 +84,7 @@ struct OCRReviewView: View {
         subtype: String,
         netWeightG: String
     ) -> ScanResult {
-        let parsedNetWeightG = normalizedDouble(netWeightG)
+        let parsedNetWeightG = normalizedWeight(netWeightG)
         var normalizedTagData = tagData
         normalizedTagData.nominalNetWeight = parsedNetWeightG
 
@@ -107,7 +107,13 @@ struct OCRReviewView: View {
 
     private static func normalizedDouble(_ value: String) -> Double? {
         guard let trimmed = trimmedOrNil(value) else { return nil }
-        return Double(trimmed)
+        // A decimal pad types a comma in a comma-decimal language.
+        return Double(trimmed.replacingOccurrences(of: ",", with: "."))
+    }
+
+    /// Net weight goes through the one weight parser.
+    static func normalizedWeight(_ value: String) -> Double? {
+        SpoolWeightMath.parseWeight(value)
     }
     
     private var isValid: Bool {
@@ -123,7 +129,7 @@ struct OCRReviewView: View {
             colorHex: Self.trimmedOrNil(colorHex),
             serialNumber: Self.trimmedOrNil(serialNumber),
             diameterMM: Self.normalizedDouble(diameterMM),
-            netWeightG: Self.normalizedDouble(netWeightG).map { Int($0) },
+            netWeightG: Self.normalizedWeight(netWeightG).map { Int($0) },
             minNozzleTemp: Int(minNozzle),
             maxNozzleTemp: Int(maxNozzle),
             minBedTemp: Int(minBed),
@@ -195,7 +201,7 @@ struct OCRReviewView: View {
                     HStack {
                         Text("Color Hex")
                         Spacer()
-                        TextField("FFFFFF", text: $colorHex)
+                        TextField("", text: $colorHex, prompt: Text(verbatim: "FFFFFF"))
                             .multilineTextAlignment(.trailing)
                             .onChange(of: colorHex) { _, newHex in
                                 if let newColor = Color(hex: newHex), newColor.toHex() != color.toHex() {
@@ -212,7 +218,7 @@ struct OCRReviewView: View {
                         TextField("Min", text: $minNozzle)
                             .keyboardType(.numberPad)
                             .frame(width: 50)
-                        Text("-")
+                        Text(verbatim: "-")
                         TextField("Max", text: $maxNozzle)
                             .keyboardType(.numberPad)
                             .frame(width: 50)
@@ -223,7 +229,7 @@ struct OCRReviewView: View {
                         TextField("Min", text: $minBed)
                             .keyboardType(.numberPad)
                             .frame(width: 50)
-                        Text("-")
+                        Text(verbatim: "-")
                         TextField("Max", text: $maxBed)
                             .keyboardType(.numberPad)
                             .frame(width: 50)

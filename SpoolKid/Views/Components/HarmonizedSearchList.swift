@@ -156,8 +156,14 @@ struct HarmonizedSearchList<SelectionValue: Hashable, Content: View>: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .readableContentWidth()
+                // A drag puts the keyboard away, as iOS search screens do
+                // (issue #27). Only a user's drag: the list settling back to
+                // the top after a search collapses the rows above it is not
+                // one, so the focus handoff in `followFocus` is untouched.
+                .scrollDismissesKeyboard(.immediately)
                 .modifier(MinRowHeight(height: collapsesLeadingSections && leadingSections != nil ? 0 : compactRowHeight))
-                .navigationTitle(title)
+                .navigationTitle(Text(verbatim: title))
                 // `.large`, not `.automatic`: the fixed 144/94 thresholds assume a
                 // large title, and `.automatic` inherits the pushing screen's mode,
                 // so an inline root (the Library tab) would hand inline to every
@@ -382,7 +388,7 @@ struct HarmonizedSearchList<SelectionValue: Hashable, Content: View>: View {
                     // Not tappable once the search field has taken its place.
                     titleMenu.allowsHitTesting(progress < 0.5)
                 } else {
-                    Text(title)
+                    Text(verbatim: title)
                         .font(.headline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)

@@ -83,7 +83,7 @@ enum TagLinkService {
     ) async -> SaveOutcome {
         let normalized = SpoolMappingService.normalizeUID(uid)
         guard !normalized.isEmpty else {
-            return .notSaved("That tag has no readable ID, so it could not be mapped.")
+            return .notSaved(String(localized: "That tag has no readable ID, so it could not be mapped.", comment: "Error when linking a tag whose UID could not be read."))
         }
 
         // A tag belongs to one spool OR one location, never both. Checked here
@@ -138,7 +138,7 @@ enum TagLinkService {
             let releasedNow = await writeCardUIDs(
                 spoolId: holder.id,
                 uids: holder.writableCardUIDs.filter { $0 != normalized },
-                failureFallback: "\(holder.listTitle) could not be updated.",
+                failureFallback: String(localized: "\(holder.listTitle) could not be updated.", comment: "Error when moving a tag: the previous holder could not be updated. %@ is the spool's name."),
                 in: store
             )
             guard releasedNow.didWrite else {
@@ -156,7 +156,7 @@ enum TagLinkService {
             let attached = await writeCardUIDs(
                 spoolId: current.id,
                 uids: replacing ? [normalized] : current.writableCardUIDs + [normalized],
-                failureFallback: "The tag could not be mapped to this spool.",
+                failureFallback: String(localized: "The tag could not be mapped to this spool.", comment: "Error when linking a tag to a spool failed without a reason."),
                 in: store
             )
             guard attached.didWrite else {
@@ -184,7 +184,7 @@ enum TagLinkService {
                 let detached = await writeCardUIDs(
                     spoolId: other.id,
                     uids: other.writableCardUIDs.filter { $0 != normalized },
-                    failureFallback: "\(other.listTitle) could not be updated.",
+                    failureFallback: String(localized: "\(other.listTitle) could not be updated.", comment: "Error when moving a tag: another spool could not be updated. %@ is the spool's name."),
                     in: store
                 )
                 if !detached.didWrite {
@@ -225,7 +225,7 @@ enum TagLinkService {
         for entry in released {
             let outcome = await writeCardUIDs(
                 spoolId: entry.spool.id, uids: entry.previous,
-                failureFallback: "\(entry.spool.listTitle) could not be updated.", in: store
+                failureFallback: String(localized: "\(entry.spool.listTitle) could not be updated.", comment: "Error when moving several tags: a spool could not be updated. %@ is the spool's name."), in: store
             )
             if !outcome.didWrite { allRestored = false }
         }
@@ -261,17 +261,12 @@ enum TagLinkService {
         var sentences: [String] = []
         if !unclearedOwners.isEmpty {
             sentences.append(
-                "The tag is mapped to this spool, but it is still mapped to "
-                + unclearedOwners.joined(separator: ", ")
-                + ". Scan it again to finish moving it."
+                String(localized: "The tag is mapped to this spool, but it is still mapped to \(unclearedOwners.joined(separator: ", ")). Scan it again to finish moving it.", comment: "Note after moving a tag to a spool when a previous holder could not let go. %@ is the previous holders' names separated by commas.")
             )
         }
         if !undetachableOwners.isEmpty {
             sentences.append(
-                "The tag is mapped to this spool, but "
-                + undetachableOwners.joined(separator: ", ")
-                + " still holds it in FilaMan's own tag binding, which SpoolKid cannot change. "
-                + "Clear it in FilaMan to finish the move."
+                String(localized: "The tag is mapped to this spool, but \(undetachableOwners.joined(separator: ", ")) still holds it in FilaMan's own tag binding, which SpoolKid cannot change. Clear it in FilaMan to finish the move.", comment: "Note after moving a tag to a spool when FilaMan itself keeps it on another spool. %@ is the holders' names separated by commas.")
             )
         }
         guard !sentences.isEmpty else { return .saved }
@@ -290,8 +285,7 @@ enum TagLinkService {
         let normalized = SpoolMappingService.normalizeUID(uid)
         guard spool.undetachableCardUIDs.map(SpoolMappingService.normalizeUID).contains(normalized)
         else { return nil }
-        return "\(spool.listTitle) still holds this tag in FilaMan's own tag binding, which SpoolKid cannot change. "
-            + "Clear it in FilaMan to finish unlinking."
+        return String(localized: "\(spool.listTitle) still holds this tag in FilaMan's own tag binding, which SpoolKid cannot change. Clear it in FilaMan to finish unlinking.", comment: "Note after unlinking a tag when FilaMan itself still keeps it on the spool. %@ is the spool's name.")
     }
 
     /// Links a tag just scanned to a spool already chosen: the hub's Add
@@ -309,7 +303,7 @@ enum TagLinkService {
             let name = ScanResultHubView.resolvedLocationName(
                 for: payload, scannedUID: result.cardUID, registry: store.locationRegistry
             )
-            return "That tag labels \(name). A location tag can't also be a spool tag."
+            return String(localized: "That tag labels \(name). A location tag can't also be a spool tag.", comment: "Error when linking a scanned tag that labels a location. %@ is the location's name.")
         }
         guard let uid = result.cardUID else { return nil }
         return await assign(uid, to: spool, in: store, replacing: replacing).followUpNote
@@ -324,7 +318,7 @@ enum TagLinkService {
         let outcome = SaveOutcome.classify(
             didSave: didUnlink,
             message: store.errorMessage,
-            failureFallback: "The tag could not be unlinked from \(spool.listTitle)."
+            failureFallback: String(localized: "The tag could not be unlinked from \(spool.listTitle).", comment: "Error when unlinking a tag failed without a reason. %@ is the spool's name.")
         )
         return SaveOutcome.combinedNote([
             outcome.followUpNote,

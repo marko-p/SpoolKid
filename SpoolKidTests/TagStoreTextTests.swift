@@ -35,7 +35,7 @@ struct TagStoreTextTests {
         // Tag Links with no store: a server whose connection is not validated.
         let none = TagIdentityPolicy(mode: .tagLinks, linkTargets: [])
         #expect(TagStoreText.identityFooter(none, available: [], capabilities: .spoolman)
-            == "\(BackendCapabilities.spoolman.storageNoun.localizedCapitalized) can't keep tag links yet, so SpoolKid writes neither a spool ID nor a link here. ACE tags still carry the spool's ID in their SKU.")
+            == "\(BackendCapabilities.spoolman.displayName) can't keep tag links yet, so SpoolKid writes neither a spool ID nor a link here. ACE tags still carry the spool's ID in their SKU.")
 
         #expect(TagStoreText.identityFooter(.init(mode: .spoolID, linkTargets: []), available: bothStores, capabilities: .spoolman)
             == "SpoolKid writes the spool's ID onto each tag it writes, and a tag's spool ID identifies its spool. Existing tag links are still read.")

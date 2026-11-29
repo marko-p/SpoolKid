@@ -47,12 +47,12 @@ extension HubMenuItemID {
 
     var title: String {
         switch self {
-        case .writeSpoolID: return "Write Spool ID to Tag"
-        case .writeSpoolDataOntoTag: return "Write a Spool's Data onto This Tag"
-        case .cloneTag: return "Clone Tag"
-        case .inspectTag: return "Inspect Tag"
-        case .emptyTag: return "Empty This Tag…"
-        case .reviewScannedData: return "Review Scanned Data"
+        case .writeSpoolID: return String(localized: "Write Spool ID to Tag", comment: "Item in the Scan Result ⋯ menu: write the spool ID onto the scanned tag.")
+        case .writeSpoolDataOntoTag: return String(localized: "Write a Spool's Data onto This Tag", comment: "Item in the Scan Result ⋯ menu: choose a spool and write its data onto the scanned tag.")
+        case .cloneTag: return String(localized: "Clone Tag", comment: "Item in the Scan Result ⋯ menu: copy this tag byte for byte onto another tag.")
+        case .inspectTag: return String(localized: "Inspect Tag", comment: "Item in the Scan Result ⋯ menu: open the tag inspector.")
+        case .emptyTag: return String(localized: "Empty This Tag…", comment: "Item in the Scan Result ⋯ menu: erase everything written on the tag.")
+        case .reviewScannedData: return String(localized: "Review Scanned Data", comment: "Item in the Scan Result ⋯ menu: open the scanned label text for review.")
         }
     }
 
@@ -91,9 +91,9 @@ nonisolated struct HubSection: Equatable, Sendable {
 
 struct HubActionPlan: Equatable {
     /// Tiles every screen draws the same way, wherever they appear.
-    static let createTile = HubAction(id: .createNewSpool, title: "Create New Spool", systemImage: "plus", isPrimary: true)
-    static let transferTile = HubAction(id: .transferTag, title: "Transfer Tag", systemImage: "arrow.left.arrow.right")
-    static let unlinkTile = HubAction(id: .unlink, title: "Unlink", systemImage: "xmark.circle")
+    static let createTile = HubAction(id: .createNewSpool, title: String(localized: "Create New Spool", comment: "Action tile on the Scan Result screen: create a new spool."), systemImage: "plus", isPrimary: true)
+    static let transferTile = HubAction(id: .transferTag, title: String(localized: "Transfer Tag", comment: "Action tile on the Scan Result screen: move this tag to another spool or filament."), systemImage: "arrow.left.arrow.right")
+    static let unlinkTile = HubAction(id: .unlink, title: String(localized: "Unlink", comment: "Action tile on the Scan Result screen: remove this tag's link to its spool or filament."), systemImage: "xmark.circle")
 
     var spoolSection: HubSection?
     var filamentSection: HubSection?
@@ -112,12 +112,15 @@ struct HubActionPlan: Equatable {
         let offersErase: Bool
         let offersScanReview: Bool
         var offersInspect = false
+        /// Add Another Tag reads the second tag with the device's own NFC, so
+        /// a device without it never offers the tile (no dead buttons).
+        var deviceReadsNFC = true
         /// The catalogue the backend reads, as the search tile names it.
         var catalogName = "SpoolmanDB"
     }
 
     static func make(_ input: Input) -> HubActionPlan {
-        let linkTag = HubAction(id: .linkTag, title: "Link Tag…", systemImage: "link")
+        let linkTag = HubAction(id: .linkTag, title: String(localized: "Link Tag…", comment: "Action tile on the Scan Result screen: link this tag to a spool or filament."), systemImage: "link")
         // Creating links follows the mode; Unlink never does (links are read
         // in every mode, so a wrong one must stay removable). Spec §2.
         let offersLinkTag = input.identity.writesLinks && input.linkState.offersLinkTag
@@ -149,10 +152,10 @@ struct HubActionPlan: Equatable {
                     if case .mapped(_, true) = input.linkState {
                         tiles.append(transferTile)
                     }
-                    if case .scanSecondTag(let enabled) = input.secondTagState {
+                    if input.deviceReadsNFC, case .scanSecondTag(let enabled) = input.secondTagState {
                         tiles.append(HubAction(
                             id: .addAnotherTag,
-                            title: input.isSecondTagScanning ? "Scanning…" : "Add Another Tag",
+                            title: input.isSecondTagScanning ? String(localized: "Scanning…", comment: "Action tile on the Scan Result screen while a second tag is being read.") : String(localized: "Add Another Tag", comment: "Action tile on the Scan Result screen: link one more tag to this spool."),
                             systemImage: "wave.3.right",
                             isEnabled: enabled
                         ))
@@ -168,7 +171,7 @@ struct HubActionPlan: Equatable {
                 if input.linkState.unlinkSpoolID != nil { tiles.append(unlink) }
                 menu.append(.writeSpoolDataOntoTag)
             }
-            tiles.append(HubAction(id: .weigh, title: "Weigh", systemImage: "scalemass"))
+            tiles.append(HubAction(id: .weigh, title: String(localized: "Weigh", comment: "Action tile on the Scan Result screen: weigh the spool on a scale."), systemImage: "scalemass"))
             return HubActionPlan(
                 spoolSection: HubSection(kind: .spool, tiles: tiles),
                 filamentSection: HubSection(kind: .filament, tiles: [create], showsSourceSwitch: tagData != nil),
@@ -185,10 +188,10 @@ struct HubActionPlan: Equatable {
             }
             var tiles = [create]
             tiles.append(input.workingFilamentId != nil
-                ? HubAction(id: .spoolsWithFilament, title: "Spools with This Filament", systemImage: "shippingbox")
-                : HubAction(id: .searchSpoolmanDB, title: "Search \(input.catalogName)", systemImage: "magnifyingglass"))
+                ? HubAction(id: .spoolsWithFilament, title: String(localized: "Spools with This Filament", comment: "Action tile on the Scan Result screen: list the spools of this filament."), systemImage: "shippingbox")
+                : HubAction(id: .searchSpoolmanDB, title: String(localized: "Search \(input.catalogName)", comment: "Action tile on the Scan Result screen: search a filament catalogue. %@ is the catalogue name, such as SpoolmanDB."), systemImage: "magnifyingglass"))
             if input.hasAdoptedFilament {
-                tiles.append(HubAction(id: .revertToTagData, title: "Revert to Tag Data", systemImage: "arrow.uturn.backward"))
+                tiles.append(HubAction(id: .revertToTagData, title: String(localized: "Revert to Tag Data", comment: "Action tile on the Scan Result screen: show the values from the tag again."), systemImage: "arrow.uturn.backward"))
             }
             // Review Scanned Data is offered only here because every OCR scan
             // resolves to `.filament` (no UID).
@@ -228,7 +231,7 @@ struct HubActionPlan: Equatable {
         nameBelowDescriptor: Bool
     ) -> (headline: String, secondary: String?) {
         let descriptor = [
-            spool.filament.vendor?.name ?? tagData?.brand ?? "Generic",
+            spool.filament.vendor?.name ?? tagData?.brand ?? String(localized: "Generic", comment: "Stands in for the brand on a Scan Result row when neither the spool nor the tag names one."),
             spool.filament.material ?? tagData?.material ?? "PLA",
             spool.filament.variant,
         ]
@@ -238,7 +241,7 @@ struct HubActionPlan: Equatable {
         if nameBelowDescriptor {
             return (descriptor, name)
         }
-        return (name ?? tagData?.displayName ?? "Unknown Filament", descriptor)
+        return (name ?? tagData?.displayName ?? String(localized: "Unknown Filament", comment: "Stands in for the filament name on a Scan Result row when nothing names it."), descriptor)
     }
 
     // MARK: - Row text
@@ -247,13 +250,13 @@ struct HubActionPlan: Equatable {
     /// how many tags the spool holds or that the scanned tag is not one of them.
     static func spoolRowSubtitle(spool: Spool, scannedUID: String?, isLinked: Bool) -> String {
         var parts: [String] = []
-        if let remaining = spool.remainingWeight { parts.append("\(Int(remaining)) g left") }
+        if let remaining = spool.remainingWeight { parts.append(String(localized: "\(Int(remaining)) g left", comment: "Second line of a spool row on the Scan Result screen. %lld is the remaining weight in grams.")) }
         if let location = spool.location, !location.isEmpty { parts.append(location) }
         if scannedUID == nil || isLinked {
             let count = spool.mappedCardUIDs.count
-            if count > 0 { parts.append(count == 1 ? "1 tag" : "\(count) tags") }
+            if count > 0 { parts.append(String(localized: "\(count) tags", comment: "Part of the second line of a spool row on the Scan Result screen: how many tags the spool holds. %lld is the count; the catalog has plural forms.")) }
         } else {
-            parts.append("this tag isn't linked")
+            parts.append(String(localized: "this tag isn't linked", comment: "Part of the second line of a spool row: the scanned tag is not linked to this spool."))
         }
         return parts.joined(separator: " · ")
     }
@@ -266,12 +269,12 @@ struct HubActionPlan: Equatable {
         let spoolID: Int
         switch linkState {
         case .notLinked:
-            return "No spool uses this tag"
+            return String(localized: "No spool uses this tag", comment: "Title of the Spool row on the Scan Result screen when no spool holds the tag.")
         case .mapped(let id, _), .ledger(let id):
             spoolID = id
         }
-        guard let spool = spools.first(where: { $0.id == spoolID }) else { return "Linked to a spool" }
-        return "Linked to \(spool.listTitle)"
+        guard let spool = spools.first(where: { $0.id == spoolID }) else { return String(localized: "Linked to a spool", comment: "Title of the Spool row on the Scan Result screen when the spool that holds the tag is not in the list.") }
+        return String(localized: "Linked to \(spool.listTitle)", comment: "Title of the Spool row on the Scan Result screen. %@ is the spool's name.")
     }
 
     /// D8: the tag disagrees with the backend on material, colour or brand.
@@ -320,45 +323,45 @@ struct HubActionPlan: Equatable {
         var lines = section.tiles.map { tile -> String in
             switch tile.id {
             case .weigh:
-                return "Weigh — Update this spool's remaining weight from your scale."
+                return String(localized: "Weigh — Update this spool's remaining weight from your scale.", comment: "Explanation of the Weigh tile in the (i) popover of the Scan Result screen. Weigh is the tile name; the part after the dash is its description.")
             case .transferTag:
                 return offersFilamentTargets
-                    ? "Transfer Tag — Move this tag to another spool or a filament. You choose which of this spool's tags move."
-                    : "Transfer Tag — Move this tag to another spool. You choose which of this spool's tags move."
+                    ? String(localized: "Transfer Tag — Move this tag to another spool or a filament. You choose which of this spool's tags move.", comment: "Explanation of the Transfer Tag tile in the (i) popover of the Scan Result screen.")
+                    : String(localized: "Transfer Tag — Move this tag to another spool. You choose which of this spool's tags move.", comment: "Explanation of the Transfer Tag tile in the (i) popover of the Scan Result screen.")
             case .unlink:
-                return "Unlink — Remove this tag from \(unlinkTargetTitle ?? "its spool") in \(backendName). Nothing on the tag is erased."
+                return String(localized: "Unlink — Remove this tag from \(unlinkTargetTitle ?? "its spool") in \(backendName). Nothing on the tag is erased.", comment: "Explanation of the Unlink tile in the (i) popover. First %@ is the spool's name, second %@ is the backend's name.")
             case .linkTag:
                 return offersFilamentTargets
-                    ? "Link Tag — Record this tag against a spool or a filament in \(backendName). The tag itself is not written to."
-                    : "Link Tag — Record this tag against a spool in \(backendName). The tag itself is not written to."
+                    ? String(localized: "Link Tag — Record this tag against a spool or a filament in \(backendName). The tag itself is not written to.", comment: "Explanation of the Link Tag tile in the (i) popover. %@ is the backend's name.")
+                    : String(localized: "Link Tag — Record this tag against a spool in \(backendName). The tag itself is not written to.", comment: "Explanation of the Link Tag tile in the (i) popover. %@ is the backend's name.")
             case .addAnotherTag:
-                return "Add Another Tag — Link one more tag to this spool, for example the one on its other side."
+                return String(localized: "Add Another Tag — Link one more tag to this spool, for example the one on its other side.", comment: "Explanation of the Add Another Tag tile in the (i) popover.")
             case .createNewSpool:
                 return section.kind == .spool
-                    ? "Create New Spool — Create a spool and link this tag to it."
-                    : "Create New Spool — Create a spool of this filament. If this tag belongs to a spool, you choose which tags move to the new one."
+                    ? String(localized: "Create New Spool — Create a spool and link this tag to it.", comment: "Explanation of the Create New Spool tile in the Spool section (i) popover.")
+                    : String(localized: "Create New Spool — Create a spool of this filament. If this tag belongs to a spool, you choose which tags move to the new one.", comment: "Explanation of the Create New Spool tile in the Filament section (i) popover.")
             case .spoolsWithFilament:
-                return "Spools with This Filament — List the spools in \(backendName) that use this filament."
+                return String(localized: "Spools with This Filament — List the spools in \(backendName) that use this filament.", comment: "Explanation of the Spools with This Filament tile in the (i) popover. %@ is the backend's name.")
             case .searchSpoolmanDB:
-                return "Search \(catalogName) — Find this filament in the \(catalogName) catalogue and start a spool from it."
+                return String(localized: "Search \(catalogName) — Find this filament in the \(catalogName) catalogue and start a spool from it.", comment: "Explanation of the catalogue search tile in the (i) popover. Both %@ are the catalogue name, such as SpoolmanDB.")
             case .revertToTagData:
-                return "Revert to Tag Data — Show the tag's values again. The filament you saved stays in \(backendName)."
+                return String(localized: "Revert to Tag Data — Show the tag's values again. The filament you saved stays in \(backendName).", comment: "Explanation of the Revert to Tag Data tile in the (i) popover. %@ is the backend's name.")
             case .writeTag:
-                return "Write Tag — Write this spool onto a tag."
+                return String(localized: "Write Tag — Write this spool onto a tag.", comment: "Explanation of the Write Tag tile on the Spool page.")
             case .setLocation:
-                return "Location — Put this spool on a shelf, by scanning its location tag or choosing from the list."
+                return String(localized: "Location — Put this spool on a shelf, by scanning its location tag or choosing from the list.", comment: "Explanation of the Location tile on the Spool page.")
             }
         }
         if section.showsSourceSwitch {
-            lines.append("Tag / \(backendName) — Switch between what the tag says and what \(backendName) has. \"Tag differs\" means the material, colour or brand disagree.")
+            lines.append(String(localized: "Tag / \(backendName) — Switch between what the tag says and what \(backendName) has. \"Tag differs\" means the material, color or brand disagree.", comment: "Explanation of the Tag / backend switch in the (i) popover. Both %@ are the backend's name."))
         }
         switch section.kind {
         case .spool:
-            if spoolTitle != nil { lines.append("Tap the spool to edit it.") }
+            if spoolTitle != nil { lines.append(String(localized: "Tap the spool to edit it.", comment: "Last line of the Spool section (i) popover.")) }
         case .filament:
             lines.append(filamentRowCreates
-                ? "Tap the filament to save it to \(backendName)."
-                : "Tap the filament to edit it.")
+                ? String(localized: "Tap the filament to save it to \(backendName).", comment: "Last line of the Filament section (i) popover when tapping creates the filament. %@ is the backend's name.")
+                : String(localized: "Tap the filament to edit it.", comment: "Last line of the Filament section (i) popover."))
         }
         return lines
     }
@@ -378,22 +381,22 @@ struct HubActionPlan: Equatable {
     static func filamentTagInfoLines(
         for section: HubSection, filamentTitle: String, backendName: String, offersFilamentTargets: Bool = false
     ) -> [String] {
-        var lines = ["This tag identifies this filament."]
+        var lines = [String(localized: "This tag identifies this filament.", comment: "First line of the (i) popover of a tag that is linked to a filament.")]
         for tile in section.tiles {
             switch tile.id {
             case .createNewSpool:
-                lines.append("Create New Spool — Create a spool of this filament. The tag stays with the filament.")
+                lines.append(String(localized: "Create New Spool — Create a spool of this filament. The tag stays with the filament.", comment: "Explanation of the Create New Spool tile in the (i) popover of a tag linked to a filament."))
             case .transferTag:
                 lines.append(offersFilamentTargets
-                    ? "Transfer Tag — Move this tag from the filament to a spool or another filament."
-                    : "Transfer Tag — Move this tag from the filament to a spool.")
+                    ? String(localized: "Transfer Tag — Move this tag from the filament to a spool or another filament.", comment: "Explanation of the Transfer Tag tile in the (i) popover of a tag linked to a filament.")
+                    : String(localized: "Transfer Tag — Move this tag from the filament to a spool.", comment: "Explanation of the Transfer Tag tile in the (i) popover of a tag linked to a filament."))
             case .unlink:
-                lines.append("Unlink — Remove this tag from \(filamentTitle) in \(backendName). Nothing on the tag is erased.")
+                lines.append(String(localized: "Unlink — Remove this tag from \(filamentTitle) in \(backendName). Nothing on the tag is erased.", comment: "Explanation of the Unlink tile in the (i) popover of a tag linked to a filament. First %@ is the filament's name, second %@ is the backend's name."))
             default:
                 break
             }
         }
-        lines.append("Tap the filament to edit it, or a spool below to edit that spool.")
+        lines.append(String(localized: "Tap the filament to edit it, or a spool below to edit that spool.", comment: "Last line of the (i) popover of a tag linked to a filament."))
         return lines
     }
 
@@ -404,12 +407,12 @@ struct HubActionPlan: Equatable {
     ) -> String? {
         switch source {
         // Any link: `card_uids`, Spoolman Tags or the Library's Tags.
-        case .spoolLinkMapping: return "found by its tag link"
-        case .embeddedSpoolID: return "found by the spool ID on the tag"
-        case .onDeviceLedger: return "found only by this iPhone's record of this tag, not linked on \(backendName)"
-        case .spoolIDMigration: return "linked using the spool ID on the tag"
-        case .backendLabel: return "found by its printed label"
-        case .manualChoice: return "spool chosen by you"
+        case .spoolLinkMapping: return String(localized: "found by its tag link", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment joined with other parts by a separator.")
+        case .embeddedSpoolID: return String(localized: "found by the spool ID on the tag", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")
+        case .onDeviceLedger: return String(localized: "found only by this iPhone's record of this tag, not linked on \(backendName)", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment. %@ is the backend's name.")
+        case .spoolIDMigration: return String(localized: "linked using the spool ID on the tag", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")
+        case .backendLabel: return String(localized: "found by its printed label", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")
+        case .manualChoice: return String(localized: "spool chosen by you", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")
         case .heuristicMatch, nil: return nil
         }
     }

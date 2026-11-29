@@ -39,7 +39,7 @@ enum LoadoutSpools {
 
 struct LoadoutPlannerView: View {
     /// Where the colors come from when the screen is opened from a shortcut.
-    enum Start: Hashable {
+    nonisolated enum Start: Hashable {
         case camera
         case photo(PhotosPickerItem)
     }
@@ -85,6 +85,7 @@ struct LoadoutPlannerView: View {
                 Text(problem).font(.body).foregroundStyle(.red)
             }
         }
+        .readableContentWidth()
         .navigationTitle("Color Matching")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $planning) {
@@ -138,14 +139,19 @@ struct LoadoutPlannerView: View {
                 Button("Suggest Colors") { suggest() }
             }
             Button { choosingPhoto = true } label: {
-                Label(image == nil ? "Choose a Photo" : "Choose Another Photo", systemImage: "photo")
+                Label(
+                    image == nil
+                        ? String(localized: "Choose a Photo", comment: "Color Matching button: pick a photo to read colors from.")
+                        : String(localized: "Choose Another Photo", comment: "Color Matching button: replace the photo."),
+                    systemImage: "photo"
+                )
             }
         } header: {
             Text("Pick Colors From")
         } footer: {
             Text(image == nil
-                 ? "Colors are read as the photo shows them, with no white balance correction."
-                 : "Tap the picture to pick a color. Tap a number to remove its color.")
+                 ? String(localized: "Colors are read as the photo shows them, with no white balance correction.", comment: "Color Matching: footer before a photo is chosen.")
+                 : String(localized: "Tap the picture to pick a color. Tap a number to remove its color.", comment: "Color Matching: footer once a photo is shown."))
         }
     }
 
@@ -189,10 +195,14 @@ struct LoadoutPlannerView: View {
         }
     }
 
+    private static var unreadablePicture: String {
+        String(localized: "This picture can't be read.", comment: "Color Matching error: the chosen photo could not be decoded.")
+    }
+
     private func tapped(_ point: CGPoint) {
         guard let hex = planner?.color(at: point) else { return }
         let added = picks.add(hex: hex, point: .init(x: point.x, y: point.y))
-        problem = added ? nil : "\(LoadoutPicks.cap) colors is the most you can pick."
+        problem = added ? nil : String(localized: "\(LoadoutPicks.cap) colors is the most you can pick.", comment: "Color Matching error. %lld is the most colors that can be picked from a photo.")
     }
 
     private func suggest() {
@@ -202,13 +212,13 @@ struct LoadoutPlannerView: View {
     }
 
     private var removingTitle: String {
-        guard let removing, let index = picks.picks.firstIndex(where: { $0.id == removing.id }) else { return "Remove Color" }
-        return "Remove Color \(index + 1)?"
+        guard let removing, let index = picks.picks.firstIndex(where: { $0.id == removing.id }) else { return String(localized: "Remove Color", comment: "Color Matching: title of the confirmation for removing a picked color.") }
+        return String(localized: "Remove Color \(index + 1)?", comment: "Color Matching: title of the confirmation for removing a picked color. %lld is the number on the color's marker.")
     }
 
     private func use(_ photo: UIImage) {
         guard let read = PlannerImage(image: photo) else {
-            problem = "This picture can't be read."
+            problem = Self.unreadablePicture
             return
         }
         image = photo
@@ -224,7 +234,7 @@ struct LoadoutPlannerView: View {
             if let data = try? await item.loadTransferable(type: Data.self), let photo = UIImage(data: data) {
                 use(photo)
             } else {
-                problem = "This picture can't be read."
+                problem = Self.unreadablePicture
             }
         }
     }
@@ -271,7 +281,7 @@ private struct PlannerImageView: View {
                                         .contentShape(Circle())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("Color \(index + 1), \(pick.hex)")
+                                .accessibilityLabel(Text("Color \(index + 1), \(pick.hex)", comment: "VoiceOver label of a numbered marker on the photo. %lld is the marker's number; %@ is the picked color's hex code."))
                                 .accessibilityHint("Asks to remove this color.")
                                 .position(x: point.x * proxy.size.width, y: point.y * proxy.size.height)
                             }

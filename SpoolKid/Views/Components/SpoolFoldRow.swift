@@ -43,7 +43,9 @@ struct SpoolFoldRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Self.accessibilityLabel(for: fold))
         // The chevron is hidden, so the state is announced on the button itself.
-        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+        .accessibilityValue(isExpanded
+            ? String(localized: "Expanded", comment: "VoiceOver value of a folded group of identical unused spools while it shows its spools.")
+            : String(localized: "Collapsed", comment: "VoiceOver value of a folded group of identical unused spools while it hides its spools."))
     }
 
     private var countLine: some View {
@@ -66,12 +68,14 @@ struct SpoolFoldRow: View {
     /// is never unknown for a fold (`SpoolListGrouping` only folds spools with a
     /// weight basis), so the "each" phrase is always true.
     static func label(for fold: SpoolFold) -> String {
-        "\(fold.spools.count) unused · \(SpoolUsage.weightText(fold.basis)) each"
+        let weight = SpoolUsage.weightText(fold.basis)
+        return String(localized: "\(fold.spools.count) unused · \(weight) each", comment: "Row that folds identical unused spools. %lld is how many spools, %@ is the weight each started with, such as \"1 kg\".")
     }
 
     /// What VoiceOver reads: the count and the weight each spool started with,
     /// spelled out. "·" is a symbol a screen reader would stumble over.
     static func accessibilityLabel(for fold: SpoolFold) -> String {
-        "\(fold.spools.count) unused spools, \(SpoolUsage.spokenWeight(fold.basis)) each"
+        let weight = SpoolUsage.spokenWeight(fold.basis)
+        return String(localized: "\(fold.spools.count) unused spools, \(weight) each", comment: "VoiceOver label of a row that folds identical unused spools. %lld is how many spools, %@ is the weight each started with, spelled out such as \"1 kilogram\".")
     }
 }

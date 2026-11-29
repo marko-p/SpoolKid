@@ -22,6 +22,8 @@ import SwiftUI
 struct LocationAssignmentView: View {
     @EnvironmentObject private var store: SpoolDataStore
     @Environment(\.dismiss) private var dismiss
+    /// Both scan buttons take the device's own NFC; the pick buttons stay.
+    @Environment(\.readerAvailability) private var readers
 
     var initialLocationName: String? = nil
 
@@ -58,24 +60,24 @@ struct LocationAssignmentView: View {
                 .accessibilityIdentifier("assignment.status")
 
             slotCard(
-                title: "Spool",
+                title: LocalizedStringResource("Spool", comment: "Heading of the spool slot in the location assignment sheet."),
                 systemImage: "circle.dashed",
                 filled: state.spool?.label,
                 isScanning: state.scanning == .spool,
-                scanTitle: "Scan Spool Tag",
-                pickTitle: "Choose a Spool",
+                scanTitle: LocalizedStringResource("Scan Spool Tag", comment: "Button in the spool slot of the location assignment sheet that scans a spool tag."),
+                pickTitle: LocalizedStringResource("Choose a Spool", comment: "Button in the spool slot of the location assignment sheet that opens the spool list."),
                 onScan: { beginScan(.spool) },
                 onPick: { pickerLinkUID = nil; showSpoolPicker = true },
                 onClear: { LocationAssignmentState.reduce(&state, .clearedSpool) }
             )
 
             slotCard(
-                title: "Location",
+                title: LocalizedStringResource("Location", comment: "Heading of the location slot in the location assignment sheet."),
                 systemImage: "mappin.and.ellipse",
                 filled: state.location?.name,
                 isScanning: state.scanning == .location,
-                scanTitle: "Scan Location Tag",
-                pickTitle: "Choose a Location",
+                scanTitle: LocalizedStringResource("Scan Location Tag", comment: "Button in the location slot of the location assignment sheet that scans a location tag."),
+                pickTitle: LocalizedStringResource("Choose a Location", comment: "Button in the location slot of the location assignment sheet that opens the location list."),
                 onScan: { beginScan(.location) },
                 onPick: { showLocationPicker = true },
                 onClear: { LocationAssignmentState.reduce(&state, .clearedLocation) }
@@ -83,7 +85,7 @@ struct LocationAssignmentView: View {
 
             if !state.assignments.isEmpty {
                 List(state.assignments, id: \.spoolId) { assignment in
-                    Text("\(assignment.spoolLabel) → \(assignment.locationName)")
+                    Text("\(assignment.spoolLabel) → \(assignment.locationName)", comment: "A row in the list of assignments made in this session. First %@ is the spool name, second %@ the location name.")
                         .font(.subheadline)
                 }
                 .listStyle(.plain)
@@ -173,7 +175,7 @@ struct LocationAssignmentView: View {
                 apply(.gotSpool(.init(id: offer.spoolId, label: offer.spoolLabel)))
             }
         } message: { offer in
-            Text("Link the tag you scanned to \(offer.spoolLabel), so scanning it finds this spool next time.")
+            Text("Link the tag you scanned to \(offer.spoolLabel), so scanning it finds this spool next time.", comment: "Message of the Link This Tag alert. %@ is the spool name.")
         }
     }
 
@@ -183,8 +185,8 @@ struct LocationAssignmentView: View {
             writesLinks: store.tagIdentity.writesLinks
         ) != nil
         return canLink
-            ? "No spool claims this tag. Choose the spool it belongs to, and you can link the tag to it."
-            : "No spool claims this tag. Choose the spool it belongs to, or link it from the Tags tab first."
+            ? String(localized: "No spool claims this tag. Choose the spool it belongs to, and you can link the tag to it.", comment: "Message of the alert shown when a scanned tag belongs to no spool and can be linked right here.")
+            : String(localized: "No spool claims this tag. Choose the spool it belongs to, or link it from the Tags tab first.", comment: "Message of the alert shown when a scanned tag belongs to no spool and cannot be linked from this sheet.")
     }
 
     private var knownLocations: [String] {
@@ -199,12 +201,12 @@ struct LocationAssignmentView: View {
 
     @ViewBuilder
     private func slotCard(
-        title: String,
+        title: LocalizedStringResource,
         systemImage: String,
         filled: String?,
         isScanning: Bool,
-        scanTitle: String,
-        pickTitle: String,
+        scanTitle: LocalizedStringResource,
+        pickTitle: LocalizedStringResource,
         onScan: @escaping () -> Void,
         onPick: @escaping () -> Void,
         onClear: @escaping () -> Void
@@ -225,14 +227,16 @@ struct LocationAssignmentView: View {
             } else if isScanning {
                 HStack(spacing: 12) {
                     ProgressView()
-                    Text("Waiting for a tag…")
+                    Text("Waiting for a tag…", comment: "Shown in a slot of the location assignment sheet while an NFC scan is in progress.")
                         .foregroundStyle(.secondary)
                 }
             } else {
                 HStack(spacing: 12) {
-                    Button(scanTitle, action: onScan)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                    if readers.deviceReadsNFC {
+                        Button(scanTitle, action: onScan)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                    }
                     Button(pickTitle, action: onPick)
                         .buttonStyle(.bordered)
                         .controlSize(.large)
@@ -249,6 +253,7 @@ struct LocationAssignmentView: View {
     // MARK: - Events
 
     private func beginScan(_ target: LocationAssignmentState.Target) {
+        guard readers.deviceReadsNFC else { return }
         LocationAssignmentState.reduce(&state, .beganScanning(target))
         nfcManager.startScanning()
     }
@@ -313,7 +318,7 @@ struct LocationAssignmentView: View {
     /// still holding this one. A clean link is silent, like any clean save.
     private func link(_ offer: LinkOffer) {
         guard let spool = store.spools.first(where: { $0.id == offer.spoolId }) else {
-            store.postSaveNotice("The tag was not linked: this spool is no longer in the list.", record: offer.spoolLabel)
+            store.postSaveNotice(String(localized: "The tag was not linked: this spool is no longer in the list.", comment: "Notice when linking a tag failed because the chosen spool disappeared from the list."), record: offer.spoolLabel)
             return
         }
         Task {
@@ -347,7 +352,7 @@ struct LocationAssignmentView: View {
             } else {
                 LocationAssignmentState.reduce(&state, .assignmentFailed)
                 store.postSaveNotice(
-                    store.errorMessage ?? "The spool could not be moved.",
+                    store.errorMessage ?? String(localized: "The spool could not be moved.", comment: "Notice when assigning a spool to a location failed and the backend gave no reason."),
                     record: assignment.spoolLabel
                 )
             }

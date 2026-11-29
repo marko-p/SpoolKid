@@ -41,6 +41,42 @@ final class SpoolPageUITests: XCTestCase {
         XCTAssertTrue(edit.waitForExistence(timeout: 5), "Cancel returns to the Spool page")
     }
 
+    /// A device with no NFC reader and no printer has no reader to serve Link
+    /// Tag or Write Tag, so the Spool page leaves both tiles out; the tags
+    /// list stays.
+    @MainActor
+    func testNoNFCHidesTagActionsOnASpoolPage() {
+        let app = launch(simulatingNoNFC: true)
+        openSpoolPage(in: app)
+
+        XCTAssertTrue(app.buttons["Weigh"].exists)
+        XCTAssertTrue(app.buttons["Location"].exists)
+        XCTAssertFalse(app.buttons["Write Tag"].exists)
+        XCTAssertFalse(app.buttons["Link Tag"].exists)
+        // The Tags section is information, so it stays, however far down.
+        let tags = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Tags' OR label == 'No tags'")).firstMatch
+        for _ in 0..<5 where !tags.exists { app.swipeUp() }
+        XCTAssertTrue(tags.exists)
+        attachShot(app, "spool-page")
+
+        // Weigh Spools, reached from the page: no Scan icon.
+        app.buttons["Weigh"].tap()
+        // The weight field takes focus and its keyboard covers the bar.
+        let done = app.keyboards.buttons["Done"].exists ? app.keyboards.buttons["Done"] : app.buttons["Done"]
+        if done.waitForExistence(timeout: 3) { done.tap() }
+        XCTAssertTrue(app.buttons["Choose"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Scan"].exists)
+        attachShot(app, "weigh-spools")
+    }
+
+    @MainActor
+    private func attachShot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     @MainActor
     func testNestedFilamentPageDoesNotPushSpools() {
         let app = launch()
@@ -75,8 +111,9 @@ final class SpoolPageUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(simulatingNoNFC: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
+        if simulatingNoNFC { app.launchArguments += ["-simulate_nfc", "NO"] }
         app.launchArguments += [
             "-disableVocabularyRefresh", "YES", "-disableMessages", "YES", "-has_completed_welcome", "YES",
             "-changelog_auto_show", "NO",
@@ -85,6 +122,7 @@ final class SpoolPageUITests: XCTestCase {
             "-tag_identity_mode", "tagLinks",
             "-ui_start_spoolman_tab"
         ]
+        app.pinEnglish()
         app.launch()
         return app
     }

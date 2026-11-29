@@ -74,6 +74,23 @@ final class LibrarySearchFocusUITests: XCTestCase {
         XCTAssertEqual(focused.value as? String, "zqx")
     }
 
+    /// Dragging the list puts the keyboard away, as iOS search screens do
+    /// (issue #27). Down, not up: a drag up would dock the field instead.
+    @MainActor
+    func testDraggingTheListEndsSearchEditing() {
+        let app = launch()
+
+        let field = app.collectionViews.textFields["Search spools..."].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        let focused = app.textFields.element(matching: NSPredicate(format: "hasKeyboardFocus == true"))
+        XCTAssertTrue(focused.waitForExistence(timeout: 2), "The search field never took focus")
+
+        app.collectionViews.firstMatch.swipeDown()
+
+        XCTAssertTrue(focused.waitForNonExistence(timeout: 2), "Dragging the list kept the keyboard")
+    }
+
     @MainActor
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
@@ -84,6 +101,7 @@ final class LibrarySearchFocusUITests: XCTestCase {
             "-backend_kind", "local",
             "-ui_start_spoolman_tab"
         ]
+        app.pinEnglish()
         app.launch()
 
         let close = app.popovers.buttons["Close"]

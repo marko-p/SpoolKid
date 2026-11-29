@@ -47,6 +47,7 @@ struct ToolheadSheetView: View {
     @State private var linking = false
     @State private var pendingSpoolForm: ImportRoute?
     @Environment(\.serverLink) private var serverLink
+    @Environment(\.readerAvailability) private var readers
     @AppStorage(AppConfig.printerNameKey) private var savedPrinterName = ""
 
     private enum ImportRoute: Hashable {
@@ -88,7 +89,9 @@ struct ToolheadSheetView: View {
                         } else {
                             Text("Nothing set").foregroundStyle(.secondary)
                         }
-                        LabeledContent("Filament", value: toolhead.isLoaded ? "Loaded" : "Not loaded")
+                        LabeledContent("Filament", value: toolhead.isLoaded
+                            ? String(localized: "Loaded", comment: "Toolhead sheet, value of the Filament row: filament is at the toolhead.")
+                            : String(localized: "Not loaded", comment: "Toolhead sheet, value of the Filament row: no filament is at the toolhead."))
                         if let id = toolhead.spoolID { LabeledContent("Spoolman Spool", value: "#\(id)") }
                         if let uid = toolhead.tagUID { LabeledContent("Tag", value: uid) }
                     }
@@ -116,7 +119,7 @@ struct ToolheadSheetView: View {
                             .disabled(writesBlocked || scanner.isScanning)
                     } footer: {
                         if printer.activity.blocksWrites {
-                            Text("Toolheads can't be changed during a print.").font(.body)
+                            Text("Toolheads can't be changed during a print.", comment: "Toolhead sheet, footer under the action grid while a print runs.").font(.body)
                         } else if case .disabled(let reason) = tagActions.write {
                             Text(reason).font(.body)
                         }
@@ -231,26 +234,26 @@ struct ToolheadSheetView: View {
     private var tileRows: [[ToolheadTile]] {
         var first: [ToolheadTile] = []
         if printer.capabilities?.canClear == true {
-            first.append(ToolheadTile(title: "Clear", systemImage: "trash", destructive: true) { confirmingClear = true })
+            first.append(ToolheadTile(title: String(localized: "Clear", comment: "Toolhead sheet action tile: make the printer forget the toolhead's filament."), systemImage: "trash", destructive: true) { confirmingClear = true })
         }
         if printer.capabilities?.canReRead == true {
-            first.append(ToolheadTile(title: "Read Tag Again", systemImage: "arrow.clockwise") {
+            first.append(ToolheadTile(title: String(localized: "Read Tag Again", comment: "Toolhead sheet action tile: the printer reads the RFID reader's tag again."), systemImage: "arrow.clockwise") {
                 run { await printer.reRead(toolhead: index) }
             })
         }
-        var second = [ToolheadTile(title: "Set by Hand", systemImage: "pencil") { settingByHand = true }]
+        var second = [ToolheadTile(title: String(localized: "Set by Hand", comment: "Toolhead sheet action tile: enter the toolhead's filament by hand."), systemImage: "pencil") { settingByHand = true }]
         if case .unlinked = offer {
-            second.append(ToolheadTile(title: "Assign Spool", systemImage: "arrow.left.arrow.right") { picking = true })
+            second.append(ToolheadTile(title: String(localized: "Assign Spool", comment: "Toolhead sheet action tile: pick a Library spool for the toolhead."), systemImage: "arrow.left.arrow.right") { picking = true })
         }
         var third: [ToolheadTile] = []
         if tagActions.read {
-            third.append(ToolheadTile(title: "Read Tag", systemImage: "wave.3.right") { readTag() })
+            third.append(ToolheadTile(title: String(localized: "Read Tag", comment: "Toolhead sheet action tile: read the tag at the RFID reader into the app."), systemImage: "wave.3.right") { readTag() })
         }
         switch tagActions.write {
         case .hidden: break
         case .enabled, .disabled:
             third.append(ToolheadTile(
-                title: "Write Tag", systemImage: "square.and.pencil", isEnabled: tagActions.write == .enabled
+                title: String(localized: "Write Tag", comment: "Toolhead sheet action tile: write the Library spool's data to the tag at the RFID reader."), systemImage: "square.and.pencil", isEnabled: tagActions.write == .enabled
             ) { writingThroughToolhead = librarySpool })
         }
         return [first, second, third]
@@ -267,9 +270,11 @@ struct ToolheadSheetView: View {
     /// stopped being usable it says so; it never falls back to the iPhone's NFC.
     private func readTag() {
         problem = nil
-        let run = TagReaderRun.start(.toolhead(index), purpose: .read, printer: printer, store: store)
-        guard run.reader == .toolhead(index) else {
-            let options = TagReaderOption.options(printer: printer, store: store, purpose: .read)
+        let run = TagReaderRun.starting(.toolhead(index), purpose: .read, printer: printer, store: store,
+                                        deviceReadsNFC: readers.deviceReadsNFC)
+        guard let run, run.reader == .toolhead(index) else {
+            let options = TagReaderOption.options(printer: printer, store: store, purpose: .read,
+                                                    deviceReadsNFC: readers.deviceReadsNFC)
             problem = options.first { $0.reader == .toolhead(index) }?.disabledReason ?? TagReaderOption.goneReason
             return
         }
@@ -282,12 +287,12 @@ struct ToolheadSheetView: View {
     private var bigActions: some View {
         VStack(spacing: 8) {
             if case .unlinked(let uid) = offer {
-                ToolheadBigButton(title: "Link to Spool", systemImage: "link") { linking = true }
+                ToolheadBigButton(title: String(localized: "Link to Spool", comment: "Toolhead sheet big button: link the toolhead's tag to a Library spool."), systemImage: "link") { linking = true }
                     .disabled(importBlocked)
-                ToolheadBigButton(title: "Add Spool", systemImage: "plus", prominent: true) { addSpool(uid: uid) }
+                ToolheadBigButton(title: String(localized: "Add Spool", comment: "Toolhead sheet big button: create a Library spool from the toolhead's tag."), systemImage: "plus", prominent: true) { addSpool(uid: uid) }
                     .disabled(importBlocked)
             } else {
-                ToolheadBigButton(title: "Assign Spool", systemImage: "arrow.left.arrow.right", prominent: true) { picking = true }
+                ToolheadBigButton(title: String(localized: "Assign Spool", comment: "Toolhead sheet big button: pick a Library spool for the toolhead."), systemImage: "arrow.left.arrow.right", prominent: true) { picking = true }
                     .disabled(writesBlocked)
             }
         }
@@ -441,14 +446,14 @@ struct ToolheadSheetView: View {
         .buttonStyle(.plain)
         .disabled(writesBlocked && !onPrinter)
         .accessibilityAddTraits(onPrinter ? .isSelected : [])
-        .accessibilityHint(onPrinter ? "" : "Sends it to the printer")
+        .accessibilityHint(onPrinter ? "" : String(localized: "Sends it to the printer", comment: "VoiceOver hint on a source row in the toolhead mismatch section."))
     }
 
     @ViewBuilder
     private func mismatchSection(_ mismatch: ToolheadMismatch, toolhead: ToolheadState) -> some View {
         Section {
             if let tag = toolhead.tag {
-                sourceRow("Tag", describe(tag.material, tag.vendor, tag.colorHexes), onPrinter: mismatch.printerMatchesTag) {
+                sourceRow(String(localized: "Tag", comment: "Toolhead sheet, mismatch section: row for what the NFC tag says."), describe(tag.material, tag.vendor, tag.colorHexes), onPrinter: mismatch.printerMatchesTag) {
                     let assignment = ToolheadAssignment(tag: tag, keepingSpoolID: toolhead.spoolID)
                     run {
                         await printer.assign(
@@ -459,7 +464,7 @@ struct ToolheadSheetView: View {
             }
             if let spool = librarySpool, let matches = mismatch.printerMatchesLibrary {
                 let library = FilamentTagData.from(spool: spool)
-                sourceRow("Library", describe(
+                sourceRow(String(localized: "Library", comment: "Toolhead sheet, mismatch section: row for what the Library spool says."), describe(
                     library.material, library.brand, library.trimmedColors(max: PrinterCommands.maxColors)
                 ), onPrinter: matches) {
                     picked = PendingAssignment(
@@ -474,7 +479,7 @@ struct ToolheadSheetView: View {
             HStack {
                 Text(mismatch.title)
                 Spacer()
-                Text("U1")
+                Text(verbatim: "U1")
             }
         } footer: {
             Text(mismatch.message).font(.body)
@@ -486,7 +491,7 @@ struct ToolheadSheetView: View {
                 ToolheadTileGrid(rows: [tiles])
             } footer: {
                 if tiles.contains(where: { $0.id == Self.writeTagTitle }) {
-                    Text("The iPhone can't reach the tag on the printer. Take the spool off first.")
+                    Text("The iPhone can't reach the tag on the printer. Take the spool off first.", comment: "Toolhead sheet, footer under the fixes: the iPhone can only write a tag that is off the printer.")
                         .font(.body)
                         .padding(.horizontal, 16)
                 }
@@ -496,12 +501,14 @@ struct ToolheadSheetView: View {
         }
     }
 
-    private static let writeTagTitle = "Write Tag with iPhone"
+    private static var writeTagTitle: String {
+        String(localized: "Write Tag with iPhone", comment: "Toolhead sheet action tile: write the tag with the iPhone's NFC instead of the printer. Needs the spool taken off the printer.")
+    }
 
     /// The fixes that change the Library or the tag, not the printer.
     private func mismatchTiles(_ mismatch: ToolheadMismatch, toolhead: ToolheadState) -> [ToolheadTile] {
         guard mismatch.libraryMatchesTag == false, let spool = librarySpool, let tag = toolhead.tag else { return [] }
-        var tiles = [ToolheadTile(title: "Update Library from Tag", systemImage: "square.and.arrow.down") {
+        var tiles = [ToolheadTile(title: String(localized: "Update Library from Tag", comment: "Toolhead sheet action tile: change the Library's filament to match the tag."), systemImage: "square.and.arrow.down") {
             correcting = CorrectingFilament(
                 filament: spool.filament,
                 correction: FilamentCorrection.from(tag: tag, spool: spool, spools: store.spools)

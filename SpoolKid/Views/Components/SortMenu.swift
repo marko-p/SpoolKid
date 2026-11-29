@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SortMenu<Option: SortOption & RawRepresentable, Footer: View>: View where Option.RawValue == String, Option.AllCases: RandomAccessCollection {
-    var title: String = "Sort"
+    var title: LocalizedStringResource = "Sort"
     var filtersActive: Bool = false
     let options: Option.Type
     @Binding var field: String
@@ -22,17 +22,17 @@ struct SortMenu<Option: SortOption & RawRepresentable, Footer: View>: View where
             .labelStyle(.titleAndIcon)
         } label: {
             if filtersActive {
-                Label(title, systemImage: "arrow.up.arrow.down.circle.fill")
+                Label { Text(title) } icon: { Image(systemName: "arrow.up.arrow.down.circle.fill") }
                     .foregroundStyle(Color.accentColor)
             } else {
-                Label(title, systemImage: "arrow.up.arrow.down")
+                Label { Text(title) } icon: { Image(systemName: "arrow.up.arrow.down") }
             }
         }
     }
 }
 
 extension SortMenu where Footer == EmptyView {
-    init(title: String = "Sort", filtersActive: Bool = false, options: Option.Type, field: Binding<String>, ascending: Binding<Bool>) {
+    init(title: LocalizedStringResource = "Sort", filtersActive: Bool = false, options: Option.Type, field: Binding<String>, ascending: Binding<Bool>) {
         self.title = title
         self.filtersActive = filtersActive
         self.options = options

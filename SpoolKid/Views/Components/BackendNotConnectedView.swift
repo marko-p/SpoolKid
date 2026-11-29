@@ -54,7 +54,7 @@ struct BackendNotConnectedView: View {
     }
 
     static func title(for capabilities: BackendCapabilities) -> String {
-        "No \(capabilities.displayName) Connection"
+        String(localized: "No \(capabilities.displayName) Connection", comment: "Empty-state title when the selected backend is not connected. %@ is the backend name, such as Spoolman or FilaMan.")
     }
 
     /// Names the three things a stranded user needs and none of which the
@@ -66,13 +66,10 @@ struct BackendNotConnectedView: View {
     /// backends never touches local rows. Migration can wipe them, but that is
     /// a separate, explicitly confirmed step.
     static func description(for capabilities: BackendCapabilities) -> String {
-        "SpoolKid is set to use \(capabilities.displayName), which isn't connected yet. "
-        + "Set up the server, or switch the backend back to "
-        + "\(BackendCapabilities.local.displayName) to see the spools stored on this iPhone. "
-        + "Switching backends never deletes anything."
+        String(localized: "SpoolKid is set to use \(capabilities.displayName), which isn't connected yet. Set up the server, or switch the backend back to \(BackendCapabilities.local.displayName) to see the spools stored on this iPhone. Switching backends never deletes anything.", comment: "Empty-state description when the selected backend is not connected. First %@ is the selected backend's name (Spoolman or FilaMan), second %@ is the on-device backend's name (Library).")
     }
 
     /// Names the destination rather than a generic "Settings": the whole defect
     /// was an action that led somewhere with no backend configuration in it.
-    static let actionTitle = "Backend Settings"
+    static var actionTitle: String { String(localized: "Backend Settings", comment: "Button in the not-connected empty state that opens the backend settings screen.") }
 }

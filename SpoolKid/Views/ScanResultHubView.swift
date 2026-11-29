@@ -43,6 +43,7 @@ struct ScanResultHubView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.serverLink) private var serverLink
+    @Environment(\.readerAvailability) private var readers
 
     // MARK: - State
 
@@ -269,7 +270,7 @@ struct ScanResultHubView: View {
     /// the tap then joins this tag to the entry that exists rather than
     /// creating anything. A button names what it actually does.
     static func adoptButtonTitle(name: String, nameIsAlreadyRegistered: Bool) -> String {
-        nameIsAlreadyRegistered ? "Link This Tag to \(name)" : "Add \(name)"
+        nameIsAlreadyRegistered ? String(localized: "Link This Tag to \(name)", comment: "Button on the Scan Result screen for a location tag: join this tag to the location of that name that already exists. %@ is the location name.") : String(localized: "Add \(name)", comment: "Button on the Scan Result screen for a location tag: add a new location from this tag. %@ is the location name.")
     }
 
     /// The uuid is authoritative and the on-tag name is a cached label, so a
@@ -340,9 +341,9 @@ struct ScanResultHubView: View {
     nonisolated static func signatureCaption(for info: TigerTagInfo?) -> (text: String, isWarning: Bool)? {
         switch info?.signature {
         case .valid:
-            return ("Genuine — TigerTag+ Certified signature verified offline", false)
+            return (String(localized: "Genuine — TigerTag+ Certified signature verified offline", comment: "Scan Result footer: the TigerTag signature on the tag was verified. TigerTag stays as is."), false)
         case .invalid:
-            return ("Signature invalid — this tag claims a brand it is not from", true)
+            return (String(localized: "Signature invalid — this tag claims a brand it is not from", comment: "Scan Result footer warning: the TigerTag signature is invalid."), true)
         case .unsigned, nil:
             return nil
         }
@@ -354,7 +355,7 @@ struct ScanResultHubView: View {
     nonisolated static func tagRemainingCaption(for data: FilamentTagData?, locale: Locale = .current) -> String? {
         guard let data, let remaining = data.remainingOnTag, let full = data.fullWeightOnTag else { return nil }
         func grams(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0)).locale(locale)) }
-        return "On tag: \(grams(remaining)) g of \(grams(full)) g left"
+        return String(localized: "On tag: \(grams(remaining)) g of \(grams(full)) g left", comment: "Scan Result footer: the amount of filament left according to the tag. First %@ is the remaining grams, second %@ the full weight in grams.")
     }
 
     /// D13: one line on where the data came from and how the hub found its
@@ -498,7 +499,8 @@ struct ScanResultHubView: View {
             .needsServer()
 
             if let known {
-                if known.name != payload.name {
+                // Writing a location tag takes the device's own NFC.
+                if known.name != payload.name, readers.deviceReadsNFC {
                     Button("Update This Tag to \"\(known.name)\"") {
                         secondTagNFCManager.writeLocationTag(
                             LocationTagPayload(uuid: known.uuid, name: known.name),
@@ -527,7 +529,7 @@ struct ScanResultHubView: View {
                         let outcome = await store.addLocation(
                             name: name, adoptingUUID: payload.uuid, tagUID: result.cardUID
                         )
-                        if let note = outcome.note(locationName: name, storageNoun: store.capabilities.storageNoun) {
+                        if let note = outcome.note(locationName: name, storage: store.capabilities.storagePlace) {
                             store.postSaveNotice(note, record: name)
                         }
                     }
@@ -623,6 +625,7 @@ struct ScanResultHubView: View {
             }
             .padding()
         }
+        .readableContentWidth(countsSafeArea: false)
     }
 
     /// Clone Tag and Empty This Tag both write a tag, so both take the reader.
@@ -631,13 +634,28 @@ struct ScanResultHubView: View {
     private var offersTagWrites: Bool {
         hubMenuItems.contains { $0 == .cloneTag || $0 == .emptyTag }
             && !TagReaderOption.options(printer: printer, store: store,
-                                        purpose: .write(format: result.format?.tagFormat)).isEmpty
+                                        purpose: .write(format: result.format?.tagFormat),
+                                        deviceReadsNFC: readers.deviceReadsNFC).isEmpty
+    }
+
+    private static let tagWritingItems: Set<HubMenuItemID> = [.writeSpoolID, .writeSpoolDataOntoTag, .cloneTag, .emptyTag]
+
+    private func writesTag(_ item: HubMenuItemID) -> Bool { Self.tagWritingItems.contains(item) }
+
+    /// Every menu item that writes a tag needs a reader that can serve it.
+    private func servedMenuItems(_ items: [HubMenuItemID]) -> [HubMenuItemID] {
+        let writes = Self.tagWritingItems
+        guard items.contains(where: writes.contains),
+              !TagReaderOption.canServe(purpose: .write(format: result.format?.tagFormat), printer: printer,
+                                        store: store, deviceReadsNFC: readers.deviceReadsNFC)
+        else { return items }
+        return items.filter { !writes.contains($0) }
     }
 
     private var tagReaderRow: some View {
         VStack(alignment: .leading, spacing: 4) {
             TagReaderPicker(selection: $tagReader, purpose: .write(format: result.format?.tagFormat),
-                            title: "Clone and Empty with")
+                            title: String(localized: "Clone and Empty with", comment: "Label of the tag reader picker on the Scan Result screen: which reader performs Clone Tag and Empty This Tag."))
             if secondTagNFCManager.isScanning, let progress = tagRun.progressText {
                 Text(progress).font(.caption).foregroundStyle(.secondary)
             }
@@ -675,6 +693,7 @@ struct ScanResultHubView: View {
             offersErase: Self.showsEraseButton(cardUID: result.cardUID, hubState: hubState),
             offersScanReview: result.ocrCandidate != nil,
             offersInspect: result.inspection != nil,
+            deviceReadsNFC: readers.deviceReadsNFC,
             catalogName: catalogName
         ))
     }
@@ -682,12 +701,14 @@ struct ScanResultHubView: View {
     /// D10: the plan's items for a resolved scan; tag maintenance alone for
     /// the states with no plan (location tag, a bare no-match).
     private var hubMenuItems: [HubMenuItemID] {
-        if let unified = unifiedResult { return actionPlan(for: unified, linkState: linkState).menuItems }
-        return HubActionPlan.maintenanceItems(
+        if let unified = unifiedResult {
+            return servedMenuItems(actionPlan(for: unified, linkState: linkState).menuItems)
+        }
+        return servedMenuItems(HubActionPlan.maintenanceItems(
             offersClone: TagCloneService.showsCloneButton(result: result, hubState: hubState),
             offersInspect: result.inspection != nil,
             offersErase: Self.showsEraseButton(cardUID: result.cardUID, hubState: hubState)
-        )
+        ))
     }
 
     private func performMenuItem(_ item: HubMenuItemID) {
@@ -769,7 +790,8 @@ struct ScanResultHubView: View {
         case .unlink:
             unlinkOfferSpool = unlinkTarget(for: linkState)
         case .addAnotherTag:
-            if case .spool(let spool, _, _) = unified {
+            // The plan never offers this without device NFC; this is the backstop.
+            if case .spool(let spool, _, _) = unified, readers.deviceReadsNFC {
                 secondTagTargetSpoolId = spool.id
                 tagRun = .iPhone
                 secondTagNFCManager.startScanning()
@@ -912,6 +934,11 @@ struct ScanResultHubView: View {
                                 .disabled(
                                     secondTagNFCManager.isScanning && (item == .cloneTag || item == .emptyTag)
                                         || item.needsServer && serverLink.isDown
+                                        || (writesTag(item) && !TagReaderOption.canStart(
+                                            selection: tagReader,
+                                            purpose: .write(format: result.format?.tagFormat),
+                                            printer: printer, store: store,
+                                            deviceReadsNFC: readers.deviceReadsNFC))
                                 )
                             }
                         } label: {
@@ -945,6 +972,12 @@ struct ScanResultHubView: View {
                             format: result.format,
                             isLocationTag: result.locationTag != nil,
                             undecodedNote: result.undecodedTagNote
+                        ),
+                        exportFormatName: TagInspectionFormatter.formatName(
+                            format: result.format,
+                            isLocationTag: result.locationTag != nil,
+                            undecodedNote: result.undecodedTagNote(locale: Locale(identifier: "en")),
+                            locale: Locale(identifier: "en")
                         ),
                         changedSinceScan: tagChangedSinceScan
                     )
@@ -1217,7 +1250,7 @@ struct ScanResultHubView: View {
                 ),
                 presenting: cloneLinkStep
             ) { step in
-                Button(TagCloneService.linkAlertCopy(for: step)?.confirm ?? "OK") {
+                Button(TagCloneService.linkAlertCopy(for: step)?.confirm ?? String(localized: "OK", comment: "Default confirm button of the clone link alert.")) {
                     cloneLinkStep = nil
                     linkClone(step)
                 }
@@ -1275,7 +1308,7 @@ struct ScanResultHubView: View {
             }
             return nil
         case .unknownTag:
-            return .uidOnly(result.cardUID ?? "Unknown")
+            return .uidOnly(result.cardUID ?? String(localized: "Unknown", comment: "Stands in for the tag UID when a scanned tag has none."))
         case .noSpoolman:
             if let tagData = effectiveTagData {
                 return .filament(tagData, nil, scannedUID: result.cardUID)
@@ -1399,8 +1432,8 @@ struct ScanResultHubView: View {
 
     nonisolated static func createSpoolFailureMessage(backendName: String, detail: String?) -> String {
         let reason = detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !reason.isEmpty else { return "Could not create the filament in \(backendName)." }
-        return "Could not create the filament in \(backendName): \(reason)"
+        guard !reason.isEmpty else { return String(localized: "Could not create the filament in \(backendName).", comment: "Error shown under the Filament section. %@ is the backend's name.") }
+        return String(localized: "Could not create the filament in \(backendName): \(reason)", comment: "Error shown under the Filament section. First %@ is the backend's name, second %@ is the reason.")
     }
 
     /// Source attribution for the displayed filament data.
@@ -1414,16 +1447,13 @@ struct ScanResultHubView: View {
         webHost: String?
     ) -> String? {
         switch format {
-        case .openSpool: return "Read from tag · OpenSpool"
-        case .openPrintTag: return "Read from tag · OpenPrintTag"
-        case .openTag3D: return "Read from tag · OpenTag3D"
-        case .anycubicACE: return "Read from tag · Anycubic ACE"
-        case .elegoo: return "Read from tag · ELEGOO"
-        case .tigerTag: return "Read from tag · TigerTag"
-        case .ocr: return "Read from label · OCR Scan"
+        case .openSpool, .openPrintTag, .openTag3D, .anycubicACE, .elegoo, .tigerTag:
+            // A tag format's name is a product name and is never translated.
+            return String(localized: "Read from tag · \(format?.displayName ?? "")", comment: "Scan Result footer: where the filament data came from. %@ is the tag format's name, such as OpenSpool or Anycubic ACE.")
+        case .ocr: return String(localized: "Read from label · OCR Scan", comment: "Scan Result footer: the filament data came from reading the printed label text with the camera (OCR).")
         // A label carries no filament data, only a record ID.
         case .backendLabel: return nil
-        case .webUrl: return hasParsedWebData ? "Parsed from web · \(webHost ?? "web")" : nil
+        case .webUrl: return hasParsedWebData ? String(localized: "Parsed from web · \(webHost ?? String(localized: "web", comment: "Stands in for a web address host name in the Scan Result footer when the host is unknown. Lowercase."))", comment: "Scan Result footer: the filament data came from a web page. %@ is the page's host name, such as example.com.") : nil
         case nil: return nil
         }
     }
@@ -1611,7 +1641,7 @@ struct ScanResultHubView: View {
         let outcome = await TagLinkService.assign(uid, to: mismatch.spool, in: store, replacing: replacing)
         guard outcome.didWrite else {
             spoolIDMismatch = mismatch.withLinkError(
-                outcome.failure ?? "The tag could not be linked to \(mismatch.spool.listTitle)."
+                outcome.failure ?? String(localized: "The tag could not be linked to \(mismatch.spool.listTitle).", comment: "Error on the spool ID mismatch card when linking fails without a reason. %@ is the spool's name.")
             )
             return false
         }
@@ -1654,7 +1684,7 @@ struct ScanResultHubView: View {
         if await store.unlinkFilamentTag(filamentId: filament.id, uid: uid) {
             await performResolve()
         } else {
-            filamentTagError = store.errorMessage ?? "The tag could not be unlinked from \(filament.listTitle)."
+            filamentTagError = store.errorMessage ?? String(localized: "The tag could not be unlinked from \(filament.listTitle).", comment: "Error under a filament tag card when unlinking fails without a reason. %@ is the filament's name.")
         }
     }
 
@@ -1766,15 +1796,16 @@ struct ScanResultHubView: View {
             let cleared = await TagLinkService.writeCardUIDs(
                 spoolId: sourceSpool.id,
                 uids: remaining,
-                failureFallback: "The new spool has the tag mapping, but it is still mapped to "
-                    + "\(sourceSpool.listTitle).",
+                failureFallback: String(localized: "The new spool has the tag mapping, but it is still mapped to \(sourceSpool.listTitle).", comment: "Error after creating a spool from a spool's tags when the source spool could not be cleaned up. %@ is the source spool's name."),
                 in: store
             )
             notes.append(cleared.followUpNote)
         }
         if !stayed.isEmpty {
-            notes.append("\(stayed.joined(separator: ", ")) stayed on \(sourceSpool.listTitle): "
-                + "the new spool did not take \(stayed.count == 1 ? "it" : "them").")
+            let stayedUIDs = stayed.joined(separator: ", ")
+            notes.append(stayed.count == 1
+                ? String(localized: "\(stayedUIDs) stayed on \(sourceSpool.listTitle): the new spool did not take it.", comment: "Note after creating a spool from a spool's tags: exactly one tag could not move. First %@ is its UID, second %@ is the source spool's name.")
+                : String(localized: "\(stayedUIDs) stayed on \(sourceSpool.listTitle): the new spool did not take them.", comment: "Note after creating a spool from a spool's tags: two or more tags could not move. First %@ is their UIDs separated by commas, second %@ is the source spool's name."))
         }
         persistenceError = SaveOutcome.combinedNote(notes)
         hubState = .authoritativeSpool(created)
@@ -1801,7 +1832,7 @@ struct ScanResultHubView: View {
         }
 
         guard destinationSpool.id != sourceSpool.id else {
-            persistenceError = "Please choose a different destination spool."
+            persistenceError = String(localized: "Please choose a different destination spool.", comment: "Error when moving tags: the destination is the same spool as the source.")
             return false
         }
 
@@ -1828,7 +1859,7 @@ struct ScanResultHubView: View {
         let destinationUpdated = await store.setCardUIDs(spoolId: destinationSpool.id, uids: destUIDs)
 
         guard destinationUpdated else {
-            persistenceError = "Failed to update destination spool tag mappings."
+            persistenceError = String(localized: "Failed to update destination spool tag mappings.", comment: "Error when moving tags: the destination spool could not be updated.")
             return false
         }
 
@@ -1843,7 +1874,7 @@ struct ScanResultHubView: View {
         resolutionSource = .manualChoice
 
         if !sourceUpdated {
-            persistenceError = "Tag mapping moved to destination spool, but source spool could not be cleaned up."
+            persistenceError = String(localized: "Tag mapping moved to destination spool, but source spool could not be cleaned up.", comment: "Error when moving tags: the tags reached the destination but could not be removed from the source spool.")
             clearReusableMoveContext()
             return false
         }
@@ -1872,13 +1903,13 @@ struct ScanResultHubView: View {
     /// `allowedUID` is the one claimed tag the user agreed to take; a fresh tap
     /// passes nil, which also forgets any earlier agreement.
     private func startClone(allowing allowedUID: String?) {
-        guard let snapshot = result.tagSnapshot else { return }
+        guard let snapshot = result.tagSnapshot, let started = resolvedTagRun else { return }
         pendingCloneUnlinkUID = allowedUID
         var claimed = store.tagMappedUIDs.union(store.filamentTagUIDs)
         for record in store.locationRegistry?.records ?? [] {
             claimed.formUnion(record.tagUIDs)
         }
-        tagRun = resolvedTagRun
+        tagRun = started
         secondTagNFCManager.cloneTag(
             snapshot,
             sourceUID: result.cardUID,
@@ -1888,8 +1919,11 @@ struct ScanResultHubView: View {
         )
     }
 
-    private var resolvedTagRun: TagReaderRun {
-        .start(tagReader, purpose: .write(format: result.format?.tagFormat), printer: printer, store: store)
+    /// Nil when no reader can write now (a device without NFC, printer busy):
+    /// Clone and Empty start nothing.
+    private var resolvedTagRun: TagReaderRun? {
+        TagReaderRun.starting(tagReader, purpose: .write(format: result.format?.tagFormat), printer: printer,
+                              store: store, deviceReadsNFC: readers.deviceReadsNFC)
     }
 
     private func handleCloneResult(_ cloneResult: NFCManager.CloneWriteResult?) {
@@ -1954,7 +1988,7 @@ struct ScanResultHubView: View {
         guard let scan = secondTagNFCManager.scanResult else { return }
 
         guard let targetSpool = store.spools.first(where: { $0.id == targetSpoolId }) else {
-            persistenceError = "Could not find the selected spool to store second tag mapping."
+            persistenceError = String(localized: "Could not find the selected spool to store second tag mapping.", comment: "Error when linking a second tag: the chosen spool no longer exists.")
             return
         }
 
@@ -2001,7 +2035,7 @@ struct ScanResultHubView: View {
                         newSpoolInitialFilamentId = importedFilament.id
                         navigateToCreateSpool = true
                     } else {
-                        createSpoolError = "Could not import the suggested \(catalogName) filament."
+                        createSpoolError = String(localized: "Could not import the suggested \(catalogName) filament.", comment: "Error shown under the Filament section. %@ is the catalogue name, such as SpoolmanDB.")
                     }
                 }
             }
@@ -2011,6 +2045,7 @@ struct ScanResultHubView: View {
     // MARK: - Tag maintenance (Empty This Tag / Unlink)
 
     private func eraseScannedTag() {
+        guard let started = resolvedTagRun else { return }
         WorkflowTraceStore.log(path: "hub", step: "erase.start", details: [
             "uid": result.cardUID ?? "",
             "backend": store.capabilities.kind.rawValue,
@@ -2019,7 +2054,7 @@ struct ScanResultHubView: View {
         // A raw-format tag (ACE, TigerTag, ELEGOO) is erased by zeroing the
         // pages its scan saw — an NDEF write would be refused, the format is
         // not NDEF. NDEF scans pass no pages and take the NDEF path.
-        tagRun = resolvedTagRun
+        tagRun = started
         secondTagNFCManager.clearTag(
             expectedUID: result.cardUID,
             zeroPages: result.tagSnapshot?.pageWrites.map(\.page) ?? [],
@@ -2046,7 +2081,7 @@ struct ScanResultHubView: View {
         case .cleared:
             tagChangedSinceScan = true
         case .wrongTag:
-            persistenceError = "That was a different tag, so nothing was changed."
+            persistenceError = String(localized: "That was a different tag, so nothing was changed.", comment: "Error after Empty This Tag: the tag held to the phone was not the scanned one.")
         case .failed(let reason):
             persistenceError = reason
         }
@@ -2055,19 +2090,20 @@ struct ScanResultHubView: View {
     /// Names the current owner so "empty" cannot silently strand a claim:
     /// erasing is physical — the mapping survives, and the sentence says so.
     private var eraseConfirmationMessage: String {
-        var message = "Erases everything written on the tag. This cannot be undone."
-        guard let uid = result.cardUID else { return message }
+        let displayName = store.capabilities.displayName
+        guard let uid = result.cardUID else {
+            return String(localized: "Erases everything written on the tag. This cannot be undone.", comment: "Message of the confirmation before erasing a tag.")
+        }
         switch store.owner(ofTagUID: uid) {
         case .spool(_, let label):
-            message += " The tag stays mapped to \(label) in \(store.capabilities.displayName) — unlink it separately if you want it released."
+            return String(localized: "Erases everything written on the tag. This cannot be undone. The tag stays mapped to \(label) in \(displayName) — unlink it separately if you want it released.", comment: "Message of the confirmation before erasing a tag that a spool holds. First %@ is the spool's name, second %@ is the backend's name.")
         case .filament(_, let label):
-            message += " The tag stays linked to the filament \(label) in \(store.capabilities.displayName)."
+            return String(localized: "Erases everything written on the tag. This cannot be undone. The tag stays linked to the filament \(label) in \(displayName).", comment: "Message of the confirmation before erasing a tag that a filament holds. First %@ is the filament's name, second %@ is the backend's name.")
         case .location(let name):
-            message += " The tag stays registered to \(name) — remove it there if you want it released."
+            return String(localized: "Erases everything written on the tag. This cannot be undone. The tag stays registered to \(name) — remove it there if you want it released.", comment: "Message of the confirmation before erasing a tag that a location holds. %@ is the location's name.")
         case .none:
-            break
+            return String(localized: "Erases everything written on the tag. This cannot be undone.", comment: "Message of the confirmation before erasing a tag.")
         }
-        return message
     }
 
     private func runUnlink(from spool: Spool) async {
@@ -2100,7 +2136,7 @@ struct ScanResultHubView: View {
             // Filament first, then Spool (owner, 2026-10-11).
             if let section = plan.filamentSection {
                 HubEntitySection(
-                    title: "Filament", section: section, showsTagData: $showsTagPayload,
+                    title: String(localized: "Filament", comment: "Section title on the Scan Result screen for the filament."), section: section, showsTagData: $showsTagPayload,
                     backendName: backendName, busyTiles: busy,
                     infoLines: HubActionPlan.infoLines(
                         for: section, spoolTitle: nil, unlinkTargetTitle: nil, backendName: backendName,
@@ -2121,7 +2157,7 @@ struct ScanResultHubView: View {
             }
             if let section = plan.spoolSection {
                 HubEntitySection(
-                    title: "Spool", section: section, showsTagData: $showsTagPayload,
+                    title: String(localized: "Spool", comment: "Section title on the Scan Result screen for the spool."), section: section, showsTagData: $showsTagPayload,
                     backendName: backendName, busyTiles: busy,
                     infoLines: HubActionPlan.infoLines(
                         for: section,
@@ -2168,7 +2204,7 @@ struct ScanResultHubView: View {
         switch unified {
         case .spool(let spool, _, let scannedUID):
             HubEntityRow(
-                title: "Spool #\(spool.id)",
+                title: String(localized: "Spool #\(spool.id)", comment: "Title of the spool row on the Scan Result screen. %lld is the spool ID."),
                 subtitle: HubActionPlan.spoolRowSubtitle(
                     spool: spool, scannedUID: scannedUID, isLinked: linkState.isLinked
                 ),
@@ -2185,8 +2221,9 @@ struct ScanResultHubView: View {
         case .uidOnly(let uid):
             HubEntityRow(
                 title: HubActionPlan.unresolvedSpoolRowTitle(linkState: linkState, spools: store.spools),
-                subtitle: (result.undecodedTagNote.map { "\($0) · " } ?? "")
-                    + "UID \(SpoolMappingService.normalizeUID(uid))",
+                subtitle: result.undecodedTagNote.map {
+                    String(localized: "\($0) · UID \(SpoolMappingService.normalizeUID(uid))", comment: "Second line of the spool row for a tag nothing recognised. First %@ is a note such as Empty tag, second %@ is the tag UID. UID stays as is.")
+                } ?? "UID \(SpoolMappingService.normalizeUID(uid))",
                 isMuted: true, onTap: nil
             )
             .contextMenu {
@@ -2211,7 +2248,7 @@ struct ScanResultHubView: View {
                     ? (tagData?.colors ?? spool.filament.colors)
                     : (spool.filament.colors.hexes.isEmpty ? tagData?.colors : spool.filament.colors),
                 badge: tagData.map { HubActionPlan.tagDiffers(tagData: $0, filament: spool.filament) } == true
-                    ? "tag differs" : nil,
+                    ? String(localized: "tag differs", comment: "Small badge on the filament row of the Scan Result screen: the tag and the backend disagree on material, colour or brand.") : nil,
                 onTap: { filamentFormRequest = .editExisting(spool.filament) }
             )
         case .filament(let tagData, _, _):
@@ -2222,7 +2259,7 @@ struct ScanResultHubView: View {
                 subtitle: [labels.secondary, tagData.opacityText, Self.heuristicMatchLabel(resolutionSource)]
                     .compactMap { $0 }.joined(separator: " · "),
                 swatchColors: display.colors,
-                badge: adoptedFilament != nil ? "Edited" : nil,
+                badge: adoptedFilament != nil ? String(localized: "Edited", comment: "Small badge on the filament row of the Scan Result screen: the filament was edited from this screen.") : nil,
                 onTap: { filamentFormRequest = .createFromTagData(display) }
             )
         case .uidOnly:
@@ -2234,7 +2271,7 @@ struct ScanResultHubView: View {
     /// filament row, not the footer.
     nonisolated static func heuristicMatchLabel(_ source: HubResolutionSource?) -> String? {
         guard case .heuristicMatch(let confidence) = source else { return nil }
-        return "matched \(confidence)%"
+        return String(localized: "matched \(confidence.formatted(.percent))", comment: "Part of the filament row on the Scan Result screen: how closely a filament matched the tag. %@ is the percentage, already formatted, such as 85%.")
     }
 
     /// "This tag matched nothing here", in ONE place. The unknown-tag card and
@@ -2247,8 +2284,8 @@ struct ScanResultHubView: View {
     /// renamed one — "No Library Mapping Found" would name the wrong thing.
     static func noMappingHeadline(_ capabilities: BackendCapabilities) -> String {
         capabilities.isOnDeviceStorage
-            ? "No Matching Spool"
-            : "No \(capabilities.displayName) Mapping Found"
+            ? String(localized: "No Matching Spool", comment: "Headline of the card shown when the scanned tag matched no spool in the on-device Library.")
+            : String(localized: "No \(capabilities.displayName) Mapping Found", comment: "Headline of the card shown when the scanned tag matched nothing in a server backend. %@ is the backend's name, such as Spoolman.")
     }
 
     @ViewBuilder
@@ -2269,11 +2306,16 @@ struct ScanResultHubView: View {
     ) -> String {
         switch problem {
         case .otherBackend(let origin):
-            return "This label was printed by \(origin.displayName), but SpoolKid is using \(capabilities.storageNoun). Switch backends to open it."
+            switch capabilities.storagePlace {
+            case .onDevice:
+                return String(localized: "This label was printed by \(origin.displayName), but SpoolKid is using your library. Switch backends to open it.", comment: "Message when a scanned label belongs to another backend and the on-device Library is in use. %@ is the backend that printed the label.")
+            case .server(let name):
+                return String(localized: "This label was printed by \(origin.displayName), but SpoolKid is using \(name). Switch backends to open it.", comment: "Message when a scanned label belongs to another backend. First %@ is that backend's name, second %@ is the server backend now in use.")
+            }
         case .notFound(.spool(let id)):
-            return "Spool #\(id) from this label is not in \(capabilities.displayName). It may have been deleted."
+            return String(localized: "Spool #\(id) from this label is not in \(capabilities.displayName). It may have been deleted.", comment: "Message when a scanned label names a spool that does not exist. %lld is the spool ID, %@ is the backend's name.")
         case .notFound(.filament(let id)):
-            return "Filament #\(id) from this label is not in \(capabilities.displayName). It may have been deleted."
+            return String(localized: "Filament #\(id) from this label is not in \(capabilities.displayName). It may have been deleted.", comment: "Message when a scanned label names a filament that does not exist. %lld is the filament ID, %@ is the backend's name.")
         }
     }
 
@@ -2287,8 +2329,8 @@ struct ScanResultHubView: View {
             .foregroundStyle(.secondary)
             Text(
                 capabilities.isOnDeviceStorage
-                    ? "No spool in your library matched this tag. You can create a new spool or save the data manually."
-                    : "No spool in your \(capabilities.displayName) library matched this tag. You can write a new tag or save the data manually."
+                    ? String(localized: "No spool in your library matched this tag. You can create a new spool or save the data manually.", comment: "Body of the card shown when the scanned tag matched no spool in the on-device Library.")
+                    : String(localized: "No spool in your \(capabilities.displayName) library matched this tag. You can write a new tag or save the data manually.", comment: "Body of the card shown when the scanned tag matched no spool on a server backend. %@ is the backend's name.")
             )
             .font(.subheadline)
             .foregroundStyle(.secondary)

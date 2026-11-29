@@ -113,8 +113,9 @@ final class PrinterTagSession {
         switch plugin {
         case .ready: nil
         case .notReady(let reason): .notReady(reason)
-        case .notInstalled: .notReady("The SpoolKid RFID Writer plugin is not installed on the printer.")
-        case .needsAppUpdate: .notReady("The printer's SpoolKid RFID Writer needs a newer SpoolKid.")
+        case .waiting: .notReady(String(localized: "Waiting for the plugin to report.", comment: "Error when using a U1 RFID reader: the SpoolKid RFID Writer plugin is installed on the printer but has not reported its state yet."))
+        case .notInstalled: .notReady(String(localized: "The SpoolKid RFID Writer plugin is not installed on the printer.", comment: "Error when using a U1 RFID reader: the printer plugin is missing. SpoolKid RFID Writer is a product name and stays as is."))
+        case .needsAppUpdate: .notReady(String(localized: "The printer's SpoolKid RFID Writer needs a newer SpoolKid.", comment: "Error when using a U1 RFID reader: the printer plugin needs a newer app. SpoolKid RFID Writer stays as is."))
         }
     }
 

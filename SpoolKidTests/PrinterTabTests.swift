@@ -19,9 +19,12 @@ private final class FakeTransport: PrinterTransport {
     var scripts: [String] = []
     /// Successive answers to a query, before `replies` takes over.
     var queryReplies: [[String: Any]] = []
+    /// The `objects` of the last `printer.objects.subscribe`.
+    var subscribedObjects: [String: Any]?
 
     func call(_ method: String, params: [String: Any]) async throws -> MoonrakerValue {
         if let failure = failures[method] { throw failure }
+        if method == "printer.objects.subscribe" { subscribedObjects = params["objects"] as? [String: Any] }
         if method == "printer.objects.query", !queryReplies.isEmpty {
             return MoonrakerValue(value: queryReplies.removeFirst())
         }
@@ -101,11 +104,6 @@ struct PrinterStackTests {
         let capabilities = PrinterCapabilities.of(.extendedFirmware, readerMode: .builtIn, hasSpoolman: true)
         #expect(capabilities.tagFormatsRead == [.openSpool])
         #expect(capabilities.assignsSpoolID)
-    }
-
-    @Test func theU1LaysCardsOutAsItsSpoolsAreLoaded() {
-        let heads = (0..<4).map { ToolheadState(index: $0, colorHexes: [], alpha: 255, isLoaded: false, isOfficial: false) }
-        #expect(PrinterProfile.snapmakerU1.arranged(heads).map(\.name) == ["T1", "T3", "T2", "T4"])
     }
 
     @Test func theU1OffersTheMaterialsItHasSettingsFor() {
@@ -477,6 +475,40 @@ struct PrinterServiceTests {
         #expect(printer.toolheads.count == 4)
     }
 
+    private func connectedWithLiveObjects(_ fake: FakeTransport) async -> PrinterService {
+        let printer = service(fake)
+        fake.replies["printer.objects.list"] = ["objects": ["print_task_config", "extruder", "toolhead"]]
+        fake.replies["printer.objects.subscribe"] = ["status": ["print_task_config": config(),
+            "extruder": ["temperature": 32.0, "target": 0.0, "state": "PARKED"], "toolhead": ["extruder": "extruder"]]]
+        await printer.connect()
+        return printer
+    }
+
+    @Test func connectingSubscribesToTheLiveObjectsThePrinterHas() async {
+        let fake = FakeTransport()
+        let printer = await connectedWithLiveObjects(fake)
+        #expect(fake.subscribedObjects?["extruder"] as? [String] == ["temperature", "target", "state", "nozzle_diameter"])
+        #expect(fake.subscribedObjects?["extruder1"] == nil)
+        #expect(fake.subscribedObjects?["print_task_config"] is NSNull)
+        #expect(printer.live.extruders[0]?.temperature == 32)
+        #expect(printer.live.activeToolhead == 0)
+    }
+
+    @Test func aTemperatureUpdateReachesLive() async {
+        let fake = FakeTransport()
+        let printer = await connectedWithLiveObjects(fake)
+        fake.onNotification?("notify_status_update", [["extruder": ["temperature": 180.4]], 1.0])
+        #expect(printer.live.extruders[0]?.temperature == 180)
+        #expect(printer.live.extruders[0]?.target == 0)
+    }
+
+    @Test func losingTheConnectionClearsLiveData() async {
+        let fake = FakeTransport()
+        let printer = await connectedWithLiveObjects(fake)
+        fake.onClosed?()
+        #expect(printer.live == PrinterLiveStatus())
+    }
+
     @Test func aPartialUpdateKeepsTheOtherFields() async {
         let fake = FakeTransport()
         let printer = service(fake)
@@ -491,7 +523,7 @@ struct PrinterServiceTests {
         let printer = service(fake)
         fake.replies["printer.objects.list"] = ["objects": ["print_task_config", "spoolkid_rfid"]]
         await printer.connect()
-        #expect(printer.tagPlugin == .notReady(reason: "Waiting for the plugin to report."))
+        #expect(printer.tagPlugin == .waiting)
         fake.onNotification?("notify_status_update", [[
             "spoolkid_rfid": ["api_version": 1, "plugin_version": "0.1.0", "ready": true, "not_ready_reason": "", "busy": false]
         ], 1.0])
@@ -859,22 +891,22 @@ struct PrinterSignInTests {
 
 struct AppTabRestoreTests {
     @Test func theLastTabReopens() {
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, saved: .printer, printerConfigured: true) == .printer)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, saved: .printer, printerConfigured: true, tagsVisible: true) == .printer)
     }
 
     @Test func aRebuildBeatsTheSavedTab() {
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .home, saved: .printer, printerConfigured: true) == .home)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .home, saved: .printer, printerConfigured: true, tagsVisible: true) == .home)
     }
 
     @Test func theUITestArgumentStillWins() {
-        #expect(ContentView.startTab(uiStartOnSpoolman: true, restored: nil, saved: .printer, printerConfigured: true) == .spoolman)
+        #expect(ContentView.startTab(uiStartOnSpoolman: true, restored: nil, saved: .printer, printerConfigured: true, tagsVisible: true) == .spoolman)
     }
 
     /// The Printer tab is hidden until a printer is set up, so it can't open on it.
     @Test func aHiddenPrinterTabOpensHome() {
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, saved: .printer, printerConfigured: false) == .home)
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .printer, saved: nil, printerConfigured: false) == .home)
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, saved: .tags, printerConfigured: false) == .tags)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, saved: .printer, printerConfigured: false, tagsVisible: true) == .home)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .printer, saved: nil, printerConfigured: false, tagsVisible: true) == .home)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, saved: .tags, printerConfigured: false, tagsVisible: true) == .tags)
     }
 
     @Test func aPrinterIsConfiguredOnceItHasAUsableAddress() {

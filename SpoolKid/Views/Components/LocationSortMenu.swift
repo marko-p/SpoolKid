@@ -27,24 +27,32 @@ struct LocationSortMenu: View {
             // keep inheriting `.labelStyle(.iconOnly)` from the toolbar, while
             // the rows inside always show text and icon. Same rule as SortMenu.
             Group {
-                Section("Locations") {
+                Section {
                     SortOptionRows(
                         options: LocationSortOption.self,
                         field: $locationField,
                         ascending: $locationAscending
                     )
+                } header: {
+                    Text("Locations", comment: "Header of the location sort options in the Manage Locations sort menu.")
                 }
-                Section("Spools") {
+                Section {
                     SortOptionRows(
                         options: SpoolSortOption.self,
                         field: $spoolField,
                         ascending: $spoolAscending
                     )
+                } header: {
+                    Text("Spools", comment: "Header of the spool sort options in the Manage Locations sort menu.")
                 }
             }
             .labelStyle(.titleAndIcon)
         } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
+            Label {
+                Text("Sort", comment: "Label of the sort menu button in Manage Locations.")
+            } icon: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
         }
         .accessibilityIdentifier("locations.sort")
     }

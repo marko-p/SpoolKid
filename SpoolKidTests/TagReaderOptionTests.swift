@@ -23,10 +23,58 @@ import Testing
 
     private func options(
         plugin: PrinterTagPlugin = .ready(version: "1"), connected: Bool = true, busy: Bool = false,
-        heads: [ToolheadState], names: [Int: String] = [:], purpose: TagReaderPurpose = .read
+        heads: [ToolheadState], names: [Int: String] = [:], purpose: TagReaderPurpose = .read,
+        deviceReadsNFC: Bool = true
     ) -> [TagReaderOption] {
         TagReaderOption.options(plugin: plugin, isConnected: connected, isPrinterBusy: busy,
-                                toolheads: heads, spoolName: { names[$0.index] }, purpose: purpose)
+                                toolheads: heads, spoolName: { names[$0.index] }, purpose: purpose,
+                                deviceReadsNFC: deviceReadsNFC)
+    }
+
+    @Test func noDeviceNFCLeavesOutTheIPhone() {
+        let result = options(heads: [Self.head(1), Self.head(0)], deviceReadsNFC: false)
+        #expect(result.map(\.reader) == [.toolhead(0), .toolhead(1)])
+    }
+
+    @Test func noDeviceNFCAndNoPrinterOffersNothing() {
+        #expect(options(plugin: .notInstalled, heads: [Self.head(0)], deviceReadsNFC: false).isEmpty)
+        #expect(options(connected: false, heads: [Self.head(0)], deviceReadsNFC: false).isEmpty)
+    }
+
+    @Test func withDeviceNFCTheIPhoneComesFirst() {
+        let result = options(heads: [Self.head(0), Self.head(1)], deviceReadsNFC: true)
+        #expect(result.map(\.reader) == [.iPhone, .toolhead(0), .toolhead(1)])
+    }
+
+    @Test func noDeviceNFCWithABusyPrinterHasNoReaderAndNeverTheIPhone() {
+        let busy = options(busy: true, heads: [Self.head(0), Self.head(1)], deviceReadsNFC: false)
+        #expect(!busy.isEmpty)
+        #expect(TagReaderOption.reader(for: .iPhone, in: busy, deviceReadsNFC: false) == nil)
+        #expect(TagReaderOption.reader(for: .toolhead(0), in: busy, deviceReadsNFC: false) == nil)
+        // With NFC the iPhone fallback is unchanged.
+        let busyWithNFC = options(busy: true, heads: [Self.head(0)], deviceReadsNFC: true)
+        #expect(TagReaderOption.reader(for: .toolhead(0), in: busyWithNFC, deviceReadsNFC: true) == .iPhone)
+    }
+
+    @Test func noDeviceNFCAndAVanishedToolheadHasNoReader() {
+        let one = options(heads: [Self.head(0)], deviceReadsNFC: false)
+        #expect(TagReaderOption.reader(for: .toolhead(3), in: one, deviceReadsNFC: false) == nil)
+        #expect(TagReaderOption.reader(for: .toolhead(3), in: [], deviceReadsNFC: false) == nil)
+        #expect(TagReaderOption.reader(for: .iPhone, in: [], deviceReadsNFC: false) == nil)
+        #expect(TagReaderOption.reader(for: .toolhead(3), in: one, deviceReadsNFC: true) == .iPhone)
+        #expect(TagReaderOption.reader(for: .toolhead(3), in: [], deviceReadsNFC: true) == .iPhone)
+    }
+
+    @Test func withoutDeviceNFCTheDefaultIsTheFirstSelectableReader() {
+        let both = options(heads: [Self.head(0), Self.head(1)], deviceReadsNFC: false)
+        #expect(TagReaderOption.defaultReader(in: both, deviceReadsNFC: false) == .toolhead(0))
+        #expect(TagReaderOption.defaultReader(in: both, deviceReadsNFC: true) == nil)
+        let busy = options(busy: true, heads: [Self.head(0)], deviceReadsNFC: false)
+        #expect(TagReaderOption.defaultReader(in: busy, deviceReadsNFC: false) == nil)
+        // An operation never falls back to the iPhone's absent reader while one is on offer.
+        #expect(TagReaderOption.reader(for: .iPhone, in: both, deviceReadsNFC: false) == .toolhead(0))
+        #expect(TagReaderOption.reader(for: .toolhead(1), in: both, deviceReadsNFC: false) == .toolhead(1))
+        #expect(TagReaderOption.reader(for: .iPhone, in: both, deviceReadsNFC: true) == .iPhone)
     }
 
     @Test func noOptionsWithoutThePlugin() {
@@ -148,7 +196,7 @@ import Testing
 
     private let usable = Self.head(0, uid: "04AABBCCDDEEFF")
 
-    private let waiting = PrinterTagPlugin.notReady(reason: PrinterTagPlugin.waitingReason)
+    private let waiting = PrinterTagPlugin.waiting
 
     private func settled(_ connection: PrinterConnection, _ plugin: PrinterTagPlugin,
                          _ heads: [ToolheadState]) -> Bool {

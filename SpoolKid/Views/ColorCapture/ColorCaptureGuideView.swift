@@ -32,41 +32,41 @@ struct ColorCaptureGuideView: View {
     }
 
     private static let pages: [Page] = [
-        Page(title: "Use good, even light", note: nil, sections: [
-            Section(heading: "Good", bullets: [
-                "Daylight from a window, but not direct sun",
-                "A daylight LED (5000–6500 K), ideally labelled CRI 90+ or 95+"
+        Page(title: String(localized: "Use good, even light", comment: "Color capture guide, page 1: page title."), note: nil, sections: [
+            Section(heading: String(localized: "Good", comment: "Color capture guide, page 1: heading of a list of good or bad lighting."), bullets: [
+                String(localized: "Daylight from a window, but not direct sun", comment: "Color capture guide, page 1: bullet point under the heading Good."),
+                String(localized: "A daylight LED (5000–6500 K), ideally labelled CRI 90+ or 95+", comment: "Color capture guide, page 1: bullet point under the heading Good.")
             ]),
-            Section(heading: "Bad", bullets: [
-                "Warm yellow bulbs",
-                "Colored or RGB lights",
-                "Mixing daylight and lamp light",
-                "The phone's flash or torch (it adds glare and hot spots)"
+            Section(heading: String(localized: "Bad", comment: "Color capture guide, page 1: heading of a list of good or bad lighting."), bullets: [
+                String(localized: "Warm yellow bulbs", comment: "Color capture guide, page 1: bullet point under the heading Bad."),
+                String(localized: "Colored or RGB lights", comment: "Color capture guide, page 1: bullet point under the heading Bad."),
+                String(localized: "Mixing daylight and lamp light", comment: "Color capture guide, page 1: bullet point under the heading Bad."),
+                String(localized: "The phone's flash or torch (it adds glare and hot spots)", comment: "Color capture guide, page 1: bullet point under the heading Bad.")
             ])
         ]),
-        Page(title: "Fill the circle with filament", note: nil, sections: [
+        Page(title: String(localized: "Fill the circle with filament", comment: "Color capture guide, page 2: page title."), note: nil, sections: [
             Section(heading: nil, bullets: [
-                "Aim at the wound filament on the spool, not a single loose strand",
-                "Hold the phone 10–20 cm away",
-                "Tilt slightly so no bright reflection sits in the circle",
-                "Keep the phone's shadow off the spool",
-                "Shrink the circle if it reaches the spool's rim"
+                String(localized: "Aim at the wound filament on the spool, not a single loose strand", comment: "Color capture guide, page 2: bullet point."),
+                String(localized: "Hold the phone 10–20 cm away", comment: "Color capture guide, page 2: bullet point."),
+                String(localized: "Tilt slightly so no bright reflection sits in the circle", comment: "Color capture guide, page 2: bullet point."),
+                String(localized: "Keep the phone's shadow off the spool", comment: "Color capture guide, page 2: bullet point."),
+                String(localized: "Shrink the circle if it reaches the spool's rim", comment: "Color capture guide, page 2: bullet point.")
             ])
         ]),
-        Page(title: "A grey card makes it more accurate", note: "Optional", sections: [
+        Page(title: String(localized: "A grey card makes it more accurate", comment: "Color capture guide, page 3: page title."), note: String(localized: "Optional", comment: "Color capture guide, page 3: small note under the title, meaning the grey card is optional."), sections: [
             Section(heading: nil, bullets: [
-                "Put a grey card (white / grey / black) right next to the spool, in the same light",
-                "SpoolKid finds it on its own; drag the outline if it's wrong",
-                "DIY: plain matte white paper works for white; home-printed grey often isn't truly neutral (ink casts, paper brighteners)",
-                "No card? You still get a reading, without the correction."
+                String(localized: "Put a grey card (white / grey / black) right next to the spool, in the same light", comment: "Color capture guide, page 3: bullet point."),
+                String(localized: "SpoolKid finds it on its own; drag the outline if it's wrong", comment: "Color capture guide, page 3: bullet point."),
+                String(localized: "DIY: plain matte white paper works for white; home-printed grey often isn't truly neutral (ink casts, paper brighteners)", comment: "Color capture guide, page 3: bullet point."),
+                String(localized: "No card? You still get a reading, without the correction.", comment: "Color capture guide, page 3: bullet point.")
             ])
         ]),
-        Page(title: "Compare, then save", note: nil, sections: [
+        Page(title: String(localized: "Compare, then save", comment: "Color capture guide, page 4: page title."), note: nil, sections: [
             Section(heading: nil, bullets: [
-                "On the review screen, hold the phone next to the spool and compare",
-                "Not close? Retake, or fine-tune by hand afterwards",
-                "Silk, glitter, translucent and dual-color filaments are hard to capture; expect to fine-tune",
-                "Screens show colors differently; a printer's display may not match the phone"
+                String(localized: "On the review screen, hold the phone next to the spool and compare", comment: "Color capture guide, page 4: bullet point."),
+                String(localized: "Not close? Retake, or fine-tune by hand afterwards", comment: "Color capture guide, page 4: bullet point."),
+                String(localized: "Silk, glitter, translucent and dual-color filaments are hard to capture; expect to fine-tune", comment: "Color capture guide, page 4: bullet point."),
+                String(localized: "Screens show colors differently; a printer's display may not match the phone", comment: "Color capture guide, page 4: bullet point.")
             ])
         ])
     ]
@@ -115,7 +115,7 @@ struct ColorCaptureGuideView: View {
                         }
                         ForEach(section.bullets, id: \.self) { bullet in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("•")
+                                Text(verbatim: "•")
                                 Text(bullet)
                             }
                         }

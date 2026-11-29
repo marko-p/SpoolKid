@@ -59,7 +59,7 @@ struct FilaManConnectionForm: View {
                     .onChange(of: apiKey) { _, _ in
                         apiKeySaveError = KeychainStore.save(apiKey, account: KeychainStore.filaManAPIKeyAccount)
                             ? nil
-                            : "This API key could not be saved to the Keychain, so SpoolKid will not use it."
+                            : String(localized: "This API key could not be saved to the Keychain, so SpoolKid will not use it.", comment: "FilaMan connection form: shown under the API key when saving it to the iOS Keychain failed. SpoolKid is the app name, do not translate.")
                         invalidateConnection()
                     }
                 if let apiKeySaveError {
@@ -145,19 +145,17 @@ struct FilaManConnectionForm: View {
             case .confirmed:
                 connectionSucceeded = true
                 isConnectionValid = true
-                connectionMessage = "Connected."
+                connectionMessage = String(localized: "Connected.", comment: "FilaMan connection form: shown after a successful connection test.")
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             case .credentialsRejected:
                 connectionSucceeded = false
                 isConnectionValid = false
-                connectionMessage = "This is a FilaMan server, but it rejected the API key. "
-                    + "Check the key, or issue a new one in FilaMan."
+                connectionMessage = String(localized: "This is a FilaMan server, but it rejected the API key. Check the key, or issue a new one in FilaMan.", comment: "FilaMan connection form: shown when the server rejects the API key. FilaMan is a product name, do not translate.")
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             case .notFilaMan:
                 connectionSucceeded = false
                 isConnectionValid = false
-                connectionMessage = "Reached the server, but it does not look like FilaMan. "
-                    + "If it is Spoolman, choose Spoolman above."
+                connectionMessage = String(localized: "Reached the server, but it does not look like FilaMan. If it is Spoolman, choose Spoolman above.", comment: "FilaMan connection form: shown when the address answers but is not a FilaMan server. FilaMan and Spoolman are product names, do not translate.")
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             case .webPage:
                 connectionSucceeded = false
@@ -168,7 +166,7 @@ struct FilaManConnectionForm: View {
                 connectionSucceeded = false
                 isConnectionValid = false
                 connectionMessage = filaManService.errorMessage
-                    ?? "Could not reach that address. Check the URL and that the server is running."
+                    ?? String(localized: "Could not reach that address. Check the URL and that the server is running.", comment: "FilaMan connection form: shown when the server address did not answer.")
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
 

@@ -27,12 +27,12 @@ nonisolated enum SpoolGrouping: String, CaseIterable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case .filament: "Filament"
-        case .manufacturer: "Manufacturer"
-        case .material: "Material"
-        case .color: "Color"
-        case .location: "Location"
-        case .none: "None"
+        case .filament: String(localized: "Filament", comment: "Spool list grouping option: group spools by filament.")
+        case .manufacturer: String(localized: "Manufacturer", comment: "Spool list grouping option: group spools by manufacturer.")
+        case .material: String(localized: "Material", comment: "Spool list grouping option: group spools by material such as PLA.")
+        case .color: String(localized: "Color", comment: "Spool list grouping option: group spools by color family.")
+        case .location: String(localized: "Location", comment: "Spool list grouping option: group spools by storage location.")
+        case .none: String(localized: "None", comment: "Spool list grouping option: no grouping, one flat list.")
         }
     }
 
@@ -59,12 +59,12 @@ nonisolated enum SpoolGrouping: String, CaseIterable, Identifiable, Sendable {
     /// is made of under this grouping.
     var titleMenuLabel: String {
         switch self {
-        case .filament: "Filaments"
-        case .manufacturer: "Manufacturers"
-        case .material: "Materials"
-        case .color: "Colors"
-        case .location: "Locations"
-        case .none: "All Spools"
+        case .filament: String(localized: "Filaments", comment: "Spool list screen title when grouped by filament.")
+        case .manufacturer: String(localized: "Manufacturers", comment: "Spool list screen title when grouped by manufacturer.")
+        case .material: String(localized: "Materials", comment: "Spool list screen title when grouped by material.")
+        case .color: String(localized: "Colors", comment: "Spool list screen title when grouped by color family.")
+        case .location: String(localized: "Locations", comment: "Spool list screen title when grouped by storage location.")
+        case .none: String(localized: "All Spools", comment: "Spool list screen title when not grouped.")
         }
     }
 }
@@ -322,18 +322,18 @@ nonisolated enum SpoolListGrouping {
                             isNoneGroup: false, filament: spool.filament, vendor: nil, location: nil)
         case .manufacturer:
             guard let vendor = spool.filament.vendor else {
-                return GroupKey(id: "manufacturer:", title: "No manufacturer",
+                return GroupKey(id: "manufacturer:", title: String(localized: "No manufacturer", comment: "Spool list group header for spools whose filament has no manufacturer."),
                                 isNoneGroup: true, filament: nil, vendor: nil, location: nil)
             }
             return GroupKey(id: "manufacturer:\(vendor.id)", title: vendor.name,
                             isNoneGroup: false, filament: nil, vendor: vendor, location: nil)
         case .material:
             let material = DashboardStatsService.materialKey(for: spool)
-            return GroupKey(id: "material:\(material)", title: material,
-                            isNoneGroup: material == "Unknown", filament: nil, vendor: nil, location: nil)
+            return GroupKey(id: "material:\(material)", title: DashboardStatsService.materialDisplayName(material),
+                            isNoneGroup: material == DashboardStatsService.unknownMaterialKey, filament: nil, vendor: nil, location: nil)
         case .color:
             guard let family = ColorFamily.of(spool.filament.colors) else {
-                return GroupKey(id: "color:", title: "No color",
+                return GroupKey(id: "color:", title: String(localized: "No color", comment: "Spool list group header for spools whose filament states no color."),
                                 isNoneGroup: true, filament: nil, vendor: nil, location: nil)
             }
             return GroupKey(id: "color:\(family.rawValue)", title: family.label, isNoneGroup: false,
@@ -342,7 +342,7 @@ nonisolated enum SpoolListGrouping {
             // Trimmed, like the fold key: a stray space never splits a shelf in two.
             let location = spool.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard !location.isEmpty else {
-                return GroupKey(id: "location:", title: "No location",
+                return GroupKey(id: "location:", title: String(localized: "No location", comment: "Spool list group header for spools with no storage location."),
                                 isNoneGroup: true, filament: nil, vendor: nil, location: nil)
             }
             return GroupKey(id: "location:\(location)", title: location,

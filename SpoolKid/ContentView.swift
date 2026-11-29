@@ -158,12 +158,34 @@ struct ContentView: View {
     /// The tab a new `ContentView` opens on: the UI-test launch argument, else
     /// the tab a backend rebuild left, else the tab last used, else Tags.
     nonisolated static func startTab(
-        uiStartOnSpoolman: Bool, restored: AppTab?, saved: AppTab? = nil, printerConfigured: Bool
+        uiStartOnSpoolman: Bool, restored: AppTab?, saved: AppTab? = nil, printerConfigured: Bool,
+        tagsVisible: Bool
     ) -> AppTab {
         if uiStartOnSpoolman { return .spoolman }
         let tab = restored ?? saved ?? .tags
+        // Tags is shown only where some reader can serve it.
+        if tab == .tags && !tagsVisible { return .spoolman }
         // The Printer tab is shown only once a printer is set up.
         return tab == .printer && !printerConfigured ? .home : tab
+    }
+
+    /// The readers on hand: the device's NFC and the set-up printer's toolhead
+    /// readers. Without a service (at launch) the printer is not yet usable.
+    nonisolated static func readerAvailability(
+        deviceReadsNFC: Bool, address: String, plugin: PrinterTagPlugin?, isOnline: Bool
+    ) -> ReaderAvailability {
+        let configured = PrinterService.isConfigured(address: address)
+            && PrinterProfile.snapmakerU1.hasToolheadTagReaders
+        return ReaderAvailability(
+            deviceReadsNFC: deviceReadsNFC,
+            printerReadersConfigured: configured,
+            printerReadersUsable: configured && (plugin?.isUsable ?? false) && isOnline)
+    }
+
+    private var readers: ReaderAvailability {
+        Self.readerAvailability(
+            deviceReadsNFC: DeviceNFC.current, address: printerAddress,
+            plugin: printerService.tagPlugin, isOnline: printerService.connection == .online)
     }
 
     /// Whether the stored backend differs from the one now running.
@@ -288,7 +310,11 @@ struct ContentView: View {
         _selectedTab = State(initialValue: Self.startTab(
             uiStartOnSpoolman: shouldStartOnSpoolman, restored: restoredTab, saved: savedTab,
             printerConfigured: PrinterService.isConfigured(
-                address: UserDefaults.standard.string(forKey: AppConfig.printerAddressKey) ?? "")
+                address: UserDefaults.standard.string(forKey: AppConfig.printerAddressKey) ?? ""),
+            tagsVisible: Self.readerAvailability(
+                deviceReadsNFC: DeviceNFC.current,
+                address: UserDefaults.standard.string(forKey: AppConfig.printerAddressKey) ?? "",
+                plugin: nil, isOnline: false).showsTagsTab
         ))
 
         let service = SpoolmanService()
@@ -348,11 +374,28 @@ struct ContentView: View {
         _unsyncedLocalRows = State(initialValue: localRows)
     }
 
+    @State private var windowInsets: EdgeInsets?
+    @State private var tabRootInsets: EdgeInsets?
+    @State private var windowSize: CGSize?
+    /// The tab bar's position, decided once per window size (see `TabBarPosition.Latch`).
+    @State private var tabBarLatch: TabBarPosition.Latch?
+
+    private var tabBarReading: TabBarPosition? {
+        guard let tabRootInsets else { return nil }
+        return TabBarPosition.detect(inner: tabRootInsets, outer: windowInsets)
+    }
+
+    private func latchTabBar() {
+        guard let windowSize else { return }
+        tabBarLatch = TabBarPosition.Latch.accept(reading: tabBarReading, at: windowSize, stored: tabBarLatch)
+    }
+
     private var tabs: some View {
         TabView(selection: $selectedTab) {
             Tab("Home", systemImage: "house", value: .home) {
                 HomeDashboardView()
                     .id("\(tipRefreshToken)-\(signedOutResetToken)")
+                    .reportsTabSafeArea(to: $tabRootInsets)
             }
 
             // Hidden until a printer is set up (in Settings or the welcome
@@ -361,6 +404,7 @@ struct ContentView: View {
                 Tab("Printer", systemImage: "printer", value: .printer) {
                     PrinterTabView()
                         .id("\(tipRefreshToken)-\(signedOutResetToken)")
+                        .reportsTabSafeArea(to: $tabRootInsets)
                 }
             }
 
@@ -372,18 +416,35 @@ struct ContentView: View {
                 value: .spoolman) {
                 SpoolmanTabView(nfcManager: nfcManager)
                     .id("\(tipRefreshToken)-\(signedOutResetToken)")
+                    .reportsTabSafeArea(to: $tabRootInsets)
             }
 
-            Tab("Tags", systemImage: "dot.radiowaves.left.and.right", value: .tags) {
-                TagsTabView(nfcManager: nfcManager)
-                    .id("\(tipRefreshToken)-\(signedOutResetToken)")
+            if readers.showsTagsTab {
+                Tab("Tags", systemImage: "dot.radiowaves.left.and.right", value: .tags) {
+                    TagsTabView(nfcManager: nfcManager)
+                        .id("\(tipRefreshToken)-\(signedOutResetToken)")
+                        .reportsTabSafeArea(to: $tabRootInsets)
+                }
             }
         }
+        .environment(\.readerAvailability, readers)
+        // The window's own safe area: the action bars compare a tab's with it
+        // to find the tab bar (bottom bar, side rail, top).
+        .background { Color.clear.onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { windowInsets = $0 } }
+        .environment(\.windowSafeAreaInsets, windowInsets)
+        .environment(\.tabRootSafeAreaInsets, tabRootInsets)
+        .background { Color.clear.onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 } }
+        .environment(\.tabBarPosition, tabBarLatch?.position)
+        .onChange(of: tabBarReading) { latchTabBar() }
+        .onChange(of: windowSize) { latchTabBar() }
         .onChange(of: selectedTab) { _, tab in
             UserDefaults.standard.set(tab.rawValue, forKey: AppConfig.lastSelectedTabKey)
         }
         .onChange(of: printerAddress) { _, address in
             if selectedTab == .printer, !PrinterService.isConfigured(address: address) { selectedTab = .home }
+        }
+        .onChange(of: readers.showsTagsTab) { _, shown in
+            if selectedTab == .tags, !shown { selectedTab = .spoolman }
         }
     }
 

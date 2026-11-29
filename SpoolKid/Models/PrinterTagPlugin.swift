@@ -20,29 +20,29 @@ nonisolated enum PrinterTagPlugin: Equatable, Sendable {
     case notInstalled
     case ready(version: String)
     case notReady(reason: String)
+    /// Listed but has not reported yet: not absent, not known. A marker, not text.
+    case waiting
     /// The plugin speaks an API this app does not know.
     case needsAppUpdate(version: String)
 
     static let supportedAPIVersion = 1
     static let objectName = "spoolkid_rfid"
-    /// The plugin is listed but has not reported yet: not absent, not known.
-    static let waitingReason = "Waiting for the plugin to report."
 
     /// `objects` is the printer's object list; `status` is the `spoolkid_rfid`
     /// object's status.
     static func parse(objects: [String], status: [String: Any]?) -> PrinterTagPlugin {
         guard objects.contains(objectName) else { return .notInstalled }
         guard let status, !status.isEmpty else {
-            return .notReady(reason: waitingReason)
+            return .waiting
         }
-        let version = status["plugin_version"] as? String ?? "unknown"
+        let version = status["plugin_version"] as? String ?? String(localized: "unknown", comment: "Printer settings: shown as the plugin version when the plugin did not report one, in 'SpoolKid RFID Writer: ready (unknown)'.")
         if let apiVersion = status["api_version"] as? Int, apiVersion > supportedAPIVersion {
             return .needsAppUpdate(version: version)
         }
         if status["ready"] as? Bool == true {
             return .ready(version: version)
         }
-        return .notReady(reason: status["not_ready_reason"] as? String ?? "unknown reason")
+        return .notReady(reason: status["not_ready_reason"] as? String ?? String(localized: "unknown reason", comment: "Printer settings: shown after 'SpoolKid RFID Writer: not ready:' when the plugin gave no reason."))
     }
 
     var isUsable: Bool {
@@ -61,13 +61,15 @@ nonisolated enum PrinterTagPlugin: Equatable, Sendable {
     var settingsText: String {
         switch self {
         case .notInstalled:
-            "SpoolKid RFID Writer: not installed"
+            String(localized: "SpoolKid RFID Writer: not installed", comment: "Printer settings row: the SpoolKid RFID Writer plugin is not on the printer. SpoolKid RFID Writer is the plugin's name.")
         case .ready(let version):
-            "SpoolKid RFID Writer: ready (\(version))"
+            String(localized: "SpoolKid RFID Writer: ready (\(version))", comment: "Printer settings row: the plugin works. %@ is the plugin's version, such as 1.2.0.")
         case .notReady(let reason):
-            "SpoolKid RFID Writer: not ready: \(reason)"
+            String(localized: "SpoolKid RFID Writer: not ready: \(reason)", comment: "Printer settings row: the plugin is installed but cannot be used. %@ is the plugin's own explanation, shown as it came.")
+        case .waiting:
+            String(localized: "SpoolKid RFID Writer: not ready: Waiting for the plugin to report.", comment: "Printer settings row: the plugin is installed on the printer but has not reported its state yet.")
         case .needsAppUpdate:
-            "SpoolKid RFID Writer: installed, needs a newer SpoolKid"
+            String(localized: "SpoolKid RFID Writer: installed, needs a newer SpoolKid", comment: "Printer settings row: the plugin on the printer is newer than this app understands.")
         }
     }
 }
@@ -134,23 +136,23 @@ nonisolated enum PrinterTagError: Error, Equatable, Sendable {
         case .notReady(let reason), .unsupportedTag(let reason), .badRequest(let reason):
             reason
         case .busy:
-            "The printer is busy with another tag. Try again."
+            String(localized: "The printer is busy with another tag. Try again.", comment: "Error when using a U1 RFID reader: the printer is handling another tag.")
         case .printing:
-            "The printer is printing. Tags can be written when the print ends."
+            String(localized: "The printer is printing. Tags can be written when the print ends.", comment: "Error when using a U1 RFID reader: the printer is printing.")
         case .noTag:
-            "No tag answered at RFID reader \(toolhead + 1). Check the spool is seated, then try again."
+            String(localized: "No tag answered at RFID reader \(toolhead + 1). Check the spool is seated, then try again.", comment: "Error when using a U1 RFID reader: no tag answered. %lld is the reader number, 1 to 4.")
         case .uidMismatch:
-            "The tag at RFID reader \(toolhead + 1) changed. Scan again."
+            String(localized: "The tag at RFID reader \(toolhead + 1) changed. Scan again.", comment: "Error when using a U1 RFID reader: the tag was swapped. %lld is the reader number, 1 to 4.")
         case .protectedPage:
-            "This tag is locked and can't be written."
+            String(localized: "This tag is locked and can't be written.", comment: "Error when using a U1 RFID reader: the tag is locked.")
         case .authFailed:
-            "This tag is password-protected and the password was refused."
+            String(localized: "This tag is password-protected and the password was refused.", comment: "Error when using a U1 RFID reader: the tag's password was refused.")
         case .writeFailed(let pages):
-            "Wrote \(pages) pages, then the tag stopped answering. Read it again before trusting it."
+            String(localized: "Wrote \(pages) pages, then the tag stopped answering. Read it again before trusting it.", comment: "Error when using a U1 RFID reader: the tag stopped answering part way. %lld is the pages written; the catalog has plural forms.")
         case .verifyFailed(let pages):
-            "Wrote \(pages) pages, but the tag did not read back the same. Read it again before trusting it."
+            String(localized: "Wrote \(pages) pages, but the tag did not read back the same. Read it again before trusting it.", comment: "Error when using a U1 RFID reader: the verification failed. %lld is the pages written; the catalog has plural forms.")
         case .connectionLost:
-            "The printer stopped answering. The tag may be partly written. Read it again before trusting it."
+            String(localized: "The printer stopped answering. The tag may be partly written. Read it again before trusting it.", comment: "Error when using a U1 RFID reader: the printer stopped answering.")
         }
     }
 }

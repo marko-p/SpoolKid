@@ -24,6 +24,7 @@ struct TagReaderPicker: View {
 
     @EnvironmentObject private var printer: PrinterService
     @EnvironmentObject private var store: SpoolDataStore
+    @Environment(\.readerAvailability) private var readers
     @State private var fallbackReason: String?
     @State private var droppedReader: TagReader?
 
@@ -31,14 +32,17 @@ struct TagReaderPicker: View {
          floating: Bool = false) {
         _selection = selection
         self.purpose = purpose
-        self.title = title ?? (purpose == .read ? "Read with" : "Write with")
+        self.title = title ?? (purpose == .read
+            ? String(localized: "Read with", comment: "Label of the tag reader picker when choosing how to read a tag: the iPhone or a U1 RFID reader.")
+            : String(localized: "Write with", comment: "Label of the tag reader picker when choosing how to write a tag: the iPhone or a U1 RFID reader."))
         self.floating = floating
     }
 
     private var isBusy: Bool { printer.activity.blocksWrites }
 
     private var options: [TagReaderOption] {
-        TagReaderOption.options(printer: printer, store: store, purpose: purpose)
+        TagReaderOption.options(printer: printer, store: store, purpose: purpose,
+                                deviceReadsNFC: readers.deviceReadsNFC)
     }
 
     private var isSettled: Bool {
@@ -105,7 +109,9 @@ struct TagReaderPicker: View {
     /// The kept toolhead, named, while the printer is still loading.
     private func shownTitle(_ options: [TagReaderOption]) -> String {
         if let option = options.first(where: { $0.reader == selection }) { return option.title }
-        if case .toolhead(let index) = selection { return "RFID reader \(index + 1)" }
+        if case .toolhead(let index) = selection { return String(localized: "RFID reader \(index + 1)", comment: "Name of a U1 RFID reader in the tag reader picker. %lld is the reader number, 1 to 4.") }
+        // No iPhone reader here: show the first reader, whose reason (busy, gone) the menu gives.
+        if !readers.deviceReadsNFC, let first = options.first { return first.title }
         return "iPhone"
     }
 
@@ -116,6 +122,12 @@ struct TagReaderPicker: View {
     }
 
     private func applyFallback(_ options: [TagReaderOption]) {
+        // Without device NFC the iPhone default is no reader: start on a printer reader.
+        if selection == .iPhone,
+           let start = TagReaderOption.defaultReader(in: options, deviceReadsNFC: readers.deviceReadsNFC) {
+            selection = start
+            return
+        }
         if let fallback = TagReaderOption.fallback(for: selection, in: options, isSettled: isSettled) {
             droppedReader = selection
             selection = fallback.reader

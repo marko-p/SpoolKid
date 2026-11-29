@@ -59,8 +59,29 @@ nonisolated enum ColorFilterService {
     // MARK: - Harmony targets
 
     struct HarmonyTarget: Hashable {
+        /// The identifier a match is grouped under; English, never shown as is.
         let role: String
         let hex: String
+
+        /// The role's name for the screen.
+        var label: String { ColorFilterService.roleLabel(role) }
+    }
+
+    /// The localized name of a role identifier (`HarmonyTarget.role`). The
+    /// degree roles ("+30°") are symbols and read the same in every language.
+    static func roleLabel(_ role: String) -> String {
+        switch role {
+        case "Matches": String(localized: "Matches", comment: "Color filter role for the one picked color in single mode; a Library group header and a legend label.")
+        case "Anchor": String(localized: "Anchor", comment: "Color filter role: the picked color other harmony colors are measured from; a Library group header and a legend label.")
+        case "Complement": String(localized: "Complement", comment: "Color filter role: the color opposite the picked one on the color wheel.")
+        case "Split −": String(localized: "Split −", comment: "Color filter role: the first of two colors beside the complement (split complementary harmony).")
+        case "Split +": String(localized: "Split +", comment: "Color filter role: the second of two colors beside the complement (split complementary harmony).")
+        case "Triad 1": String(localized: "Triad 1", comment: "Color filter role: the first of two colors a third of the wheel away (triad harmony).")
+        case "Triad 2": String(localized: "Triad 2", comment: "Color filter role: the second of two colors a third of the wheel away (triad harmony).")
+        case "Darker": String(localized: "Darker", comment: "Color filter role in shades mode: spools darker than the picked color.")
+        case "Lighter": String(localized: "Lighter", comment: "Color filter role in shades mode: spools lighter than the picked color.")
+        default: role
+        }
     }
 
     /// ΔE point targets for the spec's harmony, anchor first. Hue-band modes
@@ -204,6 +225,9 @@ nonisolated enum ColorFilterService {
         let role: String
         let swatchHex: String
         let spools: [Spool]
+
+        /// The role's name for the screen.
+        var roleName: String { ColorFilterService.roleLabel(role) }
     }
 
     /// Section order + header swatch per role. Point-target modes reuse the
@@ -239,11 +263,17 @@ nonisolated enum ColorFilterService {
 
     static func matchSummary(groups: [RoleGroup]) -> String {
         let total = groups.reduce(0) { $0 + $1.spools.count }
-        guard total > 0 else { return "No spools match" }
-        let noun = total == 1 ? "spool matches" : "spools match"
-        guard groups.count > 1 else { return "\(total) \(noun)" }
-        let parts = groups.map { "\($0.spools.count) \($0.role.lowercased())" }
-        return "\(total) \(noun) · \(parts.joined(separator: ", "))"
+        guard total > 0 else { return String(localized: "No spools match", comment: "Color filter summary when no spool matches the picked color.") }
+        let matches = String(localized: "\(total) spools match", comment: "Color filter summary. %lld is the number of matching spools; the catalog has plural forms.")
+        guard groups.count > 1 else { return matches }
+        // Lowercase only English: German nouns keep their capitals.
+        let lowercaseRoles = AppLanguage.current() == "en"
+        let parts = groups.map { group in
+            let role = roleLabel(group.role)
+            return String(localized: "\(group.spools.count) \(lowercaseRoles ? role.localizedLowercase : role)", comment: "Color filter summary part: how many matching spools have one role. %lld is the count, %@ is the role name in lowercase, such as darker or complement.")
+        }
+        let breakdown = parts.formatted(.list(type: .and, width: .narrow))
+        return String(localized: "\(matches) · \(breakdown)", comment: "Color filter summary with a breakdown. First %@ is the total such as \"5 spools match\", second %@ is the per-role counts such as \"2 darker, 3 lighter\".")
     }
 
     static func toleranceLabel(harmony: ColorHarmony, tolerance: Double) -> String {

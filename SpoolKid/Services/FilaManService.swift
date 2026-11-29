@@ -181,11 +181,10 @@ class FilaManService: ObservableObject {
     /// UI's page, never pasted into a message.
     nonisolated static func extractErrorMessage(from data: Data, statusCode: Int, mimeType: String? = nil) -> String {
         if statusCode == 401 {
-            return "FilaMan rejected the API key. Check the key in Library → FilaMan — "
-                + "you may need to issue a new one."
+            return String(localized: "FilaMan rejected the API key. Check the key in Library → FilaMan — you may need to issue a new one.", comment: "Error when FilaMan answers 401. Library → FilaMan is the path of a settings screen. FilaMan is a product name.")
         }
         if ServerResponseCheck.isWebPage(mimeType: mimeType) {
-            return "Server error \(statusCode)."
+            return String(localized: "Server error \(statusCode).", comment: "Error when a server answered with a failure and a web page instead of a message. %lld is the HTTP status code, such as 500.")
         }
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             if let detail = json["detail"] as? String {
@@ -199,8 +198,8 @@ class FilaManService: ObservableObject {
                 if !messages.isEmpty { return messages.joined(separator: ", ") }
             }
         }
-        let body = String(data: data, encoding: .utf8) ?? "No body"
-        return "Server error \(statusCode): \(body)"
+        let body = String(data: data, encoding: .utf8) ?? String(localized: "No body", comment: "Shown after 'Server error 500:' when the server sent no text.")
+        return String(localized: "Server error \(statusCode): \(body)", comment: "Error when a server answered with a failure. %lld is the HTTP status code, such as 500; %@ is the server's own text, shown as it came.")
     }
 
     // MARK: - Probe
@@ -251,7 +250,7 @@ class FilaManService: ObservableObject {
         do {
             let (_, response) = try await send(request)
             guard let http = response as? HTTPURLResponse else {
-                errorMessage = "The server did not return a valid response."
+                errorMessage = String(localized: "The server did not return a valid response.", comment: "Error when testing the connection to a server.")
                 return .unreachable
             }
             errorMessage = nil
@@ -732,7 +731,7 @@ class FilaManService: ObservableObject {
                 )
             }
         } catch {
-            failures.append("the field definition")
+            failures.append(String(localized: "the field definition", comment: "Part of a list inside 'SpoolLink could not be fully removed: … still hold the mapping.'; names the tag field's definition on the server."))
         }
 
         var failedSpools = 0
@@ -742,12 +741,11 @@ class FilaManService: ObservableObject {
             }
         }
         if failedSpools > 0 {
-            failures.append("\(failedSpools) spool\(failedSpools == 1 ? "" : "s")")
+            failures.append(String(localized: "\(failedSpools) spools", comment: "Part of a list inside 'SpoolLink could not be fully removed: … still hold the mapping.' %lld is how many spools; the catalog has plural forms."))
         }
 
         guard failures.isEmpty else {
-            errorMessage = "SpoolLink could not be fully removed: \(failures.joined(separator: " and ")) "
-                + "still hold the mapping."
+            errorMessage = String(localized: "SpoolLink could not be fully removed: \(failures.formatted(.list(type: .and, width: .standard))) still hold the mapping.", comment: "Error when removing SpoolLink's tag links from FilaMan. %@ is a list of what still holds them, such as 'the field definition and 2 spools'. SpoolLink and FilaMan are product names.")
             return false
         }
         errorMessage = nil

@@ -20,6 +20,7 @@ final class WelcomeGuideUITests: XCTestCase {
             "-support_opted_out", "YES",
             "-backend_kind", "local",
         ]
+        app.pinEnglish()
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Welcome to SpoolKid"].waitForExistence(timeout: 10))

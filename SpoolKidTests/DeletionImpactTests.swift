@@ -99,7 +99,7 @@ struct DeletionImpactTests {
 
     @Test func refusalMessageNamesTheDependents() {
         let impact = DeletionImpact(filamentIDs: [5, 6], spoolIDs: [20], archivedSpoolCount: 0)
-        #expect(impact.refusalMessage(for: "vendor") == "This vendor still has 2 filaments and 1 spool, so it was not deleted.")
+        #expect(impact.refusalMessage(for: .manufacturer) == "This manufacturer still has 2 filaments and 1 spool, so it was not deleted.")
     }
 
     @Test func totalItemCountAddsTheSelectionItself() {

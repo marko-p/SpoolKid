@@ -35,7 +35,7 @@ enum ToolheadWriteOutcome: Equatable {
     var message: String? {
         switch self {
         case .confirmed: nil
-        case .notConfirmed: "The printer accepted this but does not show it. Check the toolhead."
+        case .notConfirmed: String(localized: "The printer accepted this but does not show it. Check the toolhead.", comment: "Printer tab error after changing a toolhead: the printer said OK but its state did not change.")
         case .failed(let reason): reason
         }
     }
@@ -56,8 +56,14 @@ final class PrinterService: ObservableObject {
     @Published private(set) var filamanServer: String?
     /// The SpoolKid RFID Writer plugin, as the printer reports it.
     @Published private(set) var tagPlugin: PrinterTagPlugin = .notInstalled
+    /// Extruder temperatures, the active toolhead and the running print.
+    @Published private(set) var live = PrinterLiveStatus()
 
     let profile = PrinterProfile.snapmakerU1
+
+    private static var busyMessage: String {
+        String(localized: "The printer is busy with a print.", comment: "Printer error: a toolhead can't be changed while a print runs.")
+    }
 
     private var transport: PrinterTransport?
     private var status: [String: [String: Any]] = [:]
@@ -166,7 +172,7 @@ final class PrinterService: ObservableObject {
                 candidate.close()
             }
         }
-        connection = .offline("Can't reach the printer at \(address).")
+        connection = .offline(String(localized: "Can't reach the printer at \(address).", comment: "Printer tab error: the connection failed. %@ is the printer's address as the user typed it."))
     }
 
     func disconnect() {
@@ -176,6 +182,7 @@ final class PrinterService: ObservableObject {
         transport = nil
         objects = []
         tagPlugin = .notInstalled
+        live = PrinterLiveStatus()
     }
 
     // MARK: - Sign-in
@@ -196,32 +203,34 @@ final class PrinterService: ObservableObject {
             do {
                 let reply = try await candidate.call("access.login", params: ["username": username, "password": password])
                 let fields = reply.value as? [String: Any]
-                guard let token = fields?["token"] as? String else { return "The printer did not sign you in." }
+                guard let token = fields?["token"] as? String else { return String(localized: "The printer did not sign you in.", comment: "Printer sign-in error: the printer's reply held no sign-in token.") }
                 let signedIn = PrinterCredentials(
                     address: address, token: token, refreshToken: fields?["refresh_token"] as? String
                 )
-                guard writeCredentials(signedIn.encoded) else { return "Couldn't save the sign-in on this phone." }
+                guard writeCredentials(signedIn.encoded) else { return String(localized: "Couldn't save the sign-in on this phone.", comment: "Printer sign-in error: the Keychain refused to store the sign-in.") }
                 await connect()
-                return connection == .online ? nil : "The printer did not accept the sign-in."
+                return connection == .online ? nil : String(localized: "The printer did not accept the sign-in.", comment: "Printer sign-in error: the printer accepted the password but then refused the connection.")
             } catch MoonrakerError.unauthorized(let reason) {
                 return reason
             } catch {
                 continue
             }
         }
-        return "Can't reach the printer at \(address)."
+        return String(localized: "Can't reach the printer at \(address).", comment: "Printer tab error: the connection failed. %@ is the printer's address as the user typed it.")
     }
 
     func signIn(apiKey: String) async -> String? {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard writeCredentials(PrinterCredentials(address: address, apiKey: key).encoded) else {
-            return "Couldn't save the key on this phone."
+            return String(localized: "Couldn't save the key on this phone.", comment: "Printer sign-in error: the Keychain refused to store the API key.")
         }
         await connect()
         if connection == .online { return nil }
         // A refused key must not stay behind to fail every later connect.
         _ = writeCredentials(nil)
-        return connection == .needsSignIn ? "The printer refused this key." : "Can't reach the printer at \(address)."
+        return connection == .needsSignIn
+            ? String(localized: "The printer refused this key.", comment: "Printer sign-in error: the API key was wrong.")
+            : String(localized: "Can't reach the printer at \(address).", comment: "Printer tab error: the connection failed. %@ is the printer's address as the user typed it.")
     }
 
     func signOut() async {
@@ -276,7 +285,9 @@ final class PrinterService: ObservableObject {
 
         self.objects = objects
         let watched = Self.subscribed + (objects.contains(PrinterTagPlugin.objectName) ? [PrinterTagPlugin.objectName] : [])
-        let subscription = Dictionary(uniqueKeysWithValues: watched.map { ($0, NSNull() as Any) })
+        var subscription = Dictionary(uniqueKeysWithValues: watched.map { ($0, NSNull() as Any) })
+        let liveObjects = PrinterLiveStatus.liveSubscription(toolheadCount: profile.toolheadCount, available: objects)
+        subscription.merge(liveObjects.mapValues { $0 as Any }) { _, new in new }
         let reply = try await candidate.call("printer.objects.subscribe", params: ["objects": subscription])
         status = [:]
         watch = .load(address: address, defaults: defaults)
@@ -289,7 +300,8 @@ final class PrinterService: ObservableObject {
         candidate.onClosed = { [weak self] in
             guard let self else { return }
             self.transport = nil
-            self.connection = .offline("Lost the connection to the printer.")
+            self.live = PrinterLiveStatus()
+            self.connection = .offline(String(localized: "Lost the connection to the printer.", comment: "Printer tab error: the connection to the printer dropped."))
         }
         transport = candidate
         self.base = base
@@ -313,6 +325,8 @@ final class PrinterService: ObservableObject {
         if current != activity { activity = current }
         let plugin = PrinterTagPlugin.parse(objects: objects, status: status[PrinterTagPlugin.objectName])
         if plugin != tagPlugin { tagPlugin = plugin }
+        let liveNow = PrinterLiveStatus.parse(status: status, toolheadCount: profile.toolheadCount)
+        if liveNow != live { live = liveNow }
         refreshNotes()
     }
 
@@ -346,7 +360,7 @@ final class PrinterService: ObservableObject {
     /// counts that toolhead's use against it. Confirmed by its reply alone:
     /// the component offers no read-back here.
     func assignFilaManSpool(_ spoolID: Int, toolhead: Int) async -> ToolheadWriteOutcome {
-        guard !activity.blocksWrites else { return .failed("The printer is busy with a print.") }
+        guard !activity.blocksWrites else { return .failed(Self.busyMessage) }
         guard transport != nil, let base,
               let url = URL(string: base + PrinterCommands.filamanSpoolPath(toolhead: toolhead, spoolID: spoolID)) else {
             return .failed(MoonrakerError.notConnected.localizedDescription)
@@ -355,8 +369,8 @@ final class PrinterService: ObservableObject {
         case 200?: return .confirmed
         case let status?:
             logger.error("FilaMan spool assignment refused: HTTP \(status, privacy: .public)")
-            return .failed("The printer's FilaMan component refused it (HTTP \(status)).")
-        case nil: return .failed("The printer's FilaMan component didn't answer.")
+            return .failed(String(localized: "The printer's FilaMan component refused it (HTTP \(status)).", comment: "Printer error when telling FilaMan's printer component which spool a toolhead holds. %lld is the HTTP status code, such as 500. FilaMan is a product name."))
+        case nil: return .failed(String(localized: "The printer's FilaMan component didn't answer.", comment: "Printer error when telling FilaMan's printer component which spool a toolhead holds: no answer. FilaMan is a product name."))
         }
     }
 
@@ -402,7 +416,7 @@ final class PrinterService: ObservableObject {
 
     /// Nil once the printer ran the command.
     private func send(_ gcode: String) async -> ToolheadWriteOutcome? {
-        guard !activity.blocksWrites else { return .failed("The printer is busy with a print.") }
+        guard !activity.blocksWrites else { return .failed(Self.busyMessage) }
         guard let transport else { return .failed(MoonrakerError.notConnected.localizedDescription) }
         do {
             _ = try await transport.call("printer.gcode.script", params: ["script": gcode])

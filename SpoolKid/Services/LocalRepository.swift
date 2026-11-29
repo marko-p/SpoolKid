@@ -258,7 +258,7 @@ final class LocalRepository: ObservableObject, SpoolDataRepository {
         guard let vendor = vendorEntity(for: id) else { return false }
         let impact = DeletionImpact.forVendors([id], filaments: filaments, spools: spools)
         guard impact.isEmpty else {
-            errorMessage = impact.refusalMessage(for: "manufacturer")
+            errorMessage = impact.refusalMessage(for: .manufacturer)
             return false
         }
         context.delete(vendor)
@@ -384,7 +384,7 @@ final class LocalRepository: ObservableObject, SpoolDataRepository {
         guard let filament = filamentEntity(for: id) else { return false }
         let impact = DeletionImpact.forFilaments([id], spools: spools)
         guard impact.isEmpty else {
-            errorMessage = impact.refusalMessage(for: "filament")
+            errorMessage = impact.refusalMessage(for: .filament)
             return false
         }
         context.delete(filament)
@@ -403,7 +403,7 @@ final class LocalRepository: ObservableObject, SpoolDataRepository {
     @discardableResult
     func addSpool(draft: SpoolDraft) async -> Spool? {
         guard let filamentId = draft.filamentId, let filament = filamentEntity(for: filamentId) else {
-            errorMessage = "A spool requires a filament."
+            errorMessage = String(localized: "A spool requires a filament.", comment: "Error when adding a spool to the on-device Library without choosing a filament.")
             return nil
         }
         guard withinQuota(.spools, currentCount: spools.count) else { return nil }
@@ -536,7 +536,7 @@ final class LocalRepository: ObservableObject, SpoolDataRepository {
 
     func linkFilamentTag(filamentId: Int, uid: String) async -> SpoolmanService.TagLinkOutcome {
         guard let filament = filamentEntity(for: filamentId) else {
-            return .failed("That filament is no longer in your library.")
+            return .failed(String(localized: "That filament is no longer in your library.", comment: "Error when linking a tag to a filament that was deleted from the on-device Library."))
         }
         let normalized = SpoolMappingService.normalizeUID(uid)
         var uids = CardUIDsCodec.parse(filament.extra?[CardUIDsCodec.fieldKey])
@@ -547,7 +547,7 @@ final class LocalRepository: ObservableObject, SpoolDataRepository {
         filament.extra = updatedExtra
         filament.updatedAt = .now
         filament.isDirty = true
-        guard commit() else { return .failed("The link could not be saved.") }
+        guard commit() else { return .failed(String(localized: "The link could not be saved.", comment: "Error when saving a tag link in the on-device Library failed.")) }
         return .linked
     }
 

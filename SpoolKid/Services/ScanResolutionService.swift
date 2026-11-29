@@ -345,7 +345,7 @@ class ScanResolutionService {
             guard outcome.didWrite else {
                 let mismatch = SpoolIDMismatch(
                     spool: spool, tagData: tagData,
-                    linkError: outcome.failure ?? "The tag could not be linked to \(spool.listTitle)."
+                    linkError: outcome.failure ?? String(localized: "The tag could not be linked to \(spool.listTitle).", comment: "Error on the spool ID mismatch card when linking fails without a reason. %@ is the spool's name.")
                 )
                 return .spoolIDMismatch(mismatch, otherwise: await heuristicResolution(scan, tagData: tagData))
             }

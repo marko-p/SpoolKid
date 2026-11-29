@@ -74,17 +74,18 @@ nonisolated enum SpoolWeightAdjustment {
         case .needsEmptySpoolWeight, .needsCurrentRemaining:
             return nil
         }
-        let afterText = "\(SpoolWeightMath.displayWeight(after)) g"
+        let afterText = SpoolWeightMath.displayGrams(after)
         guard let before = preview.before else {
-            return "Remaining: \(afterText)"
+            return String(localized: "Remaining: \(afterText)", comment: "Preview line when adjusting a spool's weight, for a spool with no weight yet. %@ is the new remaining weight such as 812.3 g.")
         }
-        return "Remaining: \(SpoolWeightMath.displayWeight(before)) g → \(afterText)"
+        let beforeText = SpoolWeightMath.displayGrams(before)
+        return String(localized: "Remaining: \(beforeText) → \(afterText)", comment: "Preview line when adjusting a spool's weight. First %@ is the remaining weight now, second %@ the remaining weight after the change, for example 900 g → 812.3 g.")
     }
 
-    static let usedCaption = "Grams this print used, from the slicer. Taken off the remaining weight."
-    static let negativeNote = "This would leave less than 0 g — check the number."
-    static let needsEmptySpoolWeightNote = "Set this spool's empty-spool weight to weigh it"
-    static let needsCurrentRemainingNote = "This spool has no remaining weight yet — weigh it instead."
+    static var usedCaption: String { String(localized: "Grams this print used, from the slicer. Taken off the remaining weight.", comment: "Caption under the Used field when adjusting a spool's weight after a print.") }
+    static var negativeNote: String { String(localized: "This would leave less than 0 g — check the number.", comment: "Warning when an entered weight would leave a spool with less than zero grams.") }
+    static var needsEmptySpoolWeightNote: String { String(localized: "Set this spool's empty-spool weight to weigh it", comment: "Note shown when a scale reading cannot be used because the spool's empty-spool (core) weight is unknown.") }
+    static var needsCurrentRemainingNote: String { String(localized: "This spool has no remaining weight yet — weigh it instead.", comment: "Note shown when grams used cannot be subtracted because the spool has no remaining weight yet.") }
 
     // MARK: - Private
 

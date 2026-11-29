@@ -24,6 +24,7 @@ struct TagDumpExplorerView: View {
 
     @EnvironmentObject private var printer: PrinterService
     @EnvironmentObject private var store: SpoolDataStore
+    @Environment(\.readerAvailability) private var readers
     /// Which reader dumps the tag. Never stored.
     @State private var tagReader: TagReader = .iPhone
     @State private var scanRun = TagReaderRun()
@@ -54,20 +55,28 @@ struct TagDumpExplorerView: View {
 
     var body: some View {
         Form {
+            // Kept dumps below stay readable on a device with no reader.
+            if TagReaderOption.canServe(purpose: .read, printer: printer, store: store,
+                                        deviceReadsNFC: readers.deviceReadsNFC) {
             Section {
                 TagReaderPicker(selection: $tagReader, purpose: .read)
                 Button {
-                    scanRun = .start(tagReader, purpose: .read, printer: printer, store: store)
+                    guard let started = TagReaderRun.starting(
+                        tagReader, purpose: .read, printer: printer, store: store,
+                        deviceReadsNFC: readers.deviceReadsNFC) else { return }
+                    scanRun = started
                     nfcManager.startTagDump(reader: scanRun.reader)
                 } label: {
-                    Label(nfcManager.isScanning
-                            ? (scanRun.progressText ?? "Scan a Tag")
-                            : "Scan a Tag", systemImage: "wave.3.right")
+                    let scanTitle = String(localized: "Scan a Tag", comment: "Tag Explorer: button that reads every page of a tag. While reading it shows progress text instead.")
+                    Label(nfcManager.isScanning ? (scanRun.progressText ?? scanTitle) : scanTitle, systemImage: "wave.3.right")
                 }
-                .disabled(nfcManager.isScanning)
+                .disabled(nfcManager.isScanning || !TagReaderOption.canStart(
+                    selection: tagReader, purpose: .read, printer: printer, store: store,
+                    deviceReadsNFC: readers.deviceReadsNFC))
             } footer: {
                 Text("Reads every page the tag will return, including the ones SpoolKid does not understand. Nothing is written to the tag.")
                     .font(.subheadline)
+            }
             }
 
             if let dump = nfcManager.tagDumpResult {
@@ -113,9 +122,9 @@ struct TagDumpExplorerView: View {
         Section {
             LabeledContent("UID", value: dump.uid)
             LabeledContent("Pages", value: String(dump.pages.count))
-            LabeledContent("Chip", value: dump.chipVersion ?? "Did not say")
+            LabeledContent("Chip", value: dump.chipVersion ?? String(localized: "Did not say", comment: "Tag Explorer: value of the Chip row when the tag did not report its version."))
             LabeledContent("Ended", value: Self.endedByDescription(dump.endedBy))
-            LabeledContent("Decoded as", value: dump.decodedAs ?? "Nothing recognised it")
+            LabeledContent("Decoded as", value: dump.decodedAs ?? String(localized: "Nothing recognised it", comment: "Tag Explorer: value of the Decoded as row when no tag format recognised the content."))
         } header: {
             Text("This Tag")
         }
@@ -125,9 +134,9 @@ struct TagDumpExplorerView: View {
     /// `wrap` is a deduction, so they do not get the same sentence.
     nonisolated static func endedByDescription(_ reason: TagDump.EndReason) -> String {
         switch reason {
-        case .endOfTag: return "Read to the end of the tag"
-        case .wrap:     return "Read until the tag repeated itself"
-        case .error:    return "Stopped responding"
+        case .endOfTag: return String(localized: "Read to the end of the tag", comment: "Tag Explorer: how the page-by-page read stopped: the last page of the tag was reached.")
+        case .wrap:     return String(localized: "Read until the tag repeated itself", comment: "Tag Explorer: how the page-by-page read stopped: the tag started returning the same pages again, so its end is inferred.")
+        case .error:    return String(localized: "Stopped responding", comment: "Tag Explorer: how the page-by-page read stopped: the tag stopped answering.")
         }
     }
 
@@ -228,7 +237,7 @@ struct TagDumpExplorerView: View {
             refreshKept()
             errorMessage = nil
         } catch {
-            errorMessage = "That dump could not be kept: \(error.localizedDescription)"
+            errorMessage = String(localized: "That dump could not be kept: \(error.localizedDescription)", comment: "Tag Explorer error. %@ is the reason.")
         }
     }
 
@@ -240,7 +249,7 @@ struct TagDumpExplorerView: View {
             do {
                 shareURL = try await DiagnosticCaptureStore.packaged(capture)
             } catch {
-                errorMessage = "That dump could not be packaged: \(error.localizedDescription)"
+                errorMessage = String(localized: "That dump could not be packaged: \(error.localizedDescription)", comment: "Tag Explorer error when preparing a dump to share. %@ is the reason.")
                 packagingID = nil
             }
         }
@@ -285,7 +294,7 @@ struct TagDumpExplorerView: View {
             comparison = TagDumpDiff.changes(from: try loadDump(pair.0), to: try loadDump(pair.1))
             errorMessage = nil
         } catch {
-            errorMessage = "Those dumps could not be compared: \(error.localizedDescription)"
+            errorMessage = String(localized: "Those dumps could not be compared: \(error.localizedDescription)", comment: "Tag Explorer error when comparing two dumps. %@ is the reason.")
         }
     }
 }

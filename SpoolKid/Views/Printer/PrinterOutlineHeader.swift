@@ -206,6 +206,6 @@ struct PrinterOutlineHeader: View {
 }
 
 #Preview {
-    PrinterOutlineHeader(name: "Snapmaker U1", detail: "Extended firmware", status: "Idle")
+    PrinterOutlineHeader(name: "Snapmaker U1", detail: "Extended Firmware", status: "Idle")
         .padding()
 }

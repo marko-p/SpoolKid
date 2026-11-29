@@ -47,7 +47,7 @@ struct SpoolWeightAdjustRows: View {
             if showsUsed {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Used (g)")
+                        Text("Used (g)", comment: "Label of the field for grams a print used. Keep (g), the unit.")
                         Spacer()
                         TextField("0", text: $usedInput)
                             .keyboardType(.decimalPad)
@@ -79,7 +79,7 @@ struct SpoolWeightAdjustRows: View {
         case .available:
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Measured Weight (g)")
+                    Text("Measured Weight (g)", comment: "Label of the field for the gross weight read from a scale. Keep (g), the unit.")
                     Spacer()
                     TextField("0", text: $measuredInput)
                         .keyboardType(.decimalPad)

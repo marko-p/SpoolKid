@@ -113,7 +113,7 @@ final class FilaManDBFilamentSearch: ObservableObject {
                 results = []
                 answeredQuery = nil
                 hasMore = false
-                errorMessage = "Could not reach FilaManDB: \(error.localizedDescription)"
+                errorMessage = String(localized: "Could not reach FilaManDB: \(error.localizedDescription)", comment: "Error when searching the FilaManDB filament catalog. %@ is the system's explanation. FilaManDB is a product name.")
                 logger.error("FilaManDB search failed: \(error.localizedDescription, privacy: .public)")
             }
         }

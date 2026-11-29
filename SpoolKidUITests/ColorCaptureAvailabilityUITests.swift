@@ -17,6 +17,7 @@ final class ColorCaptureAvailabilityUITests: XCTestCase {
             "-changelog_auto_show", "NO",
             "-support_opted_out", "YES"
         ]
+        app.pinEnglish()
         app.launch()
 
         let manually = app.buttons["Manually"]

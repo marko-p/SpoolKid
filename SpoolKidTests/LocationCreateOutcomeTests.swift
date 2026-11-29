@@ -27,17 +27,17 @@ struct LocationCreateOutcomeTests {
     }
 
     @Test func createdCarriesNoCaveat() {
-        #expect(LocationCreateOutcome.created.note(locationName: "Shelf D", storageNoun: "FilaMan") == nil)
+        #expect(LocationCreateOutcome.created.note(locationName: "Shelf D", storage: .server("FilaMan")) == nil)
     }
 
     @Test func onDeviceOnlyExplainsWhereTheLocationLives() {
-        let note = LocationCreateOutcome.registeredOnDeviceOnly.note(locationName: "Shelf D", storageNoun: "Spoolman")
+        let note = LocationCreateOutcome.registeredOnDeviceOnly.note(locationName: "Shelf D", storage: .server("Spoolman"))
 
         #expect(note == "Shelf D is saved on this device. It appears in Spoolman once you assign a spool to it.")
     }
 
     @Test func onDeviceOnlyUsesThePossessiveNounForTheLocalLibrary() {
-        let note = LocationCreateOutcome.registeredOnDeviceOnly.note(locationName: "Shelf D", storageNoun: "your library")
+        let note = LocationCreateOutcome.registeredOnDeviceOnly.note(locationName: "Shelf D", storage: .onDevice)
 
         #expect(note == "Shelf D is saved on this device. It appears in your library once you assign a spool to it.")
     }

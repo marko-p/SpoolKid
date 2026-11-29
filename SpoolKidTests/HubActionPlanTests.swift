@@ -48,13 +48,14 @@ struct HubActionPlanTests {
         erase: Bool = true,
         review: Bool = false,
         inspect: Bool = false,
+        deviceReadsNFC: Bool = true,
         catalogName: String = "SpoolmanDB"
     ) -> HubActionPlan {
         HubActionPlan.make(.init(
             result: result, linkState: link, tagFormat: format, identity: identity, secondTagState: secondTag,
             isSecondTagScanning: scanning, workingFilamentId: workingFilamentId,
             hasAdoptedFilament: adopted, offersClone: clone, offersErase: erase, offersScanReview: review,
-            offersInspect: inspect, catalogName: catalogName
+            offersInspect: inspect, deviceReadsNFC: deviceReadsNFC, catalogName: catalogName
         ))
     }
 
@@ -103,6 +104,15 @@ struct HubActionPlanTests {
             secondTag: .scanSecondTag(enabled: true)
         )
         #expect(ids(p.spoolSection) == [.unlink, .transferTag, .addAnotherTag, .weigh])
+    }
+
+    @Test func noDeviceNFCOffersNoAnotherTag() {
+        let p = plan(
+            .spool(Self.spool(cardUIDs: [Self.uid]), Self.tag(), scannedUID: Self.uid),
+            link: .mapped(spoolID: 53, releasable: true),
+            secondTag: .scanSecondTag(enabled: true), deviceReadsNFC: false
+        )
+        #expect(ids(p.spoolSection) == [.unlink, .transferTag, .weigh])
     }
 
     @Test func anotherTagWaitsWhileAScanRuns() throws {
@@ -484,7 +494,7 @@ struct HubActionPlanTests {
             filamentRowCreates: false
         )
         #expect(lines.contains(
-            "Tag / Spoolman — Switch between what the tag says and what Spoolman has. \"Tag differs\" means the material, colour or brand disagree."
+            "Tag / Spoolman — Switch between what the tag says and what Spoolman has. \"Tag differs\" means the material, color or brand disagree."
         ))
         #expect(lines.last == "Tap the filament to edit it.")
 

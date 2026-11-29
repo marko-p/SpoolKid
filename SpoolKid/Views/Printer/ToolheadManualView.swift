@@ -58,7 +58,7 @@ struct ToolheadManualView: View {
                             if case .new = choice { createsVendor = true } else { createsVendor = false }
                         }
                     } label: {
-                        LabeledContent("Manufacturer", value: vendor.isEmpty ? "Generic" : vendor)
+                        LabeledContent("Manufacturer", value: vendor.isEmpty ? String(localized: "Generic", comment: "Set by Hand: shown as the manufacturer when none is chosen; the printer then stores Generic.") : vendor)
                     }
                     Picker("Subtype", selection: $subtype) {
                         Text("None").tag("")
@@ -74,7 +74,7 @@ struct ToolheadManualView: View {
                     FilamentColorEditor(colors: $colors, showsPattern: false)
                 }
                 Section {
-                    LabeledContent("Opacity", value: "\(Int(opacity))%")
+                    LabeledContent("Opacity", value: (opacity / 100).formatted(.percent.precision(.fractionLength(0))))
                     Slider(value: $opacity, in: 1...100, step: 1)
                         .accessibilityLabel("Opacity")
                 }
@@ -84,10 +84,10 @@ struct ToolheadManualView: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         if addingVendorIsLocked {
-                            Text("Adding \(vendor) needs \(serverLink.backendName). Pick one of your manufacturers, or try again when it's back.")
+                            Text("Adding \(vendor) needs \(serverLink.backendName). Pick one of your manufacturers, or try again when it's back.", comment: "Set by Hand, footer. First %@ is the new manufacturer's name; second %@ is the backend's name, such as Spoolman.")
                         }
                         if toolhead.spoolID != nil {
-                            Text("This drops Spoolman spool #\(toolhead.spoolID ?? 0) from \(toolhead.name), so its usage is no longer tracked.")
+                            Text("This drops Spoolman spool #\(toolhead.spoolID ?? 0) from \(toolhead.name), so its usage is no longer tracked.", comment: "Set by Hand, footer. %lld is a Spoolman spool ID; %@ is the toolhead's name, such as T2. Spoolman is a product name.")
                         }
                     }
                 }
@@ -143,7 +143,9 @@ struct ToolheadManualView: View {
                 }
                 guard let added else {
                     working = false
-                    problem = SaveNote.failure(outcome, otherwise: "Couldn't add \(name) to \(serverLink.backendName.isEmpty ? "your library" : serverLink.backendName).")
+                    problem = SaveNote.failure(outcome, otherwise: serverLink.backendName.isEmpty
+                        ? String(localized: "Couldn't add \(name) to your library.", comment: "Set by Hand error. %@ is the new manufacturer's name.")
+                        : String(localized: "Couldn't add \(name) to \(serverLink.backendName).", comment: "Set by Hand error. First %@ is the new manufacturer's name; second %@ is the backend's name, such as Spoolman."))
                     return
                 }
                 vendor = added.name

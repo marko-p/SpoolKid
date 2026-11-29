@@ -33,11 +33,11 @@ nonisolated enum SpoolFillBucket: String, CaseIterable, Sendable {
     /// Counter label.
     var title: String {
         switch self {
-        case .full: "Full"
-        case .normal: "Normal"
-        case .low: "Low"
-        case .critical: "Critical"
-        case .empty: "Empty"
+        case .full: String(localized: "Full", comment: "Spool fill level label (fully stocked, more than 75% left). Label under a counter on the Spool Status card on Home.")
+        case .normal: String(localized: "Normal", comment: "Spool fill level label (50 to 75% left). Label under a counter on the Spool Status card on Home.")
+        case .low: String(localized: "Low (fill level)", defaultValue: "Low", comment: "Spool fill level label (25 to 50% left). Label under a counter on the Spool Status card on Home.")
+        case .critical: String(localized: "Critical", comment: "Spool fill level label (under 25% left). Label under a counter on the Spool Status card on Home.")
+        case .empty: String(localized: "Empty (fill level)", defaultValue: "Empty", comment: "Spool fill level label (no filament left). Label under a counter on the Spool Status card on Home.")
         }
     }
 
@@ -75,11 +75,6 @@ extension TagCoverage {
     var total: Int { untagged + single + multi }
     var taggedFraction: Double { total == 0 ? 0 : Double(tagged) / Double(total) }
     var percentTagged: Int { Int((taggedFraction * 100).rounded()) }
-}
-
-nonisolated struct ColorStat: Identifiable, Equatable, Sendable {
-    let hex: String; let count: Int
-    var id: String { hex }
 }
 
 nonisolated struct FilamentRunway: Identifiable, Equatable, Sendable {
@@ -246,19 +241,13 @@ nonisolated enum DashboardStatsService {
         return active.filter { effectiveTagUIDs(for: $0, ledger: ledger, cardUIDOwner: owner).isEmpty }
     }
 
-    // MARK: - Colour stats
+    // MARK: - Color islands
 
-    static func colorStats(in spools: [Spool]) -> [ColorStat] {
-        var counts: [String: Int] = [:]
-        for spool in activeSpools(spools) {
-            guard let hex = ColorMatching.normalize(spool.filament.colors.primaryHex) else { continue }
-            counts[hex, default: 0] += 1
-        }
-        return counts.map { ColorStat(hex: $0.key, count: $0.value) }
-            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.hex < $1.hex }
+    /// Home's Colors card: one island per swatch color across active spools
+    /// (a multicolor spool adds each of its colors), as the color map draws them.
+    static func colorIslands(in spools: [Spool]) -> [ColorFilterService.ColorIsland] {
+        ColorFilterService.islands(for: activeSpools(spools))
     }
-
-    static func distinctColorCount(in spools: [Spool]) -> Int { colorStats(in: spools).count }
 
     // MARK: - Filament runway
 
@@ -300,6 +289,17 @@ nonisolated enum DashboardStatsService {
     /// Grouping key for a spool's material: trimmed material, or "Unknown".
     static func materialKey(for spool: Spool) -> String {
         let material = spool.filament.material?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (material?.isEmpty == false) ? material! : "Unknown"
+        return (material?.isEmpty == false) ? material! : unknownMaterialKey
+    }
+
+    /// The key a spool with no material groups under. An identifier, never shown as is.
+    static let unknownMaterialKey = "Unknown"
+
+    /// A material key for the screen: a real material is data and shown as it is,
+    /// the unknown key reads in the app's language.
+    static func materialDisplayName(_ key: String) -> String {
+        key == unknownMaterialKey
+            ? String(localized: "Unknown", comment: "Name for spools whose filament has no material: a Library group header, a filter and a Home statistics row.")
+            : key
     }
 }

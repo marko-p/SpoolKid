@@ -222,14 +222,18 @@ class SpoolmanService: ObservableObject {
         }
     }
 
-    private static let signedOutMessage = "Signed out of Spoolman. Sign in again in the Spoolman backend settings."
+    private static var signedOutMessage: String {
+        String(localized: "Signed out of Spoolman. Sign in again in the Spoolman backend settings.", comment: "Error when Spoolman's sign-in has expired. Spoolman is a product name.")
+    }
 
     private func publishSignedOutNotice() {
         guard signedOutNotice == nil else { return }
         signedOutNotice = SpoolmanSignedOutNotice(issuerHost: oidc.issuerHost)
     }
 
-    private static let notSignedInMessage = "Not signed in to Spoolman. Sign in in the Spoolman backend settings."
+    private static var notSignedInMessage: String {
+        String(localized: "Not signed in to Spoolman. Sign in in the Spoolman backend settings.", comment: "Error when Spoolman needs a sign-in the user has not done. Spoolman is a product name.")
+    }
 
     /// Never signed in (or signed out on purpose): an error, but no alert.
     private func notSignedInError() -> NSError {
@@ -378,7 +382,7 @@ class SpoolmanService: ObservableObject {
             case .refused(let note): return (nil, note)
             }
         } catch {
-            return (nil, "TD was not saved: \(error.localizedDescription)")
+            return (nil, String(localized: "TD was not saved: \(error.localizedDescription)", comment: "Note when saving a filament's transmission distance (TD) to Spoolman failed. %@ is the system's explanation."))
         }
     }
 
@@ -581,13 +585,13 @@ class SpoolmanService: ObservableObject {
     /// proxy's or the web UI's page, never pasted into a message.
     nonisolated static func errorText(data: Data, status: Int, mimeType: String? = nil) -> String {
         if ServerResponseCheck.isWebPage(mimeType: mimeType) {
-            return "Server error \(status)."
+            return String(localized: "Server error \(status).", comment: "Error when a server answered with a failure and a web page instead of a message. %lld is the HTTP status code, such as 500.")
         }
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let message = json["message"] as? String {
             return message
         }
-        return "Server error \(status): \(String(data: data, encoding: .utf8) ?? "No body")"
+        return String(localized: "Server error \(status): \(String(data: data, encoding: .utf8) ?? String(localized: "No body", comment: "Shown after 'Server error 500:' when the server sent no text."))", comment: "Error when a server answered with a failure. %lld is the HTTP status code, such as 500; %@ is the server's own text, shown as it came.")
     }
 
     // MARK: - Native tags (Spoolman 0.27+)
@@ -660,7 +664,7 @@ class SpoolmanService: ObservableObject {
         let conflict = try? JSONDecoder().decode(TagConflictBody.self, from: data)
         if let id = conflict?.spoolId { return .heldBySpool(id) }
         if let id = conflict?.filamentId { return .heldByFilament(id) }
-        return .failed(conflict?.message ?? "That tag is already linked elsewhere in Spoolman.")
+        return .failed(conflict?.message ?? String(localized: "That tag is already linked elsewhere in Spoolman.", comment: "Error when linking a tag that Spoolman says is taken. Spoolman is a product name."))
     }
 
     /// `POST /api/v1/filament/{id}/tag` (spec 4); answers like a spool's.
@@ -718,7 +722,7 @@ class SpoolmanService: ObservableObject {
     /// proxy's or a wrong path's page, which says nothing about the tag API.
     private func tagAPIError(data: Data, status: Int, mimeType: String?) -> String {
         if status == 404, !ServerResponseCheck.isWebPage(mimeType: mimeType), !Self.hasSpoolmanMessage(data) {
-            return "Spoolman reports version \(serverInfo?.version ?? "?") but has no tag API."
+            return String(localized: "Spoolman reports version \(serverInfo?.version ?? "?") but has no tag API.", comment: "Error when linking a tag. %@ is the server's version, such as 0.27.0, or ? when unknown. Spoolman is a product name.")
         }
         return Self.errorText(data: data, status: status, mimeType: mimeType)
     }

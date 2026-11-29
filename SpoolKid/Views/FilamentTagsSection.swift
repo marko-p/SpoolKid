@@ -20,6 +20,7 @@ struct FilamentTagsSection: View {
     let filamentId: Int
 
     @EnvironmentObject private var printer: PrinterService
+    @Environment(\.readerAvailability) private var readers
     @StateObject private var nfcManager = NFCManager()
     /// Which reader scans to link. Never stored.
     @State private var tagReader: TagReader = .iPhone
@@ -38,8 +39,18 @@ struct FilamentTagsSection: View {
     private var uids: [String] { filament?.mappedTagUIDs ?? [] }
     private var addsLinks: Bool { store.tagIdentity.writesFilamentLinks(store: store.filamentTagStore) }
 
+    /// Scanning and writing a tag each need a reader that can serve them.
+    private var canScan: Bool {
+        TagReaderOption.canServe(purpose: .read, printer: printer, store: store,
+                                 deviceReadsNFC: readers.deviceReadsNFC)
+    }
+    private var canWrite: Bool {
+        TagReaderOption.canServe(purpose: .write(format: nil), printer: printer, store: store,
+                                 deviceReadsNFC: readers.deviceReadsNFC)
+    }
+
     var body: some View {
-        if addsLinks || !uids.isEmpty {
+        if (addsLinks && (canScan || canWrite)) || !uids.isEmpty {
             Section {
                 ForEach(uids, id: \.self) { uid in
                     HStack(spacing: 10) {
@@ -61,29 +72,37 @@ struct FilamentTagsSection: View {
                         .accessibilityLabel("Unlink \(uid)")
                     }
                 }
-                if addsLinks {
+                if addsLinks && canScan {
                     TagReaderPicker(selection: $tagReader, purpose: .read)
                         .needsServer()
                     Button {
+                        // No usable reader (a device without NFC, printer busy): start nothing.
+                        guard let started = TagReaderRun.starting(
+                            tagReader, purpose: .read, printer: printer, store: store,
+                            deviceReadsNFC: readers.deviceReadsNFC) else { return }
                         message = nil
                         isScanning = true
                         // Only a tag for this filament is an answer here: a
                         // location tag is refused by the session itself.
-                        scanRun = .start(tagReader, purpose: .read, printer: printer, store: store)
+                        scanRun = started
                         nfcManager.startScanning(rejectingLocationTags: true, reader: scanRun.reader)
                     } label: {
                         Label(
                             isScanning
-                                ? (scanRun.progressText ?? "Scanning…")
-                                : "Scan tag to link",
+                                ? (scanRun.progressText ?? String(localized: "Scanning…", comment: "Filament page, tag link button while an NFC scan is running."))
+                                : String(localized: "Scan tag to link", comment: "Filament page, button that scans a tag to link it to the filament."),
                             systemImage: isScanning ? "antenna.radiowaves.left.and.right" : "wave.3.right"
                         )
                         .foregroundStyle(isScanning ? .orange : .accentColor)
                         .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
-                    .disabled(nfcManager.isScanning)
+                    .disabled(nfcManager.isScanning || !TagReaderOption.canStart(
+                        selection: tagReader, purpose: .read, printer: printer, store: store,
+                        deviceReadsNFC: readers.deviceReadsNFC))
                     .needsServer()
+                }
+                if addsLinks && canWrite {
                     if let filament {
                         NavigationLink {
                             WriteTagView(initialData: FilamentTagData.from(filament: filament), linkFilamentId: filament.id)
@@ -139,7 +158,7 @@ struct FilamentTagsSection: View {
         case .filament(let id, _) where id == filamentId:
             return
         case .location(let name):
-            message = "That tag labels \(name). A tag belongs to one spool, one filament or one location."
+            message = String(localized: "That tag labels \(name). A tag belongs to one spool, one filament or one location.", comment: "Error when linking a tag that already marks a location. %@ is the location's name.")
             return
         case let holder:
             pendingMove = PendingMove(uid: uid, holder: holder)
@@ -151,9 +170,9 @@ struct FilamentTagsSection: View {
         case .failed(let failure):
             message = failure
         case .heldBySpool(let id):
-            message = "Spool #\(id) already holds this tag."
+            message = String(localized: "Spool #\(id) already holds this tag.", comment: "Error when linking a tag to a filament. %lld is the spool's ID.")
         case .heldByFilament(let id):
-            message = "Filament #\(id) already holds this tag."
+            message = String(localized: "Filament #\(id) already holds this tag.", comment: "Error when linking a tag to a filament. %lld is the other filament's ID.")
         }
     }
 
@@ -171,7 +190,7 @@ struct FilamentTagsSection: View {
     private func unlink(_ uid: String) async {
         message = nil
         if !(await store.unlinkFilamentTag(filamentId: filamentId, uid: uid)) {
-            message = store.errorMessage ?? "\(uid) could not be unlinked."
+            message = store.errorMessage ?? String(localized: "\(uid) could not be unlinked.", comment: "Error on the filament page when removing a tag link failed. %@ is the tag's ID.")
         }
     }
 }

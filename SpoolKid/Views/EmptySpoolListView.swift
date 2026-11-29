@@ -95,7 +95,7 @@ struct EmptySpoolListView: View {
             }
         }
         .confirmationDialog(
-            "Delete \u{201C}\(pendingDelete?.listTitle ?? "")\u{201D}?",
+            String(localized: "Delete \u{201C}\(pendingDelete?.listTitle ?? "")\u{201D}?", comment: "Confirmation dialog title for deleting an empty spool from the library. %@ is its name, such as a brand and a spool name."),
             isPresented: Binding(
                 get: { pendingDelete != nil },
                 set: { if !$0 { pendingDelete = nil } }
@@ -174,6 +174,7 @@ struct EmptySpoolListView: View {
                 ForEach(catalogueSections.others) { catalogueSection($0) }
             }
         }
+        .readableContentWidth()
     }
 
     private func catalogueSection(_ section: CatalogEmptySpools.Section) -> some View {
@@ -207,10 +208,10 @@ struct EmptySpoolListView: View {
             })
         case .noBrand:
             guard !trimmedPickManufacturer.isEmpty else { return nil }
-            return AnyView(footnote("\(catalogName) has no filaments for this brand."))
+            return AnyView(footnote(String(localized: "\(catalogName) has no filaments for this brand.", comment: "Note in the Empty Spools picker. %@ is the catalogue name, such as SpoolmanDB.")))
         case .answered:
             guard !trimmedPickManufacturer.isEmpty, catalogueSections.brand == nil else { return nil }
-            return AnyView(footnote("\(catalogName) states no empty spool weight for \(trimmedPickManufacturer)."))
+            return AnyView(footnote(String(localized: "\(catalogName) states no empty spool weight for \(trimmedPickManufacturer).", comment: "Note in the Empty Spools picker. First %@ is the catalogue name, such as SpoolmanDB, second %@ is the brand.")))
         }
     }
 
@@ -263,7 +264,9 @@ struct EmptySpoolListView: View {
                     toggleDefault(record)
                 } label: {
                     Label(
-                        record.isDefault ? "Remove Default" : "Make Default",
+                        record.isDefault
+                            ? String(localized: "Remove Default", comment: "Swipe action on an empty spool that is the default for all spools.")
+                            : String(localized: "Make Default", comment: "Swipe action on an empty spool that makes it the default for all spools."),
                         systemImage: record.isDefault ? "star.slash" : "star"
                     )
                 }
@@ -273,15 +276,17 @@ struct EmptySpoolListView: View {
                         toggleManufacturerDefault(record)
                     } label: {
                         Label(
-                            record.isManufacturerDefault ? "Remove Brand Default" : "Brand Default",
+                            record.isManufacturerDefault
+                                ? String(localized: "Remove Brand Default", comment: "Swipe action on an empty spool that is its brand's default.")
+                                : String(localized: "Brand Default", comment: "Swipe action on an empty spool that makes it the default for its brand."),
                             systemImage: record.isManufacturerDefault ? "star.slash" : "star.circle"
                         )
                     }
                     .tint(.indigo)
                     .accessibilityLabel(
                         record.isManufacturerDefault
-                            ? "Remove default for \(record.manufacturer) spools"
-                            : "Make default for \(record.manufacturer) spools"
+                            ? String(localized: "Remove default for \(record.manufacturer) spools", comment: "VoiceOver label of the Brand Default swipe action. %@ is the brand.")
+                            : String(localized: "Make default for \(record.manufacturer) spools", comment: "VoiceOver label of the Brand Default swipe action. %@ is the brand.")
                     )
                     .accessibilityIdentifier("emptySpools.brandDefault")
                 }
@@ -318,19 +323,19 @@ struct EmptySpoolListView: View {
 
     private func delete(_ record: EmptySpoolRecord) {
         if !library.delete(record.id) {
-            failureMessage = "Could not delete the empty spool."
+            failureMessage = String(localized: "Could not delete the empty spool.", comment: "Alert message in the Empty Spools list when deleting failed.")
         }
     }
 
     private func toggleDefault(_ record: EmptySpoolRecord) {
         if !library.setDefault(record.isDefault ? nil : record.id) {
-            failureMessage = "Could not save the empty spool."
+            failureMessage = String(localized: "Could not save the empty spool.", comment: "Alert message in the Empty Spools list when saving a change failed.")
         }
     }
 
     private func toggleManufacturerDefault(_ record: EmptySpoolRecord) {
         if !library.setManufacturerDefault(record.id, !record.isManufacturerDefault) {
-            failureMessage = "Could not save the empty spool."
+            failureMessage = String(localized: "Could not save the empty spool.", comment: "Alert message in the Empty Spools list when saving a change failed.")
         }
     }
 }

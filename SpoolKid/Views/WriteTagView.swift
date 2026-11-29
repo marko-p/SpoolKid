@@ -131,6 +131,7 @@ struct WriteTagView: View {
 
     /// Which reader Write Tag uses. Never stored.
     @State private var tagReader: TagReader = .iPhone
+    @Environment(\.readerAvailability) private var readers
     /// The reader the write in flight, or the last write, ran on.
     @State private var run = TagReaderRun()
     /// What the form said when the last write started. The other-side offer
@@ -155,7 +156,7 @@ struct WriteTagView: View {
             density: densityInput, diameter: diameterInput
         )
         guard !blockers.isEmpty else { return nil }
-        return "The printer can't count down this spool without " + ListFormatter.localizedString(byJoining: blockers) + "."
+        return String(localized: "The printer can't count down this spool without \(ListFormatter.localizedString(byJoining: blockers)).", comment: "Note on the Write Tag form (OpenPrintTag): a Prusa printer needs these fields to count the spool down. %@ is a list of field names such as \"Net Weight and Density\".")
     }
 
     private var capacityBreakdown: TagCapacityEstimator.Breakdown? {
@@ -232,7 +233,7 @@ struct WriteTagView: View {
                         }
                         if selectedFormatOverride == .tigerTag {
                             tigerRegistryCaption(
-                                TigerTagRegistry.materialID(for: material), undefinedLabel: "None"
+                                TigerTagRegistry.materialID(for: material), undefinedLabel: String(localized: "None", comment: "TigerTag material registry fallback name shown in a caption on the Write Tag form.")
                             )
                         }
                     }
@@ -272,7 +273,7 @@ struct WriteTagView: View {
                         }
                         if selectedFormatOverride == .tigerTag {
                             tigerRegistryCaption(
-                                TigerTagRegistry.brandID(for: brand), undefinedLabel: "Generic"
+                                TigerTagRegistry.brandID(for: brand), undefinedLabel: String(localized: "Generic", comment: "TigerTag brand registry fallback name shown in a caption on the Write Tag form.")
                             )
                         }
                     }
@@ -315,7 +316,7 @@ struct WriteTagView: View {
                     if selectedFormatOverride == .anycubicACE {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text("SKU")
+                                Text(verbatim: "SKU")
                                     .frame(width: 80, alignment: .leading)
                                 TextField("SKU", text: skuBinding)
                                     .textInputAutocapitalization(.never)
@@ -488,7 +489,7 @@ struct WriteTagView: View {
                 Section("Identification") {
                     if visibleFieldIDs.contains("gtin") {
                         HStack {
-                            Text("GTIN").frame(width: 100, alignment: .leading)
+                            Text(verbatim: "GTIN").frame(width: 100, alignment: .leading)
                             TextField("Barcode digits", text: $gtin).keyboardType(.numberPad)
                         }
                     }
@@ -508,7 +509,7 @@ struct WriteTagView: View {
             if visibleFieldIDs.contains("url") {
                 Section("NFC Tag Options") {
                     HStack {
-                        Text("URL").frame(width: 60, alignment: .leading)
+                        Text(verbatim: "URL").frame(width: 60, alignment: .leading)
                         TextField("https://… (optional)", text: $urlRecord)
                             .keyboardType(.URL).textInputAutocapitalization(.never).disableAutocorrection(true)
                     }
@@ -562,6 +563,9 @@ struct WriteTagView: View {
 
         }
         .safeAreaInset(edge: .bottom) {
+            // No reader can write here: the form stays, with nothing to press.
+            if TagReaderOption.canServe(purpose: .write(format: selectedFormatOverride), printer: printer,
+                                        store: store, deviceReadsNFC: readers.deviceReadsNFC) {
             VStack(spacing: 4) {
                 TagReaderPicker(selection: $tagReader, purpose: .write(format: selectedFormatOverride), floating: true)
                 if offersOtherSide {
@@ -581,9 +585,13 @@ struct WriteTagView: View {
                 }
                 .disabled(nfcManager.isScanning || (selectedFormatOverride == .elegoo && elegooEntry == nil)
                     || (visibleFieldIDs.contains("color_hex") && !colors.isValid)
-                    || serverTagGate == .locked)
+                    || serverTagGate == .locked
+                    || !TagReaderOption.canStart(
+                        selection: tagReader, purpose: .write(format: selectedFormatOverride),
+                        printer: printer, store: store, deviceReadsNFC: readers.deviceReadsNFC))
             }
             .padding()
+            }
         }
         .overlay(alignment: .bottom) {
             if showSuccessBanner {
@@ -782,9 +790,9 @@ struct WriteTagView: View {
             case .failed(let message):
                 linkFailure = message
             case .heldBySpool(let id):
-                linkFailure = "Spool #\(id) holds this tag, so it was not linked to the filament."
+                linkFailure = String(localized: "Spool #\(id) holds this tag, so it was not linked to the filament.", comment: "Alert message after writing a tag: a spool already holds it. %lld is the spool ID.")
             case .heldByFilament(let id):
-                linkFailure = "Filament #\(id) holds this tag, so it was not linked to this one."
+                linkFailure = String(localized: "Filament #\(id) holds this tag, so it was not linked to this one.", comment: "Alert message after writing a tag: another filament already holds it. %lld is the filament ID.")
             }
         }
     }
@@ -872,7 +880,7 @@ struct WriteTagView: View {
                 Text("Canvas Filament")
                     .foregroundStyle(.primary)
                 Spacer()
-                Text(elegooEntry?.name ?? "Choose")
+                Text(elegooEntry?.name ?? String(localized: "Choose", comment: "Write Tag form, ELEGOO: value of the Canvas Filament row before one is chosen."))
                     .foregroundStyle(.secondary)
                 Image(systemName: "chevron.down.circle")
                     .foregroundColor(.accentColor)
@@ -883,7 +891,7 @@ struct WriteTagView: View {
         // taking the button tint; the whole row stays the tap target.
         .buttonStyle(.plain)
         .accessibilityLabel("Canvas Filament")
-        .accessibilityValue(elegooEntry?.name ?? "None chosen")
+        .accessibilityValue(elegooEntry?.name ?? String(localized: "None chosen", comment: "VoiceOver value of the Canvas Filament row before one is chosen."))
         .accessibilityHint("Chooses what an ELEGOO Canvas reads this tag as")
         Text(WriteTagFormAssembler.elegooFilamentCaption(entry: elegooEntry, material: material))
             .font(elegooEntry == nil ? .body : .subheadline)
@@ -976,8 +984,9 @@ struct WriteTagView: View {
     }
 
     private var writeButtonTitle: String {
-        guard nfcManager.isScanning else { return "Write Tag" }
-        return run.progressText ?? "Write Tag"
+        let title = String(localized: "Write Tag", comment: "Write Tag screen: the main button that writes the tag. While writing it shows progress instead.")
+        guard nfcManager.isScanning else { return title }
+        return run.progressText ?? title
     }
 
     private func requestWrite() {
@@ -1006,7 +1015,11 @@ struct WriteTagView: View {
             return
         }
         
-        run = .start(tagReader, purpose: .write(format: selectedFormatOverride), printer: printer, store: store)
+        // No usable reader (a device without NFC, printer busy): start nothing.
+        guard let started = TagReaderRun.starting(
+            tagReader, purpose: .write(format: selectedFormatOverride), printer: printer, store: store,
+            deviceReadsNFC: readers.deviceReadsNFC) else { return }
+        run = started
         writtenSignature = formSignature
         nfcManager.writeTag(data: data, format: selectedFormatOverride, cardUID: scannedCardUID, reader: run.reader)
     }
@@ -1022,6 +1035,7 @@ struct WriteTagView: View {
     /// A toolhead wrote this form's data and the form still says the same.
     private var offersOtherSide: Bool {
         nfcManager.lastWriteSucceeded && run.offersOtherSide && writtenSignature == formSignature
+            && readers.deviceReadsNFC
     }
 
     /// The same data in the same format, written to the spool's other tag.

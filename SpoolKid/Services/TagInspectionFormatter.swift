@@ -44,35 +44,41 @@ nonisolated enum TagInspectionFormatter {
 
     // MARK: - Chip
 
-    static func chipRows(_ i: TagInspection) -> [InspectorRow] {
-        var rows = [InspectorRow(label: "Chip", value: chipName(i))]
+    /// "UID" is a technical term and is never translated; the screen finds
+    /// this row by it.
+    static let uidLabel = "UID"
+
+    static func chipRows(_ i: TagInspection, locale: Locale = .current) -> [InspectorRow] {
+        var rows = [InspectorRow(label: String(localized: LocalizedStringResource("Chip", locale: locale, comment: "Inspect Tag screen: label of the row naming the tag chip, such as NTAG215.")), value: chipName(i, locale: locale))]
         if let code = manufacturerCode(i) {
-            rows.append(InspectorRow(label: "Made by", value: manufacturerName(code: code)))
+            rows.append(InspectorRow(label: String(localized: LocalizedStringResource("Made by", locale: locale, comment: "Inspect Tag screen: label of the row naming the chip maker.")), value: manufacturerName(code: code, locale: locale)))
         }
-        let facts = familyFacts(i.family)
-        rows.append(InspectorRow(label: "Technology", value: facts.technology))
+        let facts = familyFacts(i.family, locale: locale)
+        rows.append(InspectorRow(label: String(localized: LocalizedStringResource("Technology", locale: locale, comment: "Inspect Tag screen: label of the row naming the radio technology, such as NFC-A.")), value: facts.technology))
         if let forumType = facts.forumType {
-            rows.append(InspectorRow(label: "NFC Forum type", value: forumType))
+            rows.append(InspectorRow(label: String(localized: LocalizedStringResource("NFC Forum type", locale: locale, comment: "Inspect Tag screen: label of the row giving the NFC Forum tag type, such as Type 2. NFC Forum stays as is.")), value: forumType))
         }
         if !i.uid.isEmpty {
-            rows.append(InspectorRow(label: "UID", value: hexString(i.uid, separator: "")))
+            rows.append(InspectorRow(label: uidLabel, value: hexString(i.uid, separator: "")))
         }
-        if let size = memorySize(i) {
-            rows.append(InspectorRow(label: "Memory size", value: size))
+        if let size = memorySize(i, locale: locale) {
+            rows.append(InspectorRow(label: String(localized: LocalizedStringResource("Memory size", locale: locale, comment: "Inspect Tag screen: label of the row giving the chip memory size.")), value: size))
         }
         return rows
     }
 
     /// The code table is deliberately short: only verified codes are named, and
     /// any other shows as the code itself.
-    static func manufacturerName(code: Int) -> String {
+    static func manufacturerName(code: Int, locale: Locale = .current) -> String {
         switch code {
         case 0x02: "STMicroelectronics"
         case 0x04: "NXP Semiconductors"
         case 0x05: "Infineon Technologies"
         case 0x07: "Texas Instruments"
         case 0x16: "EM Microelectronic-Marin"
-        default: String(format: "Code 0x%02lX", code)
+        default:
+            // The hex is data; the word around it is not.
+            String(localized: LocalizedStringResource("Code 0x\(String(format: "%02lX", code))", locale: locale, comment: "Inspect Tag screen: the chip maker is shown as its numeric code when the code is not in the short table of known makers. %@ is the code in hexadecimal, such as 0F."))
         }
     }
 
@@ -82,27 +88,27 @@ nonisolated enum TagInspectionFormatter {
         let fallbackChip: String
     }
 
-    private static func familyFacts(_ family: TagInspection.Family) -> FamilyFacts {
+    private static func familyFacts(_ family: TagInspection.Family, locale: Locale) -> FamilyFacts {
         switch family {
         case .mifareUltralight:
-            FamilyFacts(technology: "NFC-A (ISO 14443-3A)", forumType: "Type 2", fallbackChip: "MIFARE Ultralight family")
+            FamilyFacts(technology: "NFC-A (ISO 14443-3A)", forumType: "Type 2", fallbackChip: String(localized: LocalizedStringResource("MIFARE Ultralight family", locale: locale, comment: "Inspect Tag screen: chip name when only the chip family is known. MIFARE Ultralight is a product name.")))
         case .mifareDESFire:
             FamilyFacts(technology: "NFC-A (ISO 14443-4)", forumType: "Type 4", fallbackChip: "MIFARE DESFire")
         case .mifarePlus:
             FamilyFacts(technology: "NFC-A (ISO 14443-4)", forumType: nil, fallbackChip: "MIFARE Plus")
         case .mifareOther:
-            FamilyFacts(technology: "NFC-A (ISO 14443-3A)", forumType: nil, fallbackChip: "ISO 14443-A tag")
+            FamilyFacts(technology: "NFC-A (ISO 14443-3A)", forumType: nil, fallbackChip: String(localized: LocalizedStringResource("ISO 14443-A tag", locale: locale, comment: "Inspect Tag screen: chip name when only the standard is known. ISO 14443-A stays as is.")))
         case .iso15693:
-            FamilyFacts(technology: "NFC-V (ISO 15693)", forumType: "Type 5", fallbackChip: "ISO 15693 tag")
+            FamilyFacts(technology: "NFC-V (ISO 15693)", forumType: "Type 5", fallbackChip: String(localized: LocalizedStringResource("ISO 15693 tag", locale: locale, comment: "Inspect Tag screen: chip name when only the standard is known. ISO 15693 stays as is.")))
         case .iso7816:
-            FamilyFacts(technology: "ISO 14443-4 (ISO 7816)", forumType: "Type 4", fallbackChip: "ISO 7816 smart card")
+            FamilyFacts(technology: "ISO 14443-4 (ISO 7816)", forumType: "Type 4", fallbackChip: String(localized: LocalizedStringResource("ISO 7816 smart card", locale: locale, comment: "Inspect Tag screen: chip name when only the standard is known. ISO 7816 stays as is.")))
         case .feliCa:
             FamilyFacts(technology: "NFC-F (FeliCa)", forumType: "Type 3", fallbackChip: "FeliCa")
         }
     }
 
-    private static func chipName(_ i: TagInspection) -> String {
-        let fallback = familyFacts(i.family).fallbackChip
+    private static func chipName(_ i: TagInspection, locale: Locale) -> String {
+        let fallback = familyFacts(i.family, locale: locale).fallbackChip
         switch i.family {
         case .mifareUltralight:
             guard let reply = i.chip?.getVersion, !reply.isEmpty else { return fallback }
@@ -110,7 +116,7 @@ nonisolated enum TagInspectionFormatter {
                let name = TagDumpWalk.chipName(forPageCount: pages) {
                 return name
             }
-            return "\(fallback) (version \(hexString(reply, separator: " ")))"
+            return String(localized: LocalizedStringResource("\(fallback) (version \(hexString(reply, separator: " ")))", locale: locale, comment: "Inspect Tag screen: chip name with its version response. First %@ is the chip family name, second %@ is the version bytes in hexadecimal."))
         case .iso15693:
             if let name = TagDumpWalk.icodeName(forUID: i.uid) { return name }
             guard let reference = i.chip?.icReference else { return fallback }
@@ -134,16 +140,16 @@ nonisolated enum TagInspectionFormatter {
         }
     }
 
-    private static func memorySize(_ i: TagInspection) -> String? {
+    private static func memorySize(_ i: TagInspection, locale: Locale) -> String? {
         switch i.family {
         case .mifareUltralight:
             guard let reply = i.chip?.getVersion,
                   let pages = TagDumpWalk.pageCount(forVersionResponse: reply) else { return nil }
-            return "\(pages) pages × \(TagSnapshot.bytesPerPage) bytes"
+            return String(localized: LocalizedStringResource("\(pages) pages × \(TagSnapshot.bytesPerPage) bytes", locale: locale, comment: "Inspect Tag screen: memory size of an NFC-A tag. First %lld is the number of pages, second %lld is the bytes per page."))
         case .iso15693:
             guard let blocks = i.chip?.totalBlocks, let size = i.chip?.blockSize,
                   blocks > 0, size > 0 else { return nil }
-            return "\(blocks) blocks × \(size) bytes"
+            return String(localized: LocalizedStringResource("\(blocks) blocks × \(size) bytes", locale: locale, comment: "Inspect Tag screen: memory size of an ISO 15693 tag. First %lld is the number of blocks, second %lld is the bytes per block."))
         default:
             return nil
         }
@@ -151,29 +157,41 @@ nonisolated enum TagInspectionFormatter {
 
     // MARK: - Memory
 
-    static func memoryRows(_ i: TagInspection) -> [InspectorRow] {
+    static func memoryRows(_ i: TagInspection, locale: Locale = .current) -> [InspectorRow] {
         guard let ndef = i.ndef else { return [] }
         if ndef.access == .notSupported {
             // An inconclusive status probe that still yielded a message: the
             // tag has records, so it is not unformatted, and the probe's
             // capacity and access are not facts to print.
             if let used = ndef.messageLength {
-                return [InspectorRow(label: "Used", value: byteCount(used))]
+                return [InspectorRow(label: usedLabel(locale: locale), value: byteCount(used, locale: locale))]
             }
-            return [InspectorRow(label: "Write access", value: "Not NDEF-formatted")]
+            return [InspectorRow(label: writeAccessLabel(locale: locale), value: String(localized: LocalizedStringResource("Not NDEF-formatted", locale: locale, comment: "Inspect Tag screen: value of the write access row for a tag that does not hold NDEF data. NDEF stays as is.")))]
         }
         var rows: [InspectorRow]
         if let usage = memoryUsage(i) {
             rows = [
-                InspectorRow(label: "Used", value: "\(usage.used) of \(usage.capacity) bytes"),
-                InspectorRow(label: "Free", value: "\(max(0, usage.capacity - usage.used)) bytes"),
+                InspectorRow(label: usedLabel(locale: locale), value: String(localized: LocalizedStringResource("\(usage.used) of \(usage.capacity) bytes", locale: locale, comment: "Inspect Tag screen: how much of the tag memory is used. First %lld is the bytes used, second %lld is the capacity in bytes."))),
+                InspectorRow(label: String(localized: LocalizedStringResource("Free", locale: locale, comment: "Inspect Tag screen: label of the row giving the unused tag memory.")), value: byteCount(max(0, usage.capacity - usage.used), locale: locale)),
             ]
         } else {
-            rows = [InspectorRow(label: "Capacity", value: "\(ndef.capacity) bytes")]
+            rows = [InspectorRow(label: String(localized: LocalizedStringResource("Capacity", locale: locale, comment: "Inspect Tag screen: label of the row giving the tag memory capacity.")), value: byteCount(ndef.capacity, locale: locale))]
         }
-        let access = ndef.access == .readOnly ? "Read-only" : "Writable"
-        rows.append(InspectorRow(label: "Write access", value: access))
+        let access = ndef.access == .readOnly
+            ? String(localized: LocalizedStringResource("Read-only", locale: locale, comment: "Inspect Tag screen: value of the write access row for a locked tag."))
+            : String(localized: LocalizedStringResource("Writable", locale: locale, comment: "Inspect Tag screen: value of the write access row for a tag that can be written."))
+        rows.append(InspectorRow(label: writeAccessLabel(locale: locale), value: access))
         return rows
+    }
+
+    /// Labels the Inspect Tag screen finds a row by. The same helper builds the
+    /// row and the screen's check, so they agree in every language.
+    static func usedLabel(locale: Locale = .current) -> String {
+        String(localized: LocalizedStringResource("Used", locale: locale, comment: "Inspect Tag screen: label of the row giving how much tag memory is used. A progress bar follows it."))
+    }
+
+    static func writeAccessLabel(locale: Locale = .current) -> String {
+        String(localized: LocalizedStringResource("Write access", locale: locale, comment: "Inspect Tag screen: label of the row saying whether the tag can be written."))
     }
 
     /// The gauge's numbers: nil unless a message was read from a tag that
@@ -186,10 +204,10 @@ nonisolated enum TagInspectionFormatter {
 
     // MARK: - Content
 
-    static func contentRows(_ i: TagInspection, formatName: String) -> [InspectorRow] {
-        var rows = [InspectorRow(label: "Format", value: formatName)]
-        if let layout = layout(i) {
-            rows.append(InspectorRow(label: "Layout", value: layout))
+    static func contentRows(_ i: TagInspection, formatName: String, locale: Locale = .current) -> [InspectorRow] {
+        var rows = [InspectorRow(label: String(localized: LocalizedStringResource("Format", locale: locale, comment: "Inspect Tag screen: label of the row naming the tag format, such as OpenSpool.")), value: formatName)]
+        if let layout = layout(i, locale: locale) {
+            rows.append(InspectorRow(label: String(localized: LocalizedStringResource("Layout", locale: locale, comment: "Inspect Tag screen: label of the row describing how the tag memory is laid out.")), value: layout))
         }
         return rows
     }
@@ -197,50 +215,53 @@ nonisolated enum TagInspectionFormatter {
     static func formatName(
         format: ScanResult.DetectedFormat?,
         isLocationTag: Bool,
-        undecodedNote: String?
+        undecodedNote: String?,
+        locale: Locale = .current
     ) -> String {
-        if isLocationTag { return "SpoolKid location" }
+        if isLocationTag { return String(localized: LocalizedStringResource("SpoolKid location", locale: locale, comment: "Inspect Tag screen: format of a tag that labels a shelf or location. SpoolKid stays as is.")) }
         if let format {
-            return format == .webUrl ? "Web link" : format.displayName
+            return format == .webUrl ? String(localized: LocalizedStringResource("Web link", locale: locale, comment: "Inspect Tag screen: format of a tag that holds a web address.")) : format.displayName
         }
-        return undecodedNote ?? "Unknown tag format"
+        return undecodedNote ?? String(localized: LocalizedStringResource("Unknown tag format", locale: locale, comment: "Inspect Tag screen: format shown when the tag content is not recognised."))
     }
 
-    private static func layout(_ i: TagInspection) -> String? {
+    private static func layout(_ i: TagInspection, locale: Locale) -> String? {
         let recordCount = i.ndef?.records.count ?? 0
-        let rawRange = rawRangeText(i)
+        let rawRange = rawRangeText(i, locale: locale)
         switch (recordCount > 0, rawRange) {
         case (true, let raw?):
-            return "\(ndefLayout(recordCount)) + raw \(raw)"
+            return String(localized: LocalizedStringResource("\(ndefLayout(recordCount, locale: locale)) + raw \(raw)", locale: locale, comment: "Inspect Tag screen: layout of a tag with NDEF records and raw memory. First %@ is the NDEF part such as \"NDEF, 2 records\", second %@ is the raw range such as \"pages 4–35\"."))
         case (true, nil):
-            return ndefLayout(recordCount)
+            return ndefLayout(recordCount, locale: locale)
         case (false, let raw?):
-            return "Raw \(raw)"
+            return String(localized: LocalizedStringResource("Raw \(raw)", locale: locale, comment: "Inspect Tag screen: layout of a tag with raw memory only. %@ is the raw range such as \"pages 4–35\"."))
         case (false, nil):
             return nil
         }
     }
 
-    private static func ndefLayout(_ count: Int) -> String {
-        "NDEF, \(count) \(count == 1 ? "record" : "records")"
+    private static func ndefLayout(_ count: Int, locale: Locale) -> String {
+        String(localized: LocalizedStringResource("NDEF, \(count) records", locale: locale, comment: "Inspect Tag screen: layout of a tag holding NDEF records. %lld is the number of records; the catalog has plural forms. NDEF stays as is."))
     }
 
     /// "pages 4–35" or "blocks 0–79" (en dash); nil without raw memory.
-    private static func rawRangeText(_ i: TagInspection) -> String? {
+    private static func rawRangeText(_ i: TagInspection, locale: Locale) -> String? {
         guard let raw = i.rawMemory, raw.unitSize > 0, !raw.bytes.isEmpty else { return nil }
         let units = (raw.bytes.count + raw.unitSize - 1) / raw.unitSize
-        return "\(unitNoun(i)) \(raw.firstUnit)–\(raw.firstUnit + units - 1)"
+        return String(localized: LocalizedStringResource("\(unitNoun(i, locale: locale)) \(raw.firstUnit)–\(raw.firstUnit + units - 1)", locale: locale, comment: "Inspect Tag screen: range of raw memory read. First %@ is the unit (pages or blocks), then the first and last unit numbers, joined by an en dash."))
     }
 
-    private static func unitNoun(_ i: TagInspection) -> String {
-        i.family == .iso15693 ? "blocks" : "pages"
+    private static func unitNoun(_ i: TagInspection, locale: Locale) -> String {
+        i.family == .iso15693
+            ? String(localized: LocalizedStringResource("blocks", locale: locale, comment: "Inspect Tag screen: unit of ISO 15693 memory, lowercase, used before a number range."))
+            : String(localized: LocalizedStringResource("pages", locale: locale, comment: "Inspect Tag screen: unit of NFC-A memory, lowercase, used before a number range."))
     }
 
     // MARK: - Records
 
-    static func records(_ i: TagInspection) -> [InspectorRecord] {
+    static func records(_ i: TagInspection, locale: Locale = .current) -> [InspectorRecord] {
         (i.ndef?.records ?? []).enumerated().map { index, record in
-            inspectorRecord(number: index + 1, record)
+            inspectorRecord(number: index + 1, record, locale: locale)
         }
     }
 
@@ -254,39 +275,39 @@ nonisolated enum TagInspectionFormatter {
         case binary
     }
 
-    private static func inspectorRecord(number: Int, _ r: NDEFRecordSnapshot) -> InspectorRecord {
+    private static func inspectorRecord(number: Int, _ r: NDEFRecordSnapshot, locale: Locale) -> InspectorRecord {
         let type = String(decoding: r.type, as: UTF8.self)
         let body = body(of: r, type: type)
 
-        var rows = [InspectorRow(label: "Kind", value: kindName(r.typeNameFormat))]
+        var rows = [InspectorRow(label: String(localized: LocalizedStringResource("Kind", locale: locale, comment: "Inspect Tag screen: label of the row giving the NDEF record kind (type name format).")), value: kindName(r.typeNameFormat, locale: locale))]
         var text: String?
         let size: String
-        let count = byteCount(r.payload.count)
+        let count = byteCount(r.payload.count, locale: locale)
         switch body {
         case .empty:
             size = count
         case .text(let string, let language):
-            rows.append(InspectorRow(label: "Language", value: language))
+            rows.append(InspectorRow(label: String(localized: LocalizedStringResource("Language", locale: locale, comment: "Inspect Tag screen: label of the row giving the language code of a text record.")), value: language))
             text = string
-            size = "\(count) · text"
+            size = String(localized: LocalizedStringResource("\(count) · text", locale: locale, comment: "Inspect Tag screen: size of a text record. %@ is the byte count such as \"12 bytes\"."))
         case .link(let string):
             text = string
-            size = "\(count) · link"
+            size = String(localized: LocalizedStringResource("\(count) · link", locale: locale, comment: "Inspect Tag screen: size of a web address record. %@ is the byte count such as \"12 bytes\"."))
         case .utf8(let string):
             text = string
-            size = "\(count) · UTF-8 text"
+            size = String(localized: LocalizedStringResource("\(count) · UTF-8 text", locale: locale, comment: "Inspect Tag screen: size of a record that holds plain text but is not a text record. %@ is the byte count such as \"12 bytes\"."))
         case .binary:
-            size = "\(count) · binary"
+            size = String(localized: LocalizedStringResource("\(count) · binary", locale: locale, comment: "Inspect Tag screen: size of a record that holds binary data. %@ is the byte count such as \"12 bytes\"."))
         }
         if !r.identifier.isEmpty {
             let id = plainText(r.identifier)
                 ?? hexString([UInt8](r.identifier), separator: " ")
-            rows.append(InspectorRow(label: "ID", value: id))
+            rows.append(InspectorRow(label: String(localized: LocalizedStringResource("ID", locale: locale, comment: "Inspect Tag screen: label of the row giving the NDEF record identifier.")), value: id))
         }
-        rows.append(InspectorRow(label: "Size", value: size))
+        rows.append(InspectorRow(label: String(localized: LocalizedStringResource("Size", locale: locale, comment: "Inspect Tag screen: label of the row giving the record size.")), value: size))
 
         return InspectorRecord(
-            title: "Record \(number) · \(label(of: r, type: type))",
+            title: String(localized: LocalizedStringResource("Record \(number) · \(label(of: r, type: type, locale: locale))", locale: locale, comment: "Inspect Tag screen: heading of an NDEF record section. %lld is the record number, %@ is its type such as application/json.")),
             rows: rows,
             text: text,
             hex: hexDump([UInt8](r.payload)),
@@ -353,42 +374,44 @@ nonisolated enum TagInspectionFormatter {
         return allowed ? string : nil
     }
 
-    private static func kindName(_ tnf: UInt8) -> String {
+    private static func kindName(_ tnf: UInt8, locale: Locale) -> String {
         switch tnf {
-        case 0: "Empty"
-        case 1: "Well-known"
-        case 2: "MIME type"
-        case 3: "Absolute URI"
-        case 4: "External"
-        case 5: "Unknown"
-        case 6: "Unchanged"
-        default: "Reserved"
+        case 0: String(localized: LocalizedStringResource("Empty", locale: locale, comment: "Inspect Tag screen: NDEF record kind: no content."))
+        case 1: String(localized: LocalizedStringResource("Well-known", locale: locale, comment: "Inspect Tag screen: NDEF record kind (type name format) for a standard NFC Forum type."))
+        case 2: String(localized: LocalizedStringResource("MIME type", locale: locale, comment: "Inspect Tag screen: NDEF record kind (type name format) for a MIME media type. MIME stays as is."))
+        case 3: String(localized: LocalizedStringResource("Absolute URI", locale: locale, comment: "Inspect Tag screen: NDEF record kind (type name format) for an absolute URI."))
+        case 4: String(localized: LocalizedStringResource("External", locale: locale, comment: "Inspect Tag screen: NDEF record kind (type name format) for an external type."))
+        case 5: String(localized: LocalizedStringResource("Unknown", locale: locale, comment: "Inspect Tag screen: NDEF record kind (type name format) for an unknown type."))
+        case 6: String(localized: LocalizedStringResource("Unchanged", locale: locale, comment: "Inspect Tag screen: NDEF record kind (type name format) for a chunked record continuation."))
+        default: String(localized: LocalizedStringResource("Reserved", locale: locale, comment: "Inspect Tag screen: NDEF record kind (type name format) reserved by the standard."))
         }
     }
 
-    private static func label(of r: NDEFRecordSnapshot, type: String) -> String {
+    private static func label(of r: NDEFRecordSnapshot, type: String, locale: Locale) -> String {
         switch r.typeNameFormat {
         case 1:
             switch type {
-            case "U": return "Link"
-            case "T": return "Text"
-            default: return "Well-known “\(type)”"
+            case "U": return String(localized: LocalizedStringResource("Link (NDEF record type)", defaultValue: "Link", locale: locale, comment: "Inspect Tag screen: type of a well-known web address record, in the record heading. A noun (a web link), not the Link button."))
+            case "T": return String(localized: LocalizedStringResource("Text", locale: locale, comment: "Inspect Tag screen: type of a well-known text record, in the record heading."))
+            default: return String(localized: LocalizedStringResource("Well-known “\(type)”", locale: locale, comment: "Inspect Tag screen: type of a well-known record that has no friendly name, in the record heading. %@ is the type code."))
             }
         case 2, 3, 4:
-            return type.isEmpty ? kindName(r.typeNameFormat) : type
+            return type.isEmpty ? kindName(r.typeNameFormat, locale: locale) : type
         default:
-            return kindName(r.typeNameFormat)
+            return kindName(r.typeNameFormat, locale: locale)
         }
     }
 
-    private static func byteCount(_ n: Int) -> String {
-        n == 1 ? "1 byte" : "\(n) bytes"
+    private static func byteCount(_ n: Int, locale: Locale) -> String {
+        String(localized: LocalizedStringResource("\(n) bytes", locale: locale, comment: "Inspect Tag screen: a size in bytes. %lld is the number of bytes; the catalog has plural forms."))
     }
 
     // MARK: - Dumps
 
-    static func rawSectionTitle(_ i: TagInspection) -> String {
-        i.family == .iso15693 ? "Raw Blocks" : "Raw Pages"
+    static func rawSectionTitle(_ i: TagInspection, locale: Locale = .current) -> String {
+        i.family == .iso15693
+            ? String(localized: LocalizedStringResource("Raw Blocks", locale: locale, comment: "Inspect Tag screen: section title above the raw memory dump of an ISO 15693 tag."))
+            : String(localized: LocalizedStringResource("Raw Pages", locale: locale, comment: "Inspect Tag screen: section title above the raw memory dump of an NFC-A tag."))
     }
 
     /// One row per page or block: the number, the bytes, the readable column.
@@ -433,31 +456,34 @@ nonisolated enum TagInspectionFormatter {
 
     static func caption(capturedAt: Date, changedSinceScan: Bool) -> String {
         if changedSinceScan {
-            return "This tag was changed after this scan. Scan it again to see what's on it now."
+            return String(localized: "This tag was changed after this scan. Scan it again to see what's on it now.", comment: "Inspect Tag screen: warning shown when a write or erase may have changed the tag since the scan.")
         }
-        return "As read at " + capturedAt.formatted(date: .omitted, time: .shortened)
+        return String(localized: "As read at \(capturedAt.formatted(date: .omitted, time: .shortened))", comment: "Inspect Tag screen: caption saying when the tag was read. %@ is the time of day.")
     }
 
     /// The whole screen as plain text: every row, every record as text and
-    /// hex, and the raw dump.
+    /// hex, and the raw dump. This is the dump people send in with a bug
+    /// report, so it is always English, whatever language the screen is in
+    /// (the format name is whatever the caller passes).
     static func shareText(_ i: TagInspection, formatName: String, appVersion: String) -> String {
+        let en = Locale(identifier: "en")
         var blocks: [String] = [
             "Inspect Tag — SpoolKid \(appVersion)\n"
                 + "Scanned: \(i.capturedAt.formatted(date: .abbreviated, time: .shortened))"
         ]
-        blocks.append(section("Chip", chipRows(i)))
-        let memory = memoryRows(i)
+        blocks.append(section("Chip", chipRows(i, locale: en)))
+        let memory = memoryRows(i, locale: en)
         if !memory.isEmpty { blocks.append(section("Memory", memory)) }
-        blocks.append(section("Content", contentRows(i, formatName: formatName)))
+        blocks.append(section("Content", contentRows(i, formatName: formatName, locale: en)))
 
-        for record in records(i) {
+        for record in records(i, locale: en) {
             var lines = [record.title] + record.rows.map(line)
             if let text = record.text { lines.append("Text:\n\(text)") }
             if !record.hex.isEmpty { lines.append("Hex:\n\(record.hex)") }
             blocks.append(lines.joined(separator: "\n"))
         }
         if let raw = i.rawMemory, !raw.bytes.isEmpty {
-            blocks.append("\(rawSectionTitle(i))\n\(rawDump(raw))")
+            blocks.append("\(rawSectionTitle(i, locale: en))\n\(rawDump(raw))")
         }
         return blocks.joined(separator: "\n\n")
     }

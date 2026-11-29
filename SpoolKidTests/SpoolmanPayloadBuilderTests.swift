@@ -233,7 +233,7 @@ struct SpoolmanPayloadBuilderTests {
         #expect(
             SpoolmanPayloadBuilder.droppedMultiColorNote(
                 hexes: .ignore, direction: .set("coaxial")
-            )?.contains("colours") == true
+            )?.contains("colors") == true
         )
         #expect(
             SpoolmanPayloadBuilder.droppedMultiColorNote(

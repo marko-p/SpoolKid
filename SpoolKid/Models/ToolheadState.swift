@@ -64,10 +64,10 @@ nonisolated struct ToolheadState: Equatable, Identifiable, Sendable {
         var label: String? {
             switch self {
             case .empty: nil
-            case .tag: "Tag"
+            case .tag: String(localized: "Tag", comment: "Printer tab, small label on a toolhead card: the filament data came from an NFC tag.")
             case .spoolman: "Spoolman"
             case .snapmaker: "Snapmaker"
-            case .byHand: "Set by hand"
+            case .byHand: String(localized: "Set by hand", comment: "Printer tab, small label on a toolhead card: the filament data was entered by hand.")
             }
         }
     }
@@ -177,9 +177,11 @@ nonisolated enum PrinterActivity: Equatable, Sendable {
 
     var label: String {
         switch self {
-        case .idle: "Idle"
-        case .printing(let percent): percent.map { "Printing \($0)%" } ?? "Printing"
-        case .paused: "Paused"
+        case .idle: String(localized: "Idle", comment: "Printer status shown on the drawn printer's screen: not printing.")
+        case .printing(let percent):
+            percent.map { String(localized: "Printing \($0.formatted(.percent))", comment: "Printer status shown on the drawn printer's screen. %@ is the print's progress, already formatted as a percentage such as 42%.") }
+                ?? String(localized: "Printing", comment: "Printer status shown on the drawn printer's screen: a print is running and its progress is unknown.")
+        case .paused: String(localized: "Paused", comment: "Printer status shown on the drawn printer's screen: a print is paused.")
         }
     }
 

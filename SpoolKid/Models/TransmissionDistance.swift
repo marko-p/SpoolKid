@@ -65,6 +65,7 @@ nonisolated enum TransmissionDistance {
     }
 
     static func displayText(_ value: Double) -> String {
-        "\(value.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US_POSIX")))) mm"
+        String(localized: "\(value.formatted(.number.precision(.fractionLength(1)))) mm",
+               comment: "A filament's transmission distance (TD) in millimetres. %@ is the number, for example 3.5.")
     }
 }

@@ -29,8 +29,8 @@ struct ServerLinkState {
 
 /// What a form says about saving while the server is in trouble.
 nonisolated enum SaveNote {
-    static let unknown = "This may not have saved. Check once the server is back."
-    static let unsureCreate = "This may already have saved. Check the list before you save again."
+    static var unknown: String { String(localized: "This may not have saved. Check once the server is back.", comment: "Note shown when a save may or may not have reached the server because the connection dropped mid-save.") }
+    static var unsureCreate: String { String(localized: "This may already have saved. Check the list before you save again.", comment: "Note shown when creating a record may or may not have reached the server; warns about creating a duplicate.") }
 
     /// After a create that may have arrived, Save waits for an explicit
     /// "Save Again": a second tap would otherwise make a duplicate.
@@ -40,7 +40,7 @@ nonisolated enum SaveNote {
 
     /// Shown above a form while the server can't be reached.
     static func text(isDown: Bool, backendName: String) -> String? {
-        isDown ? "Can't reach \(backendName). What you typed is kept; Save comes back when it does." : nil
+        isDown ? String(localized: "Can't reach \(backendName). What you typed is kept; Save comes back when it does.", comment: "Note at the top of a form when the server is unreachable. %@ is the backend name (Spoolman or FilaMan).") : nil
     }
 
     /// A failed save's message: the unknown copy when it may have saved.

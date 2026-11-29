@@ -40,11 +40,11 @@ nonisolated enum FilamentCreateRequirement: String, Equatable, Sendable, CaseIte
     /// the label `FieldSchema` gives `vendor_id` on every backend.
     var label: String {
         switch self {
-        case .name: "Name"
-        case .material: "Material"
-        case .density: "Density"
-        case .diameter: "Diameter"
-        case .manufacturer: "Manufacturer"
+        case .name: String(localized: "Name", comment: "Name of a required filament field, listed when a filament cannot be uploaded yet.")
+        case .material: String(localized: "Material", comment: "Name of a required filament field, listed when a filament cannot be uploaded yet.")
+        case .density: String(localized: "Density", comment: "Name of a required filament field, listed when a filament cannot be uploaded yet.")
+        case .diameter: String(localized: "Diameter", comment: "Name of a required filament field, listed when a filament cannot be uploaded yet.")
+        case .manufacturer: String(localized: "Manufacturer", comment: "Name of a required filament field, listed when a filament cannot be uploaded yet.")
         }
     }
 }

@@ -149,7 +149,9 @@ struct SpoolUsageRow: View {
         Text(Self.usageLine(for: spool, style: style, showsLocation: showsLocation))
             .font(.subheadline)
             .foregroundStyle(Color.secondary)
-            .lineLimit(1)
+            // Wraps to a second line rather than cutting a longer translation.
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The usage text, with the tag badge on the same line when the spool has
@@ -207,7 +209,7 @@ struct SpoolUsageRow: View {
     // MARK: - Copy
 
     static func gramsText(for spool: Spool) -> String? {
-        spool.remainingWeight.map(SpoolUsage.weightText)
+        spool.remainingWeight.map { SpoolUsage.weightText($0) }
     }
 
     /// The fill fraction, clamped to 0...1. Over-full spools (a remaining weight
@@ -236,7 +238,7 @@ struct SpoolUsageRow: View {
                           now: Date = Date(), locale: Locale = .current,
                           showsLocation: Bool = false) -> String {
         var parts: [String] = []
-        if spool.archived == true { parts.append("Archived") }
+        if spool.archived == true { parts.append(String(localized: "Archived", comment: "Part of a spool row's usage line: the spool is archived.")) }
         if style.showsMaterial, let material = material(of: spool.filament) { parts.append(material) }
         parts.append(SpoolUsage.text(for: spool, now: now, locale: locale))
         if showsLocation, let location = location(of: spool) { parts.append(location) }
@@ -250,16 +252,19 @@ struct SpoolUsageRow: View {
     static func accessibilityLabel(for spool: Spool, style: SpoolRowStyle,
                                    now: Date = Date(), locale: Locale = .current,
                                    showsLocation: Bool = false) -> String {
-        var parts = ["Spool \(spool.id)"]
+        var parts = [String(localized: "Spool \(spool.id)", comment: "VoiceOver label of a spool row, first part. %lld is the spool ID.")]
         if style != .underFilament {
             parts.append(title(for: spool, style: style))
             if style.showsMaterial, let material = material(of: spool.filament) { parts.append(material) }
         }
         parts.append(SpoolUsage.text(for: spool, now: now, locale: locale))
         let tags = tagCount(for: spool)
-        if tags > 0 { parts.append(tags == 1 ? "1 tag" : "\(tags) tags") }
-        if let remaining = spool.remainingWeight { parts.append("\(SpoolUsage.spokenWeight(remaining)) left") }
-        if spool.archived == true { parts.append("archived") }
+        if tags > 0 { parts.append(String(localized: "\(tags) tags", comment: "VoiceOver part of a spool row: how many NFC tags are linked. %lld is the count; the catalog has plural forms.")) }
+        if let remaining = spool.remainingWeight {
+            let weight = SpoolUsage.spokenWeight(remaining)
+            parts.append(String(localized: "\(weight) left", comment: "VoiceOver part of a spool row: the remaining weight. %@ is the weight spelled out, such as \"244 grams\"."))
+        }
+        if spool.archived == true { parts.append(String(localized: "archived", comment: "VoiceOver part of a spool row: the spool is archived. Lowercase, read after other parts.")) }
         if showsLocation, let location = location(of: spool) { parts.append(location) }
         return parts.joined(separator: ", ")
     }

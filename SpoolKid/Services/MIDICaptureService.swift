@@ -140,7 +140,7 @@ final class MIDICaptureService: ObservableObject {
     }
 
     private func fail(_ what: String, _ status: OSStatus) {
-        errorMessage = "\(what) could not be created (error \(status))."
+        errorMessage = String(localized: "\(what) could not be created (error \(status)).", comment: "TD1S USB error shown on screen. %@ is a technical name such as CoreMIDI client; %d is the system error code. CoreMIDI is Apple's MIDI framework name.")
         logger.error("\(what, privacy: .public) failed: \(status)")
     }
 

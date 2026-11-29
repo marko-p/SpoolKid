@@ -66,8 +66,11 @@ struct HubSpoolWeightCard: View {
     }
 
     private var remainingLine: String {
-        guard let remaining = liveSpool.remainingWeight else { return "Remaining: not recorded" }
-        return "Remaining: \(SpoolWeightMath.displayWeight(remaining)) g"
+        guard let remaining = liveSpool.remainingWeight else {
+            return String(localized: "Remaining: not recorded", comment: "Headline on the scan result's weight card when the spool has no remaining weight recorded.")
+        }
+        let weight = SpoolWeightMath.displayGrams(remaining)
+        return String(localized: "Remaining: \(weight)", comment: "Headline on the scan result's weight card. %@ is the remaining weight such as 812.3 g.")
     }
 
     var body: some View {
@@ -87,7 +90,7 @@ struct HubSpoolWeightCard: View {
             )
 
             Button(action: save) {
-                Text("Save Weight")
+                Text("Save Weight", comment: "Button on the scan result's weight card that saves the adjusted weight.")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)

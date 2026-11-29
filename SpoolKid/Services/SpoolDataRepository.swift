@@ -61,8 +61,8 @@ nonisolated enum TagStore: String, Hashable, Sendable, CaseIterable {
     var displayName: String {
         switch self {
         case .cardUIDs: "SpoolLink"
-        case .spoolmanTags: "Spoolman Tags"
-        case .filamanTags: "FilaMan Tags"
+        case .spoolmanTags: String(localized: "Spoolman Tags", comment: "Name of the switch and tag store that keeps tag links in Spoolman's own Tags section. Spoolman is a product name and stays untranslated.")
+        case .filamanTags: String(localized: "FilaMan Tags", comment: "Name of the switch and tag store that keeps a tag in a FilaMan spool's own tag field. FilaMan is a product name and stays untranslated.")
         }
     }
 }
@@ -312,7 +312,7 @@ extension SpoolDataRepository {
     var filamentTagStore: TagStore? { nil }
 
     func linkFilamentTag(filamentId: Int, uid: String) async -> SpoolmanService.TagLinkOutcome {
-        .failed("This backend can't link a tag to a filament.")
+        .failed(String(localized: "This backend can't link a tag to a filament.", comment: "Error when linking a tag to a filament on a backend that cannot."))
     }
 
     func unlinkFilamentTag(filamentId: Int, uid: String) async -> Bool { false }

@@ -50,15 +50,19 @@ nonisolated enum FilamentOpacity {
     /// printer's own opacity. Nil when there is neither.
     static func toolheadText(alpha: Int, libraryTD: Double?) -> String? {
         let measured = libraryTD.flatMap { TransmissionDistance.isValid($0) ? $0 : nil }
-        let td = measured.map { "TD \(TransmissionDistance.displayText($0))" }
-            ?? estimatedTD(alpha: alpha).map { "TD ≈ \(TransmissionDistance.displayText($0))" }
+        let td = measured.map {
+            String(localized: "TD \(TransmissionDistance.displayText($0))", comment: "Printer toolhead sheet: the filament's measured transmission distance. %@ is a value such as 3.5 mm. TD abbreviates transmission distance.")
+        } ?? estimatedTD(alpha: alpha).map {
+            String(localized: "TD ≈ \(TransmissionDistance.displayText($0))", comment: "Printer toolhead sheet: a transmission distance estimated from the printer's opacity value. %@ is a value such as 3.5 mm. TD abbreviates transmission distance.")
+        }
         let opacity = stated(alpha: alpha).map(displayText(alpha:))
         let parts = [td, opacity].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     static func displayText(alpha: Int) -> String {
-        "Opacity \(Int((Double(alpha) / Double(opaque) * 100).rounded()))%"
+        let percent = Int((Double(alpha) / Double(opaque) * 100).rounded())
+        return String(localized: "Opacity \(percent.formatted(.percent))", comment: "Printer toolhead sheet: the printer's opacity value. %@ is the percentage, already formatted, such as 55%.")
     }
 
     /// The Write Tag form offers the switch for a filament with a TD, on a

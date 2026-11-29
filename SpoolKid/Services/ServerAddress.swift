@@ -37,13 +37,13 @@ nonisolated enum ServerAddressProblem: Error, LocalizedError, Equatable, Sendabl
 
     var message: String {
         switch self {
-        case .empty: "No server address is set."
-        case .unsupportedScheme: "Use an address that starts with http:// or https://."
-        case .noHost: "That address has no server name."
-        case .hasQuery: "Remove the part from \"?\" on. A server address has no query."
-        case .hasFragment: "Remove the part from \"#\" on."
-        case .hasCredentials: "Remove the user name and password from the address. Use the sign-in fields below instead."
-        case .invalid: "SpoolKid can't use that address."
+        case .empty: String(localized: "No server address is set.", comment: "Error under a server address field: the field is empty.")
+        case .unsupportedScheme: String(localized: "Use an address that starts with http:// or https://.", comment: "Error under a server address field: the address has the wrong scheme. Keep http:// and https:// as they are.")
+        case .noHost: String(localized: "That address has no server name.", comment: "Error under a server address field: no host after the scheme.")
+        case .hasQuery: String(localized: "Remove the part from \"?\" on. A server address has no query.", comment: "Error under a server address field: the address contains a question mark and what follows it.")
+        case .hasFragment: String(localized: "Remove the part from \"#\" on.", comment: "Error under a server address field: the address contains a number sign and what follows it.")
+        case .hasCredentials: String(localized: "Remove the user name and password from the address. Use the sign-in fields below instead.", comment: "Error under a server address field: the address has a user name and password in it.")
+        case .invalid: String(localized: "SpoolKid can't use that address.", comment: "Error under a server address field: the address is not usable for another reason.")
         }
     }
 

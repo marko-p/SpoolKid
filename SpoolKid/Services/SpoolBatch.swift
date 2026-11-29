@@ -76,6 +76,14 @@ nonisolated struct SpoolBatchFailure: Equatable, Sendable {
     let reason: String  // the store's errorMessage, else "The spool could not be saved."
 }
 
+extension String {
+    /// A full stop, question or exclamation mark, ellipsis, or their CJK forms.
+    nonisolated var endsWithTerminalPunctuation: Bool {
+        guard let last else { return false }
+        return ".!?…。！？．".contains(last)
+    }
+}
+
 enum SpoolBatch {
     static let countRange: ClosedRange<Int> = 1...50
 
@@ -90,29 +98,28 @@ enum SpoolBatch {
 
     /// The partial-failure alert's message (C7, C12). Never says the failed spool was not created.
     static func incompleteMessage(createdIDs: [Int], failure: SpoolBatchFailure) -> String {
-        let created = createdIDs.isEmpty ? "" : "Created \(idList(createdIDs)). "
+        // Each sentence is its own catalog entry; the parts are joined by a space.
         let remaining = failure.total - failure.position
-        let rest: String
-        if remaining > 1 {
-            rest = " The last \(remaining) spools were not created."
-        } else if remaining == 1 {
-            rest = " The last spool was not created."
-        } else {
-            rest = ""
+        var parts: [String] = []
+        if !createdIDs.isEmpty {
+            parts.append(String(localized: "Created \(idList(createdIDs)).", comment: "Partial add-spools alert. %@ is a list of spool IDs such as '#12, #13, and #14'."))
         }
-        return "\(created)Spool \(failure.position) of \(failure.total): \(sentence(failure.reason))\(rest)"
+        parts.append(String(localized: "Spool \(failure.position) of \(failure.total): \(sentence(failure.reason))", comment: "Partial add-spools alert. First %lld is the position of the spool that failed; second %lld how many were requested; %@ is the reason, shown as it came."))
+        if remaining > 1 {
+            parts.append(String(localized: "The last \(remaining) spools were not created.", comment: "Partial add-spools alert. %lld is how many spools were not created; the catalog has plural forms."))
+        } else if remaining == 1 {
+            parts.append(String(localized: "The last spool was not created.", comment: "Partial add-spools alert: exactly one spool was not created."))
+        }
+        return parts.joined(separator: " ")
     }
 
-    /// "#a", "#a and #b", or "#a, #b and #c".
+    /// "#a", "#a and #b", or "#a, #b, and #c" in the reader's language.
     private static func idList(_ ids: [Int]) -> String {
-        let tags = ids.map { "#\($0)" }
-        guard tags.count > 1, let last = tags.last else { return tags.joined() }
-        return tags.dropLast().joined(separator: ", ") + " and " + last
+        ids.map { "#\($0)" }.formatted(.list(type: .and, width: .standard))
     }
 
     /// A reason the backend already wrote as a sentence keeps its own punctuation.
     private static func sentence(_ reason: String) -> String {
-        guard let last = reason.last, ".!?".contains(last) else { return reason + "." }
-        return reason
+        reason.endsWithTerminalPunctuation ? reason : reason + "."
     }
 }

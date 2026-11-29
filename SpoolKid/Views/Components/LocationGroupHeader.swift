@@ -22,17 +22,17 @@ struct LocationGroupHeader<Grip: View>: View {
     let spoolCount: Int
     let selectedCount: Int
     let isMissingFromBackend: Bool
-    let storageNoun: String
+    let storage: StoragePlace
     let showsControls: Bool
     let onOpenDetail: () -> Void
     @ViewBuilder let grip: () -> Grip
 
     private var caption: String {
-        var parts = [SpoolUsage.spoolCountText(spoolCount)]
+        let spools = SpoolUsage.spoolCountText(spoolCount)
         // Select All is scoped to the search filter, not to what is on screen,
         // so a collapsed shelf has to say what it is holding.
-        if selectedCount > 0 { parts.append("\(selectedCount) selected") }
-        return parts.joined(separator: " · ")
+        guard selectedCount > 0 else { return spools }
+        return String(localized: "\(spools) · \(selectedCount) selected", comment: "Caption under a collapsed location's name while selecting spools. First %@ is the spool count such as 3 spools, second %lld is how many of its spools are selected.")
     }
 
     var body: some View {
@@ -49,7 +49,16 @@ struct LocationGroupHeader<Grip: View>: View {
                     .foregroundStyle(.secondary)
 
                 if isMissingFromBackend {
-                    Label("Not in \(storageNoun)", systemImage: "exclamationmark.triangle")
+                    Label {
+                        switch storage {
+                        case .onDevice:
+                            Text("Not in your library", comment: "Warning tag under a location name that the on-device Library does not list.")
+                        case .server(let name):
+                            Text("Not in \(name)", comment: "Warning tag under a location name that the server does not list. %@ is the backend name, such as Spoolman.")
+                        }
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                    }
                         .font(.caption2)
                         .foregroundStyle(.orange)
                 }
@@ -85,7 +94,7 @@ struct LocationGroupHeader<Grip: View>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Open \(name)")
+                .accessibilityLabel(Text("Open \(name)", comment: "VoiceOver label of the button that opens a location's page. %@ is the location name."))
                 .accessibilityIdentifier("location.open.\(name)")
                 .opacity(showsControls ? 1 : 0)
                 .allowsHitTesting(showsControls)

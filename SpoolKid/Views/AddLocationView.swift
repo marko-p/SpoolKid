@@ -29,13 +29,15 @@ struct AddLocationView: View {
     var body: some View {
         Form {
             ServerDownFormNote()
-            Section("Name") {
+            Section {
                 TextField("Shelf A", text: $name)
                     .textInputAutocapitalization(.words)
+            } header: {
+                Text("Name", comment: "Section header in the add-location form above the name field.")
             }
 
             Section {
-                Text("Locations are how SpoolKid groups spools. You can label one with an NFC tag and scan it to assign spools.")
+                Text("Locations are how SpoolKid groups spools. You can label one with an NFC tag and scan it to assign spools.", comment: "Explanatory footnote in the add-location form.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -61,7 +63,7 @@ struct AddLocationView: View {
         ) {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
-            Text(errorMessage ?? "Unknown error")
+            Text(errorMessage ?? String(localized: "Unknown error", comment: "Alert message when saving failed and no reason is known."))
         }
     }
 
@@ -75,14 +77,14 @@ struct AddLocationView: View {
 
             let outcome = await store.addLocation(name: trimmed)
             guard outcome.isSuccess else {
-                errorMessage = outcome.note(locationName: trimmed, storageNoun: store.capabilities.storageNoun)
+                errorMessage = outcome.note(locationName: trimmed, storage: store.capabilities.storagePlace)
                 return
             }
 
             // A success with a caveat — the location exists for SpoolKid but
             // not yet on the server — reaches the user through the root
             // notice, which survives this sheet dismissing.
-            if let note = outcome.note(locationName: trimmed, storageNoun: store.capabilities.storageNoun) {
+            if let note = outcome.note(locationName: trimmed, storage: store.capabilities.storagePlace) {
                 store.postSaveNotice(note, record: trimmed)
             }
             onAdded?(trimmed)

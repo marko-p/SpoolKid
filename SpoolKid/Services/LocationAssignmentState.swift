@@ -74,21 +74,25 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
     var statusLine: String {
         if let scanning {
             return scanning == .spool
-                ? "Hold your iPhone near a spool tag"
-                : "Hold your iPhone near a location tag"
+                ? String(localized: "Hold your iPhone near a spool tag", comment: "Status line in the location assignment sheet while scanning for a spool tag.")
+                : String(localized: "Hold your iPhone near a location tag", comment: "Status line in the location assignment sheet while scanning for a location tag.")
         }
         switch (spool, location) {
         case (nil, nil):
-            return "Present a spool tag, or choose a spool"
+            return String(localized: "Present a spool tag, or choose a spool", comment: "Status line in the location assignment sheet before anything is chosen.")
         case (let spool?, nil):
-            return "\(spool.label) · now present a location tag"
+            let label = spool.label
+            return String(localized: "\(label) · now present a location tag", comment: "Status line in the location assignment sheet after a spool is chosen. %@ is the spool name.")
         case (nil, let location?):
             if let last = assignments.last {
-                return "Assigned \(last.spoolLabel) to \(last.locationName) · present the next spool"
+                return String(localized: "Assigned \(last.spoolLabel) to \(last.locationName) · present the next spool", comment: "Status line after a spool was assigned to a location. First %@ is the spool name, second %@ the location name.")
             }
-            return "\(location.name) · present a spool tag, or choose a spool"
+            let name = location.name
+            return String(localized: "\(name) · present a spool tag, or choose a spool", comment: "Status line in the location assignment sheet once a location is chosen. %@ is the location name.")
         case (let spool?, let location?):
-            return "Assigning \(spool.label) to \(location.name)…"
+            let label = spool.label
+            let name = location.name
+            return String(localized: "Assigning \(label) to \(name)…", comment: "Status line while a spool is being assigned to a location. First %@ is the spool name, second %@ the location name.")
         }
     }
 

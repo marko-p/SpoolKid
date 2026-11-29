@@ -21,9 +21,9 @@ nonisolated enum TagIdentityMode: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .tagLinks: "Tag Links"
-        case .spoolID: "Spool ID on Tag"
-        case .neither: "Neither"
+        case .tagLinks: String(localized: "Tag Links", comment: "Name of a tag identity mode: tags are linked to spools in the backend. Segmented picker label in Backend settings and the welcome guide, and the name used in help text.")
+        case .spoolID: String(localized: "Spool ID on Tag", comment: "Name of a tag identity mode: the spool ID is written onto each tag. Picker label in Backend settings and the welcome guide.")
+        case .neither: String(localized: "Neither", comment: "Name of a tag identity mode: SpoolKid writes neither a tag link nor a spool ID. Picker label in Backend settings and the welcome guide.")
         }
     }
 }

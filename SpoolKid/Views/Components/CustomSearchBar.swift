@@ -9,7 +9,8 @@ import SwiftUI
 
 struct CustomSearchBar: View {
     @Binding var text: String
-    var prompt: String = "Search..."
+    /// Already localized by the caller (`String(localized:)`); rendered verbatim.
+    var prompt: String = String(localized: "Search...", comment: "Default placeholder of the search field in lists.")
     /// Mirrors the field's focus both ways: true while it is editing, and
     /// setting it moves the keyboard. A binding rather than a caller's
     /// `.focused`, which does not follow a field inside a toolbar item.

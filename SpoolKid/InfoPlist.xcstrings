@@ -1,0 +1,139 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "shouldTranslate" : false,
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SpoolKid"
+          }
+        }
+      }
+    },
+    "NFCReaderUsageDescription" : {
+      "comment" : "Privacy - NFC Scan Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid benötigt NFC, um Filamentspulen zu scannen und zu beschreiben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SpoolKid needs NFC to scan and write filament spools."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid potrebuje NFC za skeniranje in zapisovanje kolutov filamenta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 需要使用 NFC 来读取和写入耗材料盘标签。"
+          }
+        }
+      }
+    },
+    "NSBluetoothAlwaysUsageDescription" : {
+      "comment" : "iOS permission prompt shown the first time SpoolKid connects to a Bluetooth scale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid verwendet Bluetooth, um Gewichte von einer Bluetooth-Küchenwaage zu lesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid uses Bluetooth to read weights from a Bluetooth kitchen scale."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid uporablja Bluetooth za branje teže s kuhinjske tehtnice Bluetooth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 使用蓝牙读取厨房秤的重量。"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "comment" : "iOS permission prompt shown the first time SpoolKid uses the camera to scan labels or capture a color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid verwendet die Kamera, um Spulenetiketten und QR-Codes zu scannen, die Farbe einer Spule zu erfassen und leere Spulen für Ihre Bibliothek zu fotografieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid uses the camera to scan spool labels and QR codes, capture a spool's color, and photograph empty spools for your library."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid uporablja kamero za skeniranje etiket kolutov in kod QR, zajem barve koluta in fotografiranje praznih kolutov za vašo knjižnico."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 使用相机扫描料盘标贴和二维码、采集料盘颜色，并为耗材库拍摄空料盘照片。"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "iOS permission prompt shown the first time SpoolKid talks to a server or printer on the local network.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid verbindet sich in Ihrem lokalen Netzwerk mit Ihrem Spoolman- oder FilaMan-Server und Ihrem Drucker, um Ihren Filamentbestand abzugleichen und anzuzeigen, was in jedem Werkzeugkopf steckt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid connects to your Spoolman or FilaMan server and your printer on your local network to keep your filament inventory in sync and show what is in each toolhead."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid se v vašem lokalnem omrežju poveže z vašim strežnikom Spoolman ali FilaMan in tiskalnikom, da vaša zaloga filamenta ostane usklajena in prikaže, kaj je v posamezni tiskalni glavi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 通过局域网连接您的 Spoolman 或 FilaMan 服务器以及打印机，以同步耗材库存并显示每个工具头装载的耗材。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

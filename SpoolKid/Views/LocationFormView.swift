@@ -27,22 +27,35 @@ struct LocationFormView: View {
     @State private var errorMessage: String?
     @State private var deleteErrorMessage: String?
 
+    private var deleteMessage: String {
+        switch store.capabilities.storagePlace {
+        case .onDevice:
+            String(localized: "Delete location confirmation (library)", defaultValue: "\(currentLocation) will be permanently deleted from your library.", comment: "Confirmation message for deleting a location from the on-device Library. %@ is the location name.")
+        case .server(let name):
+            String(localized: "Delete location confirmation (server)", defaultValue: "\(currentLocation) will be permanently deleted from \(name).", comment: "Confirmation message for deleting a location from a server. First %@ is the location name, second %@ the backend name, such as Spoolman.")
+        }
+    }
+
     var body: some View {
         Form {
             ServerDownFormNote()
-            Section("Current") {
+            Section {
                 Text(currentLocation)
+            } header: {
+                Text("Current", comment: "Section header in the rename-location form above the location's current name.")
             }
 
-            Section("Rename") {
+            Section {
                 TextField("New location name", text: $newLocationName)
+            } header: {
+                Text("Rename", comment: "Section header in the rename-location form above the new-name field.")
             }
 
             Section {
                 DestructiveFormButton(
-                    title: "Delete Location",
-                    confirmTitle: "Delete Location?",
-                    confirmMessage: "\(currentLocation) will be permanently deleted from \(store.capabilities.storageNoun).",
+                    title: String(localized: "Delete Location", comment: "Destructive button at the bottom of the rename-location form."),
+                    confirmTitle: String(localized: "Delete Location?", comment: "Title of the confirmation dialog for deleting a location."),
+                    confirmMessage: deleteMessage,
                     confirmBeforeDelete: confirmBeforeDelete
                 ) {
                     Task {
@@ -50,7 +63,7 @@ struct LocationFormView: View {
                         let outcome = SaveOutcome.classify(
                             didSave: deleted,
                             message: store.errorMessage,
-                            failureFallback: "The location could not be deleted."
+                            failureFallback: String(localized: "The location could not be deleted.", comment: "Error shown when deleting a location failed and the backend gave no reason.")
                         )
                         if outcome.didWrite { dismiss() } else { deleteErrorMessage = outcome.failure }
                     }
@@ -58,6 +71,7 @@ struct LocationFormView: View {
             }
             .needsServer()
         }
+        .readableContentWidth()
         .keyboardDoneBar()
         .selectsTextOnFocus()
         .navigationTitle("Rename Location")
@@ -83,7 +97,7 @@ struct LocationFormView: View {
         ) {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
-            Text(errorMessage ?? "Unknown error")
+            Text(errorMessage ?? String(localized: "Unknown error", comment: "Alert message when saving failed and no reason is known."))
         }
         .alert(
             "Could Not Delete Location",
@@ -94,7 +108,7 @@ struct LocationFormView: View {
         ) {
             Button("OK", role: .cancel) { deleteErrorMessage = nil }
         } message: {
-            Text(deleteErrorMessage ?? "Unknown error")
+            Text(deleteErrorMessage ?? String(localized: "Unknown error", comment: "Alert message when saving failed and no reason is known."))
         }
         .onAppear {
             newLocationName = currentLocation
@@ -124,7 +138,7 @@ struct LocationFormView: View {
                 return
             }
 
-            errorMessage = SaveNote.failure(written, otherwise: store.errorMessage ?? "The location could not be renamed.")
+            errorMessage = SaveNote.failure(written, otherwise: store.errorMessage ?? String(localized: "The location could not be renamed.", comment: "Error shown when renaming a location failed and the backend gave no reason."))
         }
     }
 }

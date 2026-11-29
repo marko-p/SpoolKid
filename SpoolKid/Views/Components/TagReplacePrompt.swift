@@ -29,7 +29,9 @@ nonisolated struct TagReplaceRequest: Identifiable {
     let existing: String
 
     /// What the prompt calls a spool that is not saved yet.
-    static let unsavedSpoolTitle = "This new spool"
+    static var unsavedSpoolTitle: String {
+        String(localized: "This new spool", comment: "Replace-tag prompt: what the spool is called when it has not been saved yet. Used inside a sentence about the tag.")
+    }
 
     init(uid: String, spool: Spool, existing: String) {
         self.uid = uid

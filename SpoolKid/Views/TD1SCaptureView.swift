@@ -99,7 +99,7 @@ struct TD1SCaptureView: View {
                 }
                 .disabled(midi.sources.isEmpty)
             }
-            LabeledContent("Received", value: "\(midi.packets.count) \(midi.packets.count == 1 ? "packet" : "packets")")
+            LabeledContent("Received", value: String(localized: "\(midi.packets.count) packets", comment: "TD1S Capture, value of the Received row. %lld is the number of USB MIDI packets received; the catalog has plural forms."))
             ForEach(Array(midi.packets.suffix(5).enumerated()), id: \.offset) { _, packet in
                 Text(packet.midi1Hex.isEmpty ? packet.wordsHex : packet.midi1Hex)
                     .font(.system(.subheadline, design: .monospaced))
@@ -203,7 +203,7 @@ struct TD1SCaptureView: View {
             kept = DiagnosticCaptureStore.list(kind: .td1sCapture)
             errorMessage = nil
         } catch {
-            errorMessage = "That capture could not be kept: \(error.localizedDescription)"
+            errorMessage = String(localized: "That capture could not be kept: \(error.localizedDescription)", comment: "TD1S Capture error. %@ is the system's explanation.")
         }
     }
 
@@ -215,7 +215,7 @@ struct TD1SCaptureView: View {
             do {
                 shareURL = try await DiagnosticCaptureStore.packaged(capture)
             } catch {
-                errorMessage = "That capture could not be packaged: \(error.localizedDescription)"
+                errorMessage = String(localized: "That capture could not be packaged: \(error.localizedDescription)", comment: "TD1S Capture error when preparing a capture to share. %@ is the system's explanation.")
                 packagingID = nil
             }
         }

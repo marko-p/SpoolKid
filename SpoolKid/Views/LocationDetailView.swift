@@ -19,7 +19,7 @@ struct LocationDetailView: View {
     @ObservedObject var store: SpoolDataStore
     let locationName: String
 
-    @Environment(\.dismiss) private var dismiss
+    private let leave = PageExit()
 
     @State private var showRename = false
     @State private var showSpoolPicker = false
@@ -27,6 +27,8 @@ struct LocationDetailView: View {
     @State private var isAssigning = false
 
     @StateObject private var nfcManager = NFCManager()
+    /// Scanning and writing location tags take the device's own NFC.
+    @Environment(\.readerAvailability) private var readers
     @State private var blockedUID: String?
     @State private var renamedTo: String?
     @State private var offerTagPrompt = false
@@ -64,9 +66,7 @@ struct LocationDetailView: View {
     /// about a tag not lying, not about it breaking.
     static func tagPromptCopy(tagCount: Int) -> String? {
         guard tagCount > 0 else { return nil }
-        return tagCount == 1
-            ? "This location is on 1 tag. Write the new name to it?"
-            : "This location is on \(tagCount) tags. Write the new name to them?"
+        return String(localized: "This location is on \(tagCount) tags. Write the new name to them?", comment: "Message of the Update the Tag alert after renaming a location. %lld is how many tags carry the location; the catalog has plural forms (one: write the name to it).")
     }
 
     var body: some View {
@@ -75,7 +75,7 @@ struct LocationDetailView: View {
             if let banner = LocationReconciliation.banner(
                 state: syncState,
                 locationName: effectiveName,
-                storageNoun: store.capabilities.storageNoun
+                storage: store.capabilities.storagePlace
             ) {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
@@ -90,7 +90,14 @@ struct LocationDetailView: View {
                                 store.locations, records: store.registeredLocations
                             )
                             if candidates.isEmpty {
-                                Text("There is no unmatched location in \(store.capabilities.storageNoun) to match it to.")
+                                Group {
+                                    switch store.capabilities.storagePlace {
+                                    case .onDevice:
+                                        Text("There is no unmatched location in your library to match it to.", comment: "Footnote on a location missing from the on-device Library when no other location is left to match it with.")
+                                    case .server(let name):
+                                        Text("There is no unmatched location in \(name) to match it to.", comment: "Footnote on a location missing from the server when no other server location is left to match it with. %@ is the backend name, such as Spoolman.")
+                                    }
+                                }
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             } else {
@@ -98,10 +105,13 @@ struct LocationDetailView: View {
                                     ForEach(candidates, id: \.self) { candidate in
                                         Button(candidate) {
                                             if store.matchRegisteredLocation(currentName: effectiveName, to: candidate) {
-                                                dismiss()
+                                                leave()
                                             } else {
-                                                reconcileError = "\(effectiveName) could not be matched to \(candidate)."
-                                                    + (store.errorMessage.map { " \($0)" } ?? "")
+                                                reconcileError = Self.reconcileFailure(
+                                                    store.errorMessage,
+                                                    base: String(localized: "\(effectiveName) could not be matched to \(candidate).", comment: "Error when matching a device-only location to a backend location failed. First %@ is this location, second %@ the backend location."),
+                                                    withReason: { reason in String(localized: "\(effectiveName) could not be matched to \(candidate). \(reason)", comment: "Error when matching a device-only location to a backend location failed, with the reason. First %@ is this location, second %@ the backend location, third %@ the reason (a sentence).") }
+                                                )
                                             }
                                         }
                                     }
@@ -111,10 +121,13 @@ struct LocationDetailView: View {
 
                             Button("Remove From This Device", role: .destructive) {
                                 if store.forgetRegisteredLocation(named: effectiveName) {
-                                    dismiss()
+                                    leave()
                                 } else {
-                                    reconcileError = "\(effectiveName) could not be removed from this device."
-                                        + (store.errorMessage.map { " \($0)" } ?? "")
+                                    reconcileError = Self.reconcileFailure(
+                                        store.errorMessage,
+                                        base: String(localized: "\(effectiveName) could not be removed from this device.", comment: "Error when forgetting a device-only location failed. %@ is the location name."),
+                                        withReason: { reason in String(localized: "\(effectiveName) could not be removed from this device. \(reason)", comment: "Error when forgetting a device-only location failed, with the reason. First %@ is the location name, second %@ the reason (a sentence).") }
+                                    )
                                 }
                             }
 
@@ -130,7 +143,7 @@ struct LocationDetailView: View {
 
             Section {
                 if spoolsHere.isEmpty {
-                    Text("No spools are in \(effectiveName).")
+                    Text("No spools are in \(effectiveName).", comment: "Shown in a location's page when no spool is in it. %@ is the location name.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(spoolsHere) { spool in
@@ -152,40 +165,60 @@ struct LocationDetailView: View {
                 Button {
                     showSpoolPicker = true
                 } label: {
-                    Label("Assign a Spool", systemImage: "plus.circle")
+                    Label {
+                        Text("Assign a Spool", comment: "Button on a location's page that picks a spool to put into this location.")
+                    } icon: {
+                        Image(systemName: "plus.circle")
+                    }
                 }
                 .disabled(isAssigning)
                 .accessibilityIdentifier("location.assignSpool")
 
-                Button {
-                    showAssignment = true
-                } label: {
-                    Label("Scan Spools Into \(effectiveName)", systemImage: "wave.3.right")
+                if readers.deviceReadsNFC {
+                    Button {
+                        showAssignment = true
+                    } label: {
+                        Label {
+                            Text("Scan Spools Into \(effectiveName)", comment: "Button on a location's page that scans spool tags to put the spools into this location. %@ is the location name.")
+                        } icon: {
+                            Image(systemName: "wave.3.right")
+                        }
+                    }
+                    .accessibilityIdentifier("location.scanSpoolsIn")
                 }
-                .accessibilityIdentifier("location.scanSpoolsIn")
             }
             .needsServer()
 
-            Section("NFC") {
-                Button {
-                    startTagWrite()
-                } label: {
-                    Label(
-                        (record?.tagUIDs.count ?? 0) == 0 ? "Write Location Tag" : "Write Another Tag",
-                        systemImage: "wave.3.right"
-                    )
+            // The count is information and stays; the button needs a reader.
+            if readers.deviceReadsNFC || (record?.tagUIDs.count ?? 0) > 0 {
+            Section {
+                if readers.deviceReadsNFC {
+                    Button {
+                        startTagWrite()
+                    } label: {
+                        Label(
+                            (record?.tagUIDs.count ?? 0) == 0
+                                ? String(localized: "Write Location Tag", comment: "Button on a location's page that writes a tag for the location, when it has none yet.")
+                                : String(localized: "Write Another Tag", comment: "Button on a location's page that writes one more tag for the location."),
+                            systemImage: "wave.3.right"
+                        )
+                    }
+                    .disabled(nfcManager.isScanning)
+                    .accessibilityIdentifier("location.writeTag")
                 }
-                .disabled(nfcManager.isScanning)
-                .accessibilityIdentifier("location.writeTag")
 
                 if let count = record?.tagUIDs.count, count > 0 {
-                    Text("\(count) \(count == 1 ? "tag carries" : "tags carry") this location.")
+                    Text("\(count) tags carry this location.", comment: "Caption on a location's page. %lld is how many tags carry the location; the catalog has plural forms.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+            } header: {
+                Text("NFC", comment: "Section header on a location's page for its NFC tags.")
             }
             .needsServer()
+            }
         }
+        .readableContentWidth()
         .staleWhileServerDown()
         .navigationTitle(effectiveName)
         .toolbar {
@@ -196,7 +229,7 @@ struct LocationDetailView: View {
         .sheet(isPresented: $showRename, onDismiss: {
             guard pendingRenamePrompt else { return }
             pendingRenamePrompt = false
-            offerTagPrompt = true
+            offerTagPrompt = readers.deviceReadsNFC
         }) {
             NavigationStack {
                 LocationFormView(store: store, currentLocation: effectiveName) { newName in
@@ -248,7 +281,7 @@ struct LocationDetailView: View {
                         let unlinked = await store.unlinkTag(uid: uid)
                         blockedUID = nil
                         guard unlinked else {
-                            store.postSaveNotice("The tag could not be unlinked from its spool.", record: effectiveName)
+                            store.postSaveNotice(String(localized: "The tag could not be unlinked from its spool.", comment: "Notice when unlinking a blocking tag from its spool failed."), record: effectiveName)
                             return
                         }
                         startTagWrite()
@@ -280,7 +313,7 @@ struct LocationDetailView: View {
             let ok = await store.updateSpool(id: spool.id, draft: .locationAssignment(location))
             if !ok {
                 store.postSaveNotice(
-                    store.errorMessage ?? "The spool could not be moved.",
+                    store.errorMessage ?? String(localized: "The spool could not be moved.", comment: "Notice when assigning a spool to a location failed and the backend gave no reason."),
                     record: spool.listTitle
                 )
             }
@@ -322,7 +355,7 @@ struct LocationDetailView: View {
             }
             guard let record else {
                 store.postSaveNotice(
-                    "\(effectiveName) could not be saved on this device, so there is no tag to write.",
+                    String(localized: "\(effectiveName) could not be saved on this device, so there is no tag to write.", comment: "Notice when a location could not be registered on this device, so no tag can be written. %@ is the location name."),
                     record: effectiveName
                 )
                 return
@@ -336,9 +369,15 @@ struct LocationDetailView: View {
         }
     }
 
+    /// The failure line, with the backend's reason appended when it gave one.
+    /// Both forms are whole catalog sentences — no concatenation.
+    static func reconcileFailure(_ reason: String?, base: String, withReason: (String) -> String) -> String {
+        reason.map(withReason) ?? base
+    }
+
     nonisolated static func blockedTitle(owner: TagOwner) -> String {
-        if case .filament = owner { return "Tag Belongs to a Filament" }
-        return "Tag Is Linked to a Spool"
+        if case .filament = owner { return String(localized: "Tag Belongs to a Filament", comment: "Alert title when the tag to write a location onto belongs to a filament.") }
+        return String(localized: "Tag Is Linked to a Spool", comment: "Alert title when the tag to write a location onto is linked to a spool.")
     }
 
     /// A spool's claim can be released from here; a filament's is released
@@ -358,8 +397,8 @@ struct LocationDetailView: View {
 
     private func spoolClaimMessage(for uid: String) -> String {
         if let spool = store.findSpool(byCardUID: uid) {
-            return "This tag is linked to \(spool.listTitle). Writing a location tag will unlink it."
+            return String(localized: "This tag is linked to \(spool.listTitle). Writing a location tag will unlink it.", comment: "Alert message when writing a location tag onto a tag that is linked to a spool. %@ is the spool name.")
         }
-        return "This tag is linked to a spool. Writing a location tag will unlink it."
+        return String(localized: "This tag is linked to a spool. Writing a location tag will unlink it.", comment: "Alert message when writing a location tag onto a tag linked to a spool that cannot be found.")
     }
 }

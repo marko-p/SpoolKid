@@ -102,6 +102,15 @@ struct BLETranscriptTests {
         #expect(mark! < after!)
     }
 
+    /// Diagnostics are data: the export never takes the tester's locale.
+    @Test func aFractionalMarkUsesADotInTheExport() {
+        let text = BLETranscript.text(
+            title: "Scale", identifier: "ID", advertised: [], profile: [],
+            entries: [BLELogEntry(at: start, content: .mark(grams: 123.5, photo: nil))]
+        )
+        #expect(text.contains("reads 123.5 g"))
+    }
+
     @Test func theServiceTreeIsCarried() {
         let profile = [
             BLEServiceProfile(uuid: "1910", characteristics: [

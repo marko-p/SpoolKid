@@ -1,0 +1,13 @@
+/* Settings app strings for SpoolKid. Keys are the English text; values are translated per language. */
+"Recent Tags" = "Nedavne nalepke";
+"Recent Tags to Remember" = "Nedavne nalepke za pomnjenje";
+"Diagnostics" = "Diagnostika";
+"Turns on the bug button in the top-left of the Tags and Library tabs, where the features being worked on collect samples you can share: filament label scans, and Bluetooth scales.\n\nWhile it is on, every label scan you finish reviewing is kept on this phone so you can send it later. Nothing is ever sent automatically and nothing is uploaded — each capture ends at a Share sheet you drive.\n\nTo send one, open an issue at github.com/marko-p/SpoolKid and attach the file." = "SpoolKid ne deluje prav z vašimi NFC nalepkami ali Bluetooth tehtnico? Stikalo vklopi gumb s hroščem zgoraj levo v zavihkih Nalepke in Knjižnica, kjer lahko zbirate vzorce podatkov iz vaše naprave - skene etiket filamentov in tehtnice Bluetooth.\n\nDokler je vklopljeno, se vsak sken etikete ohrani v tem telefonu, da ga lahko pozneje pošljete. Nič se ne pošlje samodejno in nič se ne naloži — vsak zajem se konča pri listu za deljenje, ki ga upravljate vi.\n\nZa pošiljanje odprite prijavo (issue) na github.com/marko-p/SpoolKid in priložite datoteko.";
+"Help Improve SpoolKid" = "Pomagajte izboljšati SpoolKid";
+"Support" = "Podpora";
+"SpoolKid occasionally asks whether you'd like to support its development. Turn this on to stop those prompts for good. Tapping a support link, or “Don’t show again” on the prompt itself, also turns it on — this switch is the way back off." = "SpoolKid občasno vpraša, ali želite podpreti njegov razvoj. Vklopite za ustavitev teh pozivov. Dotik povezave za podporo ali „Ne prikaži več“ na samem pozivu samodejno vklopi to stikalo.";
+"Never Show Support Prompts" = "Nikoli ne prikaži pozivov za podporo";
+"Reset" = "Ponastavitev";
+"Enable this toggle, then reopen SpoolKid to clear ALL app data — including your on-device library (spools, filaments, manufacturers, locations), connection settings, remembered form data, recent tags, and tips. The app returns to its first-launch state. This toggle resets itself after the data is cleared." = "Vklopite to stikalo in nato ponovno zaženite SpoolKid, da izbrišete VSE podatke aplikacije — vključno z vašo knjižnico v napravi (koluti, filamenti, proizvajalci, lokacije), nastavitvami povezav, zapomnjenimi podatki obrazcev, nedavnimi nalepkami in nasveti. Aplikacija se vrne v stanje ob prvem zagonu. To stikalo se samo ponastavi, ko so podatki izbrisani.";
+"Reset All Data on Next Launch" = "Ponastavi vse podatke ob naslednjem zagonu";
+"Acknowledgements" = "Zahvale";

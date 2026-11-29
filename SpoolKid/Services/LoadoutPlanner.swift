@@ -62,9 +62,9 @@ nonisolated enum LoadoutPlanner {
         var message: String {
             switch self {
             case .noTargets:
-                "Pick at least one color."
+                String(localized: "Pick at least one color.", comment: "Color Matching error: nothing was picked.")
             case .noSpools(let material, let minimum):
-                "No \(material) spool has \(Int(minimum)) g left. Lower the minimum or choose another material."
+                String(localized: "No \(material) spool has \(Int(minimum)) g left. Lower the minimum or choose another material.", comment: "Color Matching error. %@ is the material, such as PLA; %lld is the minimum remaining weight in grams.")
             }
         }
     }

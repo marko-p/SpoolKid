@@ -42,7 +42,7 @@ struct PrinterTagPluginTests {
     }
 
     @Test func presentWithoutStatusWaitsForThePlugin() {
-        #expect(PrinterTagPlugin.parse(objects: [object], status: nil) == .notReady(reason: "Waiting for the plugin to report."))
+        #expect(PrinterTagPlugin.parse(objects: [object], status: nil) == .waiting)
     }
 
     @Test func higherAPIVersionNeedsAppUpdate() {

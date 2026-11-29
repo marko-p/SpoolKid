@@ -89,7 +89,7 @@ final class SpoolmanRepository: SpoolDataRepository {
         guard service.errorMessage == nil else { return false }
         let impact = DeletionImpact.forVendors([id], filaments: service.filaments, spools: [])
         guard impact.isEmpty else {
-            service.errorMessage = impact.refusalMessage(for: "manufacturer")
+            service.errorMessage = impact.refusalMessage(for: .manufacturer)
             return false
         }
         return await service.deleteVendor(id: id, baseUrl: baseUrl)
@@ -101,7 +101,7 @@ final class SpoolmanRepository: SpoolDataRepository {
         await service.fetchSpools(baseUrl: baseUrl)
         guard service.errorMessage == nil else { return false }
         let impact = DeletionImpact.forVendors([id], filaments: service.filaments, spools: service.spools)
-        return await deleteInOrder(target: "manufacturer", impact: impact) {
+        return await deleteInOrder(target: .manufacturer, impact: impact) {
             await service.deleteVendor(id: id, baseUrl: baseUrl)
         }
     }
@@ -142,7 +142,7 @@ final class SpoolmanRepository: SpoolDataRepository {
         await service.fetchSpools(baseUrl: baseUrl)
         guard service.errorMessage == nil else { return false }
         let impact = DeletionImpact.forFilaments([id], spools: service.spools)
-        return await deleteInOrder(target: "filament", impact: impact) {
+        return await deleteInOrder(target: .filament, impact: impact) {
             await service.deleteFilament(id: id, baseUrl: baseUrl)
         }
     }
@@ -151,14 +151,14 @@ final class SpoolmanRepository: SpoolDataRepository {
     /// spools, then filaments, then the record — one request at a time,
     /// stopping at the first failure. A stop leaves `errorMessage` saying what
     /// is already gone, because that cannot be undone.
-    private func deleteInOrder(target: String, impact: DeletionImpact, deleteTarget: () async -> Bool) async -> Bool {
+    private func deleteInOrder(target: DeletionImpact.RefusedRecord, impact: DeletionImpact, deleteTarget: () async -> Bool) async -> Bool {
         var deletedSpools = 0, deletedFilaments = 0
         func stopped() -> Bool {
             service.errorMessage = Self.cascadeStoppedMessage(
                 target: target,
                 deletedSpools: deletedSpools, totalSpools: impact.spoolIDs.count,
                 deletedFilaments: deletedFilaments, totalFilaments: impact.filamentIDs.count,
-                reason: service.errorMessage ?? "\(capabilities.displayName) refused the delete."
+                reason: service.errorMessage ?? String(localized: "\(capabilities.displayName) refused the delete.", comment: "Error when deleting a record failed without a reason. %@ is the backend's name, such as Spoolman.")
             )
             return false
         }
@@ -176,20 +176,31 @@ final class SpoolmanRepository: SpoolDataRepository {
     }
 
     nonisolated static func cascadeStoppedMessage(
-        target: String,
+        target: DeletionImpact.RefusedRecord,
         deletedSpools: Int, totalSpools: Int,
         deletedFilaments: Int, totalFilaments: Int,
         reason: String
     ) -> String {
         let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sentence = trimmed.hasSuffix(".") ? trimmed : trimmed + "."
-        func progress(_ done: Int, _ total: Int, _ noun: String) -> String? {
-            done > 0 ? "\(done) of \(total) \(noun)\(total == 1 ? "" : "s")" : nil
+        let sentence = trimmed.endsWithTerminalPunctuation ? trimmed : trimmed + "."
+        // Each sentence is its own catalog entry; the reason is the server's own text.
+        let spools = deletedSpools > 0
+            ? String(localized: "spools: \(deletedSpools) of \(totalSpools)", comment: "Part of a cascade-delete error, inside brackets. First %lld is how many spools were already deleted; second %lld how many there were in all.")
+            : nil
+        let filaments = deletedFilaments > 0
+            ? String(localized: "filaments: \(deletedFilaments) of \(totalFilaments)", comment: "Part of a cascade-delete error, inside brackets. First %lld is how many filaments were already deleted; second %lld how many there were in all.")
+            : nil
+        let gone = [spools, filaments].compactMap { $0 }
+        guard !gone.isEmpty else {
+            return String(localized: "\(sentence) Nothing was deleted.", comment: "Error when deleting a record and its dependents stopped at the start. %@ is the server's reason, already ending in a full stop.")
         }
-        let gone = [progress(deletedSpools, totalSpools, "spool"), progress(deletedFilaments, totalFilaments, "filament")]
-            .compactMap { $0 }
-        guard !gone.isEmpty else { return "\(sentence) Nothing was deleted." }
-        return "\(sentence) Already deleted: \(gone.joined(separator: " and ")); the \(target) was not deleted."
+        let list = gone.formatted(.list(type: .and, width: .narrow))
+        switch target {
+        case .manufacturer:
+            return String(localized: "\(sentence) Already deleted (\(list)); the manufacturer was not deleted.", comment: "Error when deleting a manufacturer and its dependents stopped part way. First %@ is the server's reason; second is what was already deleted, such as 'spools: 7 of 11'.")
+        case .filament:
+            return String(localized: "\(sentence) Already deleted (\(list)); the filament was not deleted.", comment: "Error when deleting a filament and its spools stopped part way. First %@ is the server's reason; second is what was already deleted, such as 'spools: 1 of 3'.")
+        }
     }
 
     // MARK: - Spools
@@ -252,7 +263,7 @@ final class SpoolmanRepository: SpoolDataRepository {
         if let spool = service.spools.first(where: { $0.id == id }) { return spool }
         await service.refetchSpool(id: id, baseUrl: baseUrl)
         guard let spool = service.spools.first(where: { $0.id == id }) else {
-            service.errorMessage = "Spool #\(id) could not be found in Spoolman."
+            service.errorMessage = String(localized: "Spool #\(id) could not be found in Spoolman.", comment: "Error. %lld is a spool ID. Spoolman is a product name.")
             return nil
         }
         return spool
@@ -281,7 +292,7 @@ final class SpoolmanRepository: SpoolDataRepository {
 
         for skip in plan.skips {
             if case .heldByFilament(let uid, let label, true) = skip {
-                failures.append("Tag \(uid) identifies the filament \(label) in Spoolman.")
+                failures.append(String(localized: "Tag \(uid) identifies the filament \(label) in Spoolman.", comment: "Error when linking a tag to a spool. First %@ is the tag's ID; second is the filament's name. Spoolman is a product name."))
             }
         }
 
@@ -300,12 +311,12 @@ final class SpoolmanRepository: SpoolDataRepository {
                     } else if case .linked = await service.linkTag(spoolId: spool.id, uid: uid, baseUrl: baseUrl) {
                         landed += 1
                     } else {
-                        failures.append("Tag \(uid) could not be linked to this spool in Spoolman Tags.")
+                        failures.append(String(localized: "Tag \(uid) could not be linked to this spool in Spoolman Tags.", comment: "Error when linking a tag to a spool. %@ is the tag's ID. Spoolman Tags is the name of a tag store; keep Spoolman as it is."))
                     }
                 case .heldBySpool(let holder):
-                    failures.append("Tag \(uid) is now linked to spool #\(holder) in Spoolman.")
+                    failures.append(String(localized: "Tag \(uid) is now linked to spool #\(holder) in Spoolman.", comment: "Error when linking a tag to a spool. %@ is the tag's ID; %lld is the other spool's ID. Spoolman is a product name."))
                 case .heldByFilament(let id):
-                    failures.append("Tag \(uid) identifies the filament \(filamentLabel(id)) in Spoolman.")
+                    failures.append(String(localized: "Tag \(uid) identifies the filament \(filamentLabel(id)) in Spoolman.", comment: "Error when linking a tag to a spool. First %@ is the tag's ID; second is the filament's name. Spoolman is a product name."))
                 case .failed(let why):
                     failures.append(why)
                 }
@@ -319,7 +330,7 @@ final class SpoolmanRepository: SpoolDataRepository {
                 if await service.setCardUIDs(spoolId: spool.id, uids: list, baseUrl: baseUrl) {
                     landed += 1
                 } else {
-                    failures.append("card_uids could not be updated: \(service.errorMessage ?? "unknown error")")
+                    failures.append(String(localized: "card_uids could not be updated: \(service.errorMessage ?? String(localized: "unknown error", comment: "Reason shown inside a Spoolman error when the server gave none."))", comment: "Error when saving a spool's tag links. card_uids is a field name; keep it. %@ is why it failed."))
                 }
             }
         }
@@ -342,7 +353,7 @@ final class SpoolmanRepository: SpoolDataRepository {
 
     func linkFilamentTag(filamentId: Int, uid: String) async -> SpoolmanService.TagLinkOutcome {
         guard filamentTagStore != nil else {
-            return .failed("This Spoolman can't link a tag to a filament. Spoolman 0.27 or later can.")
+            return .failed(String(localized: "This Spoolman can't link a tag to a filament. Spoolman 0.27 or later can.", comment: "Error when linking a tag to a filament. Spoolman is a product name; 0.27 is a version number."))
         }
         let outcome = await service.linkFilamentTag(filamentId: filamentId, uid: uid, baseUrl: baseUrl)
         // Owner checks read the cached filaments; the link must show there.
@@ -388,7 +399,7 @@ final class SpoolmanRepository: SpoolDataRepository {
 
     nonisolated static func nativeWriteFailureMessage(landed: Int, failures: [String]) -> String {
         let reasons = failures.joined(separator: " ")
-        return landed > 0 ? "Partly saved: \(reasons) Saving again finishes it." : reasons
+        return landed > 0 ? String(localized: "Partly saved: \(reasons) Saving again finishes it.", comment: "Error when only some tag links were saved. %@ is the reasons the others failed, already written as sentences.") : reasons
     }
 
     /// `POST /api/v1/field/spool/card_uids`, guarded by a read of the existing

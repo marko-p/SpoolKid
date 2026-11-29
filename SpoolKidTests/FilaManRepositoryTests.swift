@@ -422,7 +422,7 @@ struct FilaManRepositoryTests {
 
         let note = FilaManRepository.unclearableFilamentNote(draft)
 
-        #expect(note?.contains("colours") == true)
+        #expect(note?.contains("colors") == true)
         #expect(note?.contains("main one") == true)
     }
 
@@ -446,7 +446,7 @@ struct FilaManRepositoryTests {
         let note = FilaManRepository.unclearableFilamentNote(draft)
 
         #expect(note?.contains("manufacturer") == true)
-        #expect(note?.contains("colours") == true)
+        #expect(note?.contains("colors") == true)
     }
 
     /// `external_id` has NO filament-side field on FilaMan at all, so a clear

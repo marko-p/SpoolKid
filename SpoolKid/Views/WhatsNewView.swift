@@ -15,6 +15,7 @@
 import SwiftUI
 
 struct WhatsNewView: View {
+    @Environment(\.libraryDetail) private var libraryDetail
 
     /// The sheet carries the opt-out and a way out; the history screen is a
     /// plain pushed list. Nothing else differs.
@@ -86,9 +87,10 @@ struct WhatsNewView: View {
                 }
             }
         }
+        .readableContentWidth()
         .navigationTitle("What's New")
         .navigationBarTitleDisplayMode(presentation == .sheet ? .large : .inline)
-        .toolbar(.hidden, for: .tabBar)
+        .toolbar(libraryDetail == nil ? .hidden : .automatic, for: .tabBar)
     }
 }
 
@@ -131,6 +133,15 @@ private struct ChangeRow: View {
         }
     }
 
+    /// Spoken before the change text. The change text itself stays English.
+    private var kindLabel: String {
+        switch change.kind {
+        case .added: String(localized: "Added", comment: "VoiceOver prefix for a release-note line that describes a new feature. Followed by the (English) note text.")
+        case .improved: String(localized: "Improved", comment: "VoiceOver prefix for a release-note line that describes an improvement. Followed by the (English) note text.")
+        case .fixed: String(localized: "Fixed", comment: "VoiceOver prefix for a release-note line that describes a bug fix. Followed by the (English) note text.")
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: change.kind.symbolName)
@@ -144,6 +155,6 @@ private struct ChangeRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(change.kind.rawValue.capitalized): \(change.text)")
+        .accessibilityLabel(Text("\(kindLabel): \(change.text)", comment: "VoiceOver label for a release-note line. First %@ is the change kind (Added, Improved or Fixed), second %@ is the English note text."))
     }
 }

@@ -303,7 +303,7 @@ final class FilaManRepository: SpoolDataRepository {
     }
 
     nonisolated static func transmissionDistanceRegistryNote(error: String) -> String {
-        "TD saved, but FilaMan's field list could not be updated, so its own pages won't show TD: \(error)"
+        String(localized: "TD saved, but FilaMan's field list could not be updated, so its own pages won't show TD: \(error)", comment: "Note after saving a filament's transmission distance (TD) to FilaMan. %@ is the server's or system's explanation, shown as it came. FilaMan is a product name.")
     }
 
     /// Shared GET → merge step behind `updateVendor`/`updateFilament`/
@@ -471,11 +471,11 @@ final class FilaManRepository: SpoolDataRepository {
 
     nonisolated static func sentence(for requirement: FilamentCreateRequirement) -> String {
         switch requirement {
-        case .name: "A filament needs a name on FilaMan."
-        case .material: "A filament needs a material on FilaMan."
-        case .density: "A filament needs a density on FilaMan."
-        case .diameter: "A filament needs a diameter on FilaMan."
-        case .manufacturer: "A filament needs a manufacturer on FilaMan."
+        case .name: String(localized: "A filament needs a name on FilaMan.", comment: "Error when saving a filament to FilaMan without a required field. FilaMan is a product name.")
+        case .material: String(localized: "A filament needs a material on FilaMan.", comment: "Error when saving a filament to FilaMan without a required field. FilaMan is a product name.")
+        case .density: String(localized: "A filament needs a density on FilaMan.", comment: "Error when saving a filament to FilaMan without a required field. FilaMan is a product name.")
+        case .diameter: String(localized: "A filament needs a diameter on FilaMan.", comment: "Error when saving a filament to FilaMan without a required field. FilaMan is a product name.")
+        case .manufacturer: String(localized: "A filament needs a manufacturer on FilaMan.", comment: "Error when saving a filament to FilaMan without a required field. FilaMan is a product name.")
         }
     }
 
@@ -514,7 +514,7 @@ final class FilaManRepository: SpoolDataRepository {
                 requested: draft.multiColorDirection.valueOnCreate, colorCount: colorIds.count
             )
         case .failed(let message):
-            colourWarning = "The filament was saved without its colour: \(message)"
+            colourWarning = String(localized: "The filament was saved without its color: \(message)", comment: "Warning after saving a filament to FilaMan. %@ is why the color failed, shown as it came. FilaMan is a product name.")
         }
         if draft.transmissionDistance != .ignore {
             let stated = (payload["custom_fields"] as? [String: String] ?? [:]).mapValues { FilaManJSONValue.string($0) }
@@ -557,7 +557,7 @@ final class FilaManRepository: SpoolDataRepository {
         // refused (500) and reported, never sent.
         guard let manufacturerId = draft.vendorId.valueOnCreate
                 ?? filaments.first(where: { $0.id == id })?.vendor?.id else {
-            errorMessage = "A filament needs a manufacturer on FilaMan."
+            errorMessage = String(localized: "A filament needs a manufacturer on FilaMan.", comment: "Error when saving a filament to FilaMan without a required field. FilaMan is a product name.")
             return false
         }
         var payload = FilaManPayloadBuilder.filamentPayload(from: draft, manufacturerId: manufacturerId)
@@ -668,7 +668,7 @@ final class FilaManRepository: SpoolDataRepository {
     @discardableResult
     func addSpool(draft: SpoolDraft) async -> Spool? {
         guard draft.filamentId != nil else {
-            errorMessage = "A spool needs a filament."
+            errorMessage = String(localized: "A spool needs a filament.", comment: "Error when adding a spool to FilaMan without choosing a filament.")
             return nil
         }
         let locationPatch: SpoolmanPatchValue<Int>
@@ -678,7 +678,7 @@ final class FilaManRepository: SpoolDataRepository {
             locationPatch = patch
         case .failed(let message):
             locationPatch = .ignore
-            locationWarning = "The spool was saved without its location: \(message)"
+            locationWarning = String(localized: "The spool was saved without its location: \(message)", comment: "Warning after saving a spool to FilaMan. %@ is why the location failed, shown as it came. FilaMan is a product name.")
         }
         var remainingForCreate: Double?
         var weightWarning: String?
@@ -717,7 +717,7 @@ final class FilaManRepository: SpoolDataRepository {
             // filamentId — the server's returned value is the authority on
             // what was actually written (matches updateSpool/setSpoolArchived).
             guard let filament = filaments.first(where: { $0.id == latest.filamentId }) else {
-                errorMessage = "Spool was created, but its filament could not be found locally. Refresh to see it."
+                errorMessage = String(localized: "Spool was created, but its filament could not be found locally. Refresh to see it.", comment: "Warning after adding a spool to FilaMan.")
                 return nil
             }
             let spool = Self.mapSpool(
@@ -734,7 +734,7 @@ final class FilaManRepository: SpoolDataRepository {
                 if await setCardUIDs(spoolId: spool.id, uids: wanted) {
                     result = spools.first { $0.id == spool.id } ?? spool
                 } else {
-                    tagNote = "The spool was saved without its tag link: \(errorMessage ?? "FilaMan refused it.")"
+                    tagNote = String(localized: "The spool was saved without its tag link: \(errorMessage ?? String(localized: "FilaMan refused it.", comment: "Reason shown inside a warning when FilaMan gave no explanation. FilaMan is a product name."))", comment: "Warning after adding a spool to FilaMan. %@ is why the tag link failed, shown as it came. FilaMan is a product name.")
                 }
             }
             errorMessage = SaveOutcome.combinedNote([
@@ -759,9 +759,7 @@ final class FilaManRepository: SpoolDataRepository {
     /// reading above the initial weight (`SpoolFormView.measuredWeightSuggestion`).
     nonisolated static func taraMissingNote(_ event: FilaManMeasurementEvent) -> String? {
         guard event.taraMissing else { return nil }
-        return "The reading was recorded, but this spool has no empty-spool weight, "
-            + "so FilaMan could not work out how much filament is left. "
-            + "Set the empty-spool weight and weigh it again."
+        return String(localized: "The reading was recorded, but this spool has no empty-spool weight, so FilaMan could not work out how much filament is left. Set the empty-spool weight and weigh it again.", comment: "Warning after weighing a spool on FilaMan. FilaMan is a product name.")
     }
 
     /// What a spool save could not write, because FilaMan does not accept it.
@@ -801,7 +799,7 @@ final class FilaManRepository: SpoolDataRepository {
         lastUsed: SpoolmanPatchValue<String>
     ) -> String? {
         guard states(lastUsed) else { return nil }
-        return "Last Used — FilaMan works this out from its own usage history, so your change was not saved."
+        return String(localized: "Last Used — FilaMan works this out from its own usage history, so your change was not saved.", comment: "Note after saving a spool to FilaMan. Last Used is a field name. FilaMan is a product name.")
     }
 
     /// What a vendor or spool create could not write, because FilaMan has no
@@ -819,7 +817,7 @@ final class FilaManRepository: SpoolDataRepository {
     /// `firstUsed`/`lastUsed`.
     nonisolated static func unwritableCommentNoteOnCreate(_ comment: String?) -> String? {
         guard let comment, !comment.isEmpty else { return nil }
-        return "Comment — FilaMan has no field for this, so it was not saved."
+        return String(localized: "Comment — FilaMan has no field for this, so it was not saved.", comment: "Note after saving to FilaMan. Comment is a field name. FilaMan is a product name.")
     }
 
     /// What a manufacturer create could not write: `comment` (see
@@ -838,7 +836,7 @@ final class FilaManRepository: SpoolDataRepository {
     /// both creates.
     nonisolated static func unwritableExternalIDNoteOnCreate(_ externalId: String?) -> String? {
         guard let externalId, !externalId.isEmpty else { return nil }
-        return "External ID — FilaMan has no field for this, so it was not saved."
+        return String(localized: "External ID — FilaMan has no field for this, so it was not saved.", comment: "Note after saving to FilaMan. External ID is a field name. FilaMan is a product name.")
     }
 
     /// What a filament create could not write, because Task 5 stopped
@@ -856,16 +854,16 @@ final class FilaManRepository: SpoolDataRepository {
     nonisolated static func unwritableFilamentFieldsNoteOnCreate(_ draft: FilamentDraft) -> String? {
         var lines: [String] = []
         if let articleNumber = draft.articleNumber.valueOnCreate, !articleNumber.isEmpty {
-            lines.append("Article Number — FilaMan has no field for this, so it was not saved.")
+            lines.append(String(localized: "Article Number — FilaMan has no field for this, so it was not saved.", comment: "Note after saving a filament to FilaMan. Article Number is a field name. FilaMan is a product name."))
         }
         if let comment = draft.comment.valueOnCreate, !comment.isEmpty {
-            lines.append("Comment — FilaMan has no field for this, so it was not saved.")
+            lines.append(String(localized: "Comment — FilaMan has no field for this, so it was not saved.", comment: "Note after saving to FilaMan. Comment is a field name. FilaMan is a product name."))
         }
         if draft.extruderTemp.valueOnCreate != nil {
-            lines.append("Extruder Temp — FilaMan has no field for this, so it was not saved.")
+            lines.append(String(localized: "Extruder Temp — FilaMan has no field for this, so it was not saved.", comment: "Note after saving a filament to FilaMan. Extruder Temp is a field name. FilaMan is a product name."))
         }
         if draft.bedTemp.valueOnCreate != nil {
-            lines.append("Bed Temp — FilaMan has no field for this, so it was not saved.")
+            lines.append(String(localized: "Bed Temp — FilaMan has no field for this, so it was not saved.", comment: "Note after saving a filament to FilaMan. Bed Temp is a field name. FilaMan is a product name."))
         }
         if let externalIdLine = unwritableExternalIDNoteOnCreate(draft.externalId.valueOnCreate) {
             lines.append(externalIdLine)
@@ -893,7 +891,7 @@ final class FilaManRepository: SpoolDataRepository {
     nonisolated static func unclearableFilamentNote(_ draft: FilamentDraft) -> String? {
         var refusals: [String] = []
         if case .setNil = draft.vendorId {
-            refusals.append("a filament on FilaMan must have a manufacturer")
+            refusals.append(String(localized: "a filament on FilaMan must have a manufacturer", comment: "Reason inside 'Some fields could not be cleared: …'. FilaMan is a product name."))
         }
         let clearsPair: Bool = {
             if case .setNil = draft.multiColorHexes { return true }
@@ -904,10 +902,10 @@ final class FilaManRepository: SpoolDataRepository {
         // which replaces the colours on purpose. Only a bare clear is refused.
         let clearsColours = clearsPair && draft.colorHex == nil
         if clearsColours {
-            refusals.append("removing the extra colours would remove the main one too")
+            refusals.append(String(localized: "removing the extra colors would remove the main one too", comment: "Reason inside 'Some fields could not be cleared: …'."))
         }
         guard !refusals.isEmpty else { return nil }
-        return "Some fields could not be cleared: " + refusals.joined(separator: ", ") + "."
+        return String(localized: "Some fields could not be cleared: \(refusals.formatted(.list(type: .and, width: .narrow))).", comment: "Warning after saving to FilaMan. %@ is a list of reasons, such as 'a, b'; each reason is its own catalog entry. FilaMan is a product name.")
     }
 
     /// Whether the draft says anything at all about a field. It deliberately
@@ -942,7 +940,7 @@ final class FilaManRepository: SpoolDataRepository {
         case .patch(let patch):
             locationPatch = patch
         case .failed(let message):
-            errorMessage = "The spool was not updated. \(message)"
+            errorMessage = String(localized: "The spool was not updated. \(message)", comment: "Error when updating a spool on FilaMan. %@ is why the location failed, shown as it came. FilaMan is a product name.")
             return false
         }
         var payload = FilaManPayloadBuilder.spoolPayload(from: draft, location: locationPatch)
@@ -981,9 +979,7 @@ final class FilaManRepository: SpoolDataRepository {
                 before = spool.remainingWeightG.map { .reported($0) } ?? .unreported
             case .failure(let error):
                 before = .unreadable(
-                    "The spool's remaining weight could not be checked before saving "
-                    + "(\(error.localizedDescription)), so a change to the empty-spool weight "
-                    + "may have shifted it."
+                    String(localized: "The spool's remaining weight could not be checked before saving (\(error.localizedDescription)), so a change to the empty-spool weight may have shifted it.", comment: "Warning when updating a spool on FilaMan. %@ is the system's explanation. FilaMan is a product name.")
                 )
             case nil:
                 break  // unreachable: `movesBasis` is one of the two reasons the read happens
@@ -1002,7 +998,7 @@ final class FilaManRepository: SpoolDataRepository {
                 archived: draft.archived, statusKey: draft.statusKey, to: weighed
             )
             guard let filament = filaments.first(where: { $0.id == latest.filamentId }) else {
-                errorMessage = "Spool was updated, but its filament could not be found locally. Refresh to see it."
+                errorMessage = String(localized: "Spool was updated, but its filament could not be found locally. Refresh to see it.", comment: "Warning after updating a spool on FilaMan.")
                 return false
             }
             if let index = spools.firstIndex(where: { $0.id == id }) {
@@ -1072,8 +1068,7 @@ final class FilaManRepository: SpoolDataRepository {
             guard let event = await service.recordMeasurement(
                 spoolId: id, measuredWeight: grams, baseUrl: baseUrl
             ) else {
-                return (afterPatch, "Measured Weight — not recorded: "
-                    + (service.errorMessage ?? "the measurement was refused."))
+                return (afterPatch, String(localized: "Measured Weight — not recorded: \(service.errorMessage ?? String(localized: "the measurement was refused.", comment: "Reason shown inside a warning when FilaMan gave no explanation. FilaMan is a product name."))", comment: "Warning after saving a spool to FilaMan. Measured Weight is a field name. %@ is why it failed."))
             }
             // A measurement flips `status_id` the same way an adjustment does,
             // so the spool is re-read rather than patched locally.
@@ -1143,7 +1138,7 @@ final class FilaManRepository: SpoolDataRepository {
             try await service.setSpoolStatus(id: id, payload: payload, baseUrl: baseUrl)
             let updated = try await service.fetchSpool(id: id, baseUrl: baseUrl)
             guard let filament = filaments.first(where: { $0.id == updated.filamentId }) else {
-                errorMessage = "Status changed, but its filament could not be found locally. Refresh to see it."
+                errorMessage = String(localized: "Status changed, but its filament could not be found locally. Refresh to see it.", comment: "Warning after changing a spool status on FilaMan.")
                 return false
             }
             if let index = spools.firstIndex(where: { $0.id == id }) {
@@ -1292,7 +1287,7 @@ final class FilaManRepository: SpoolDataRepository {
     /// than guessing a verb for the direction. Pure so the exact wording is
     /// testable without a live FilaMan to fail against.
     nonisolated static func statusNotChangedNote(_ error: any Error) -> String {
-        "Status — not changed: \(error.localizedDescription)"
+        String(localized: "Status — not changed: \(error.localizedDescription)", comment: "Warning after saving a spool to FilaMan. Status is a field name. %@ is the explanation. FilaMan is a product name.")
     }
 
     // MARK: - UID mapping
@@ -1416,7 +1411,7 @@ final class FilaManRepository: SpoolDataRepository {
                 rfidWritable: FilaManTagSwitches.tagsEnabled()
             )
         }
-        errorMessage = "Spool #\(id) could not be found in FilaMan."
+        errorMessage = String(localized: "Spool #\(id) could not be found in FilaMan.", comment: "Error. %lld is a spool ID. FilaMan is a product name.")
         return nil
     }
 
@@ -1503,13 +1498,13 @@ final class FilaManRepository: SpoolDataRepository {
     @discardableResult
     func addLocation(name: String) async -> LocationCreateOutcome {
         let trimmed = LocationName.trimmed(name)
-        guard !trimmed.isEmpty else { return .failed("A location needs a name.") }
+        guard !trimmed.isEmpty else { return .failed(String(localized: "A location needs a name.", comment: "Error when adding a location without a name.")) }
 
         do {
             try await loadLocations()
         } catch {
             errorMessage = error.localizedDescription
-            return .failed("Locations could not be read: \(error.localizedDescription)")
+            return .failed(String(localized: "Locations could not be read: \(error.localizedDescription)", comment: "Error when adding a FilaMan location. %@ is the explanation."))
         }
 
         if let settled = LocationCreateOutcome.precheck(name: trimmed, existing: locations) {
@@ -1535,7 +1530,7 @@ final class FilaManRepository: SpoolDataRepository {
         do {
             try await loadLocations()
             guard let id = locationIdByName[Self.normalizedLocationKey(currentName)] else {
-                errorMessage = "No FilaMan location named \"\(currentName)\" was found."
+                errorMessage = String(localized: "No FilaMan location named \"\(currentName)\" was found.", comment: "Error when renaming a location. %@ is the location's name. FilaMan is a product name.")
                 return false
             }
             _ = try await service.updateLocation(
@@ -1564,7 +1559,7 @@ final class FilaManRepository: SpoolDataRepository {
         var identifier: String?
         if let uid {
             guard let formatted = FilaManPayloadBuilder.locationIdentifier(fromUID: uid) else {
-                return .failed("That tag's ID is not readable hex, so FilaMan was not updated.")
+                return .failed(String(localized: "That tag's ID is not readable hex, so FilaMan was not updated.", comment: "Error when linking a tag to a FilaMan location. Hex is hexadecimal. FilaMan is a product name."))
             }
             identifier = formatted
         }
@@ -1573,7 +1568,7 @@ final class FilaManRepository: SpoolDataRepository {
             let existing = try await service.fetchLocations(baseUrl: baseUrl)
             try await loadLocations()
             guard let id = locationIdByName[Self.normalizedLocationKey(locationName)] else {
-                return .failed("No FilaMan location named \"\(locationName)\" was found, so the tag was not recorded there.")
+                return .failed(String(localized: "No FilaMan location named \"\(locationName)\" was found, so the tag was not recorded there.", comment: "Error when linking a tag to a FilaMan location. %@ is the location's name. FilaMan is a product name."))
             }
 
             // FilaMan treats a tag UID as globally unique across spools AND
@@ -1611,7 +1606,7 @@ final class FilaManRepository: SpoolDataRepository {
         do {
             try await loadLocations()
             guard let id = locationIdByName[Self.normalizedLocationKey(name)] else {
-                errorMessage = "No FilaMan location named \"\(name)\" was found."
+                errorMessage = String(localized: "No FilaMan location named \"\(name)\" was found.", comment: "Error when deleting a location. %@ is the location's name. FilaMan is a product name.")
                 return false
             }
             try await service.deleteLocation(id: id, baseUrl: baseUrl)
@@ -1690,7 +1685,7 @@ final class FilaManRepository: SpoolDataRepository {
             do {
                 try await loadLocations()
             } catch {
-                return .failed("Location \"\(name)\" could not be looked up: \(error.localizedDescription)")
+                return .failed(String(localized: "Location \"\(name)\" could not be looked up: \(error.localizedDescription)", comment: "Error when saving a spool to FilaMan. First %@ is the location's name; second is the explanation. FilaMan is a product name."))
             }
             if let id = locationIdByName[Self.normalizedLocationKey(name)] { return .patch(.set(id)) }
             do {
@@ -1700,7 +1695,7 @@ final class FilaManRepository: SpoolDataRepository {
                 register(created)
                 return .patch(.set(created.id))
             } catch {
-                return .failed("Location \"\(name)\" could not be created: \(error.localizedDescription)")
+                return .failed(String(localized: "Location \"\(name)\" could not be created: \(error.localizedDescription)", comment: "Error when saving a spool to FilaMan. First %@ is the location's name; second is the explanation. FilaMan is a product name."))
             }
         }
     }
@@ -1833,7 +1828,7 @@ final class FilaManRepository: SpoolDataRepository {
                     idByHex[key] = created.id
                     ids.append(created.id)
                 } catch {
-                    return .failed("Colour #\(key.uppercased()) could not be created: \(error.localizedDescription)")
+                    return .failed(String(localized: "Color #\(key.uppercased()) could not be created: \(error.localizedDescription)", comment: "Error when saving a filament to FilaMan. First %@ is a color hex code such as FF8800; second is the explanation. FilaMan is a product name."))
                 }
             }
         }
@@ -1855,8 +1850,8 @@ final class FilaManRepository: SpoolDataRepository {
               !requested.isEmpty,
               FilaManPayloadBuilder.supportedMultiColorStyle(requested) == nil
         else { return nil }
-        let supported = FilaManPayloadBuilder.multiColorStyles.joined(separator: " or ")
-        return "The colour direction \"\(requested)\" was not saved — FilaMan only supports \(supported)."
+        let supported = FilaManPayloadBuilder.multiColorStyles.formatted(.list(type: .or, width: .standard))
+        return String(localized: "The color direction \"\(requested)\" was not saved — FilaMan only supports \(supported).", comment: "Note after saving a multi-color filament to FilaMan. First %@ is the direction the user chose; second is the supported ones, such as 'coextruded or longitudinal'. FilaMan is a product name.")
     }
 
     /// What a colour write on an EXISTING filament actually did.
@@ -1893,7 +1888,7 @@ final class FilaManRepository: SpoolDataRepository {
         case .skip:
             return .skipped
         case .failed(let message):
-            return .failed("Colour — not saved: \(message)")
+            return .failed(String(localized: "Color — not saved: \(message)", comment: "Error when saving a filament's color to FilaMan. %@ is why, shown as it came. FilaMan is a product name."))
         case .resolved(let colorIds):
             do {
                 try await service.replaceFilamentColors(
@@ -1905,7 +1900,7 @@ final class FilaManRepository: SpoolDataRepository {
                     note: Self.droppedStyleNote(requested: multiColorStyle, colorCount: colorIds.count)
                 )
             } catch {
-                return .failed("Colour — not saved: \(error.localizedDescription)")
+                return .failed(String(localized: "Color — not saved: \(error.localizedDescription)", comment: "Error when saving a filament's color to FilaMan. %@ is the explanation. FilaMan is a product name."))
             }
         }
     }
@@ -1981,8 +1976,7 @@ final class FilaManRepository: SpoolDataRepository {
             return .grams(remaining)
         case .setNil:
             return .unsupported(
-                "The remaining weight was not cleared — FilaMan works it out from the spool's "
-                + "own history, so it cannot be left empty."
+                String(localized: "The remaining weight was not cleared — FilaMan works it out from the spool's own history, so it cannot be left empty.", comment: "Note after saving a spool to FilaMan. FilaMan is a product name.")
             )
         case .ignore:
             break
@@ -1990,8 +1984,7 @@ final class FilaManRepository: SpoolDataRepository {
         switch draft.usedWeight {
         case .setNil:
             return .unsupported(
-                "The used weight was not cleared — FilaMan stores what is left on the spool "
-                + "rather than what is gone, so there is nothing to clear."
+                String(localized: "The used weight was not cleared — FilaMan stores what is left on the spool rather than what is gone, so there is nothing to clear.", comment: "Note after saving a spool to FilaMan. FilaMan is a product name.")
             )
         case .ignore:
             return .unchanged
@@ -2001,8 +1994,7 @@ final class FilaManRepository: SpoolDataRepository {
         guard let used = draft.usedWeight.valueOnCreate else { return .unchanged }
         guard let netInitial else {
             return .unsupported(
-                "The used weight was not applied — FilaMan stores what is left on the spool, "
-                + "and there is no initial weight to work that out from."
+                String(localized: "The used weight was not applied — FilaMan stores what is left on the spool, and there is no initial weight to work that out from.", comment: "Note after saving a spool to FilaMan. FilaMan is a product name.")
             )
         }
         // A used weight above the initial weight would compute a negative
@@ -2011,8 +2003,7 @@ final class FilaManRepository: SpoolDataRepository {
         // meant, so it is refused out loud rather than sent.
         guard used <= netInitial else {
             return .unsupported(
-                "The used weight was not applied — it is more than the spool's initial weight, "
-                + "so there would be nothing left on the spool."
+                String(localized: "The used weight was not applied — it is more than the spool's initial weight, so there would be nothing left on the spool.", comment: "Note after saving a spool to FilaMan.")
             )
         }
         return .grams(netInitial - used)
@@ -2067,8 +2058,7 @@ final class FilaManRepository: SpoolDataRepository {
         switch Self.weightAdjustment(target: target, current: current) {
         case .currentUnknown:
             return .failed(
-                "The remaining weight was not changed: FilaMan reports no current weight for this spool, "
-                + "so a relative adjustment cannot be worked out."
+                String(localized: "The remaining weight was not changed: FilaMan reports no current weight for this spool, so a relative adjustment cannot be worked out.", comment: "Note after saving a spool to FilaMan. FilaMan is a product name.")
             )
         case .alreadyThere:
             // Posting a zero delta would still create an event and move the
@@ -2083,7 +2073,7 @@ final class FilaManRepository: SpoolDataRepository {
                 )
                 return .adjusted
             } catch {
-                return .failed("The remaining weight was not saved: \(error.localizedDescription)")
+                return .failed(String(localized: "The remaining weight was not saved: \(error.localizedDescription)", comment: "Error when saving a spool's weight to FilaMan. %@ is the explanation. FilaMan is a product name."))
             }
         }
     }

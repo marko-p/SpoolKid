@@ -138,7 +138,7 @@ struct BLEScaleExplorerView: View {
         do {
             bundleURL = try scale.makeBundle()
         } catch {
-            bundleError = "Could not package the capture: \(error.localizedDescription)"
+            bundleError = String(localized: "Could not package the capture: \(error.localizedDescription)", comment: "Bluetooth Scale explorer error when preparing a capture to share. %@ is the system's explanation.")
         }
     }
 
@@ -150,19 +150,20 @@ struct BLEScaleExplorerView: View {
         var summary: String
         switch (verified, unverified) {
         case (let v, 0):
-            summary = "\(v) mark\(v == 1 ? "" : "s"), all photographed."
+            summary = String(localized: "\(v) marks, all photographed.", comment: "Bluetooth Scale explorer, under the Mark a weight section. %lld is how many weights were marked; the catalog has plural forms.")
         case (0, let u):
-            summary = "\(u) mark\(u == 1 ? "" : "s"), none photographed \u{2014} nobody else can check these."
+            summary = String(localized: "\(u) marks, none photographed \u{2014} nobody else can check these.", comment: "Bluetooth Scale explorer, under the Mark a weight section. %lld is how many weights were marked by typing only; the catalog has plural forms.")
         case (let v, let u):
-            summary = "\(v) photographed, \(u) typed only."
+            summary = String(localized: "\(v) photographed, \(u) typed only.", comment: "Bluetooth Scale explorer, under the Mark a weight section. First %lld is how many marks have a photo; second %lld how many were typed without one.")
         }
         // Said second because it is the one that decides whether the session
         // was worth doing: a mark taken while the scale was silent can never
         // be paired with a reading.
         if unmatchable > 0 {
-            summary += unmatchable == total
-                ? " None of them can be matched to a reading \u{2014} every one was taken while the scale was silent."
-                : " \(unmatchable) of them cannot be matched to a reading."
+            // A second sentence on its own line, each one a catalog entry.
+            summary += "\n" + (unmatchable == total
+                ? String(localized: "None of them can be matched to a reading \u{2014} every one was taken while the scale was silent.", comment: "Bluetooth Scale explorer, second line under the Mark a weight section: no mark can be matched to a reading.")
+                : String(localized: "\(unmatchable) of them cannot be matched to a reading.", comment: "Bluetooth Scale explorer, second line under the Mark a weight section. %lld is how many marks cannot be matched to a reading."))
         }
         return summary
     }
@@ -182,33 +183,44 @@ struct BLEScaleExplorerView: View {
         hasDevice: Bool, isScanning: Bool, foundAny: Bool,
         knowsZero: Bool, canDecode: Bool, packets: Int, marks: Int
     ) -> String {
-        if !hasDevice && !isScanning { return "1. Switch the scale on, then tap Scan for Scales." }
-        if !hasDevice && !foundAny { return "2. Waiting for the scale to appear. Press its button to wake it." }
-        if !hasDevice { return "2. Tap the scale in the list below." }
+        if !hasDevice && !isScanning {
+            return String(localized: "1. Switch the scale on, then tap Scan for Scales.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 1 of 7; keep the step number. 'Scan for Scales' is a button on this screen.")
+        }
+        if !hasDevice && !foundAny {
+            return String(localized: "2. Waiting for the scale to appear. Press its button to wake it.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 2 of 7; keep the step number.")
+        }
+        if !hasDevice {
+            return String(localized: "2. Tap the scale in the list below.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 2 of 7; keep the step number.")
+        }
         // Says how to MAKE it talk. This scale sends nothing at all until the
         // weight changes, so a tester waiting politely on an undisturbed pan
         // waits forever (owner's device session, 2026-09-08).
-        if packets == 0 { return "3. Take everything off the pan, then press its button or tap the pan — it says nothing until something changes." }
-        if !knowsZero { return "4. With the pan EMPTY and the scale settled, tap Pan Is Empty. This is the important one." }
+        if packets == 0 {
+            return String(localized: "3. Take everything off the pan, then press its button or tap the pan — it says nothing until something changes.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 3 of 7; keep the step number.")
+        }
+        if !knowsZero {
+            return String(localized: "4. With the pan EMPTY and the scale settled, tap Pan Is Empty. This is the important one.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 4 of 7; keep the step number. 'Pan Is Empty' is a button on this screen.")
+        }
         if canDecode {
             return marks == 0
-                ? "5. SpoolKid can read this scale. Put a spool on and check its figure against the display."
-                : "6. Tap Share Capture and attach it to a GitHub issue."
+                ? String(localized: "5. SpoolKid can read this scale. Put a spool on and check its figure against the display.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 5 of 7; keep the step number.")
+                : String(localized: "6. Tap Share Capture and attach it to a GitHub issue.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 6 of 7; keep the step number. 'Share Capture' is a button on this screen; GitHub is a product name.")
         }
-        if marks == 0 { return "5. Put a weight on and, once the display settles, tap Photograph the Display." }
-        if marks < 3 { return "6. Change the weight and photograph again. Three different weights is the target." }
-        return "7. Tap Share Capture and attach it to a GitHub issue."
+        if marks == 0 {
+            return String(localized: "5. Put a weight on and, once the display settles, tap Photograph the Display.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 5 of 7; keep the step number. 'Photograph the Display' is a button on this screen.")
+        }
+        if marks < 3 {
+            return String(localized: "6. Change the weight and photograph again. Three different weights is the target.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 6 of 7; keep the step number.")
+        }
+        return String(localized: "7. Tap Share Capture and attach it to a GitHub issue.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 7 of 7; keep the step number. 'Share Capture' is a button on this screen; GitHub is a product name.")
     }
 
     /// Shown when a capture has bytes but SpoolKid cannot read them. Listening
     /// harder is not the next step — the owner's scale took four sessions of it
     /// and was settled in one trace of the vendor app.
-    nonisolated static let unreadableAdvice = """
-        SpoolKid cannot read this scale's weight. More capturing will not \
-        change that on its own — the next step is a trace of the manufacturer's \
-        own app talking to it, which shows what SpoolKid is missing. Share this \
-        capture on GitHub and say so, and you will be sent the procedure.
-        """
+    nonisolated static var unreadableAdvice: String {
+        String(localized: "SpoolKid cannot read this scale's weight. More capturing will not change that on its own — the next step is a trace of the manufacturer's own app talking to it, which shows what SpoolKid is missing. Share this capture on GitHub and say so, and you will be sent the procedure.", comment: "Bluetooth Scale explorer: shown when the scale sends data SpoolKid cannot decode. GitHub is a product name.")
+    }
 
     // MARK: - Connection
 
@@ -246,7 +258,9 @@ struct BLEScaleExplorerView: View {
             }
         } else {
             Section {
-                Button(scale.isScanning ? "Stop Scanning" : "Scan for Scales") {
+                Button(scale.isScanning
+                    ? String(localized: "Stop Scanning", comment: "Bluetooth Scale explorer button: stop looking for Bluetooth devices.")
+                    : String(localized: "Scan for Scales", comment: "Bluetooth Scale explorer button: start looking for Bluetooth scales.")) {
                     if scale.isScanning { scale.stopScan() } else { scale.startScan() }
                 }
                 .disabled(scale.availability != .ready || scale.isConnecting)
@@ -285,8 +299,8 @@ struct BLEScaleExplorerView: View {
                 // Strongest signal first, because the scale being set up is the
                 // one on the bench in front of the user — not the neighbour's.
                 Text(scale.isScanning
-                     ? "Strongest signal first. Put the scale in pairing mode if it has one, and turn it on. SpoolKid subscribes to everything the scale offers as soon as it connects — there is nothing to switch on."
-                     : "SpoolKid cannot read a weight from a scale yet. This screen finds one and records what it sends, so the format can be worked out.")
+                     ? String(localized: "Strongest signal first. Put the scale in pairing mode if it has one, and turn it on. SpoolKid subscribes to everything the scale offers as soon as it connects — there is nothing to switch on.", comment: "Bluetooth Scale explorer, footer under the device list while scanning.")
+                     : String(localized: "SpoolKid cannot read a weight from a scale yet. This screen finds one and records what it sends, so the format can be worked out.", comment: "Bluetooth Scale explorer, footer under the device list when not scanning."))
                     .font(.subheadline)
             }
         }
@@ -311,7 +325,9 @@ struct BLEScaleExplorerView: View {
                         Text("\(reading.grams) g")
                             .font(.system(.largeTitle, design: .rounded).weight(.semibold))
                             .monospacedDigit()
-                        Text(reading.isSettled ? "steady" : "still moving")
+                        Text(reading.isSettled
+                             ? String(localized: "steady", comment: "Bluetooth Scale explorer, next to the live weight: the reading is not changing.")
+                             : String(localized: "still moving", comment: "Bluetooth Scale explorer, next to the live weight: the reading is still changing."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -396,8 +412,8 @@ struct BLEScaleExplorerView: View {
             Text("What the scale is sending")
         } footer: {
             Text(hasMarks
-                 ? "Keep going: marks at two or three different weights are what fix the scaling factor."
-                 : "Press down on the scale and watch that number. If it moves, it is the reading — now put a known weight on and mark it below. Without at least two marked weights these bytes cannot be turned into grams.")
+                 ? String(localized: "Keep going: marks at two or three different weights are what fix the scaling factor.", comment: "Bluetooth Scale explorer, footer under 'What the scale is sending' once a weight was marked.")
+                 : String(localized: "Press down on the scale and watch that number. If it moves, it is the reading — now put a known weight on and mark it below. Without at least two marked weights these bytes cannot be turned into grams.", comment: "Bluetooth Scale explorer, footer under 'What the scale is sending' before any weight was marked."))
                 .font(.subheadline)
         }
     }
@@ -490,17 +506,19 @@ struct BLEScaleExplorerView: View {
     }
 
     private func freshnessText(since: TimeInterval?, spread: Double?) -> String {
-        guard let since else { return "The scale has sent nothing yet — a mark now matches nothing." }
+        guard let since else {
+            return String(localized: "The scale has sent nothing yet — a mark now matches nothing.", comment: "Bluetooth Scale explorer, live status above the Photograph button.")
+        }
         guard since <= BLETranscript.matchableWindow else {
-            return String(format: "Silent for %.0fs — wait for it to talk before marking.", since)
+            return String(localized: "Silent for \(Int(since.rounded()))s — wait for it to talk before marking.", comment: "Bluetooth Scale explorer, live status above the Photograph button. %lld is how many seconds the scale has been silent; s is the unit for seconds.")
         }
         // Near a packet is not enough. Both of the owner's close marks were
         // taken while the load was still being set down, and a reading in
         // motion pairs with nothing.
         if let spread, spread > BLEStreamDigest.steadyFraction {
-            return "Reading is still moving — wait for it to settle."
+            return String(localized: "Reading is still moving — wait for it to settle.", comment: "Bluetooth Scale explorer, live status above the Photograph button.")
         }
-        return "Steady and talking — mark now."
+        return String(localized: "Steady and talking — mark now.", comment: "Bluetooth Scale explorer, live status above the Photograph button.")
     }
 
     // MARK: - Services
@@ -532,8 +550,8 @@ struct BLEScaleExplorerView: View {
             // one off watched it come back on seconds later (owner,
             // 2026-09-08).
             Text(scale.hasOptOuts
-                 ? "Switched-off characteristics stay off, including after the scale hangs up and reconnects."
-                 : "SpoolKid subscribes to everything on connect. Switch one off to silence it — the choice survives every reconnect.")
+                 ? String(localized: "Switched-off characteristics stay off, including after the scale hangs up and reconnects.", comment: "Bluetooth Scale explorer, footer under Services and subscriptions when some were switched off. A characteristic is a Bluetooth data channel.")
+                 : String(localized: "SpoolKid subscribes to everything on connect. Switch one off to silence it — the choice survives every reconnect.", comment: "Bluetooth Scale explorer, footer under Services and subscriptions."))
                 .font(.subheadline)
         }
     }
@@ -678,7 +696,8 @@ struct BLEScaleExplorerView: View {
                     && (spread ?? 0) <= BLEStreamDigest.steadyFraction)
             HStack(spacing: 6) {
                 Image(systemName: photo == nil ? "square.and.pencil" : "camera.fill")
-                Text(grams.map { "Display read \(SpoolWeightMath.formatWeight($0)) g" } ?? "Display photographed")
+                Text(grams.map { String(localized: "Display read \(SpoolWeightMath.formatWeight($0)) g", comment: "Bluetooth Scale explorer, a row in the capture log. %@ is the weight the tester typed, in grams.") }
+                    ?? String(localized: "Display photographed", comment: "Bluetooth Scale explorer, a row in the capture log: the tester photographed the scale's display."))
                 if !matchable {
                     Text("no reading to match")
                         .font(.subheadline)

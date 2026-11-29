@@ -190,13 +190,28 @@ struct DashboardStatsServiceTests {
         #expect(DashboardStatsService.untaggedSpools(in: spools, ledger: ledger).map(\.id) == [2])
     }
 
-    // MARK: colour stats
+    // MARK: colour islands (Colors card)
 
-    @Test func colorStatsGroupNormalizedDescByCount() {
-        let spools = [spool(id: 1, colorHex: "#FF0000"), spool(id: 2, colorHex: "ff0000"), spool(id: 3, colorHex: "00FF00")]
-        let stats = DashboardStatsService.colorStats(in: spools)
-        #expect(stats.first == ColorStat(hex: "FF0000", count: 2))
-        #expect(DashboardStatsService.distinctColorCount(in: spools) == 2)
+    @Test func colorIslandsSkipArchivedSpools() {
+        let spools = [spool(id: 1, archived: false, colorHex: "FF0000"), spool(id: 2, archived: true, colorHex: "0000FF")]
+        #expect(DashboardStatsService.colorIslands(in: spools).map(\.hex) == ["FF0000"])
+    }
+
+    @Test func colorIslandsCountEachSwatchOfAMulticolorSpool() {
+        let multi = Spool(
+            id: 1,
+            filament: Filament(id: 10, name: "Dual", material: "PLA", colorHex: nil, multiColorHexes: "FF0000,0000FF"),
+            statusId: nil, externalId: nil, purchaseDate: nil
+        )
+        let islands = DashboardStatsService.colorIslands(in: [multi, spool(id: 2, colorHex: "FF0000")])
+        #expect(islands.first { $0.hex == "FF0000" }?.spoolCount == 2)
+        #expect(islands.first { $0.hex == "0000FF" }?.spoolCount == 1)
+    }
+
+    @Test func colorIslandsPutAchromaticsOnTheStrip() {
+        let islands = DashboardStatsService.colorIslands(in: [spool(id: 1, colorHex: "FFFFFF")])
+        #expect(islands.count == 1)
+        #expect(islands.first?.hue == nil)
     }
 
     // MARK: filament runway

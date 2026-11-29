@@ -79,16 +79,17 @@ nonisolated enum TagScanReportOutcome: Equatable, Sendable {
 
 nonisolated enum TagReaderText {
     static func footer(readerID: String) -> String {
-        "Each tag you scan is reported to Spoolman, so a browser paired with SpoolKid opens its spool. "
-            + "Spoolman finds only tags linked in Spoolman Tags."
-            + (readerID.isEmpty ? "" : " Reader id: \(readerID).")
+        if readerID.isEmpty {
+            return String(localized: "Each tag you scan is reported to Spoolman, so a browser paired with SpoolKid opens its spool. Spoolman finds only tags linked in Spoolman Tags.", comment: "Footer under the Tag Reader switch in Backend settings. Spoolman, SpoolKid and Spoolman Tags stay as is.")
+        }
+        return String(localized: "Each tag you scan is reported to Spoolman, so a browser paired with SpoolKid opens its spool. Spoolman finds only tags linked in Spoolman Tags. Reader id: \(readerID).", comment: "Footer under the Tag Reader switch in Backend settings, with this app's reader ID. %@ is the reader ID, a technical identifier. Spoolman, SpoolKid and Spoolman Tags stay as is.")
     }
 
     static func pairingResult(_ outcome: TagScanReportOutcome, name: String) -> String {
         switch outcome {
-        case .reported: "In Spoolman, open Settings → Tag Scanning and choose Use this next to \(name)."
-        case .unsupported: "This server can't pair with a tag reader. Spoolman 0.27 or later can."
-        case .failed(let message): "SpoolKid could not report to Spoolman: \(message)"
+        case .reported: String(localized: "In Spoolman, open Settings → Tag Scanning and choose Use this next to \(name).", comment: "Result after pairing SpoolKid as a Spoolman tag reader. %@ is this reader's name. Settings, Tag Scanning and Use this are names in Spoolman's web interface.")
+        case .unsupported: String(localized: "This server can't pair with a tag reader. Spoolman 0.27 or later can.", comment: "Result after trying to pair as a Spoolman tag reader with a server that is too old.")
+        case .failed(let message): String(localized: "SpoolKid could not report to Spoolman: \(message)", comment: "Result after pairing as a Spoolman tag reader failed. %@ is the reason.")
         }
     }
 }

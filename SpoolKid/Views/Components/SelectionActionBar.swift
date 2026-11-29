@@ -27,7 +27,7 @@ struct SelectionActionBar: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             HStack {
-                Button(allSelected ? "Deselect All" : "Select All", action: onToggleSelectAll)
+                Button(allSelected ? String(localized: "Deselect All", comment: "Selection bar button that clears the whole selection.") : String(localized: "Select All", comment: "Selection bar button that selects every item in the list."), action: onToggleSelectAll)
                     .disabled(totalCount == 0)
                 Spacer()
                 Button(role: role, action: onAction) {

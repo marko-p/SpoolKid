@@ -19,6 +19,8 @@ import SwiftUI
 struct TagInspectorView: View {
     let inspection: TagInspection
     let formatName: String
+    /// The format name in English, for the shared dump, which is never translated.
+    let exportFormatName: String
     /// Set by the hub when a write or erase may have changed the tag since the
     /// scan this screen shows.
     let changedSinceScan: Bool
@@ -45,7 +47,7 @@ struct TagInspectorView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: TagInspectionFormatter.shareText(
-                    inspection, formatName: formatName, appVersion: AppConfig.versionString
+                    inspection, formatName: exportFormatName, appVersion: AppConfig.versionString
                 ))
             }
         }
@@ -78,7 +80,7 @@ struct TagInspectorView: View {
     private var chipSection: some View {
         Section {
             ForEach(TagInspectionFormatter.chipRows(inspection), id: \.label) { row in
-                if row.label == "UID" {
+                if row.label == TagInspectionFormatter.uidLabel {
                     LabeledContent(row.label, value: row.value)
                         .contextMenu {
                             Button("Copy UID") { copy(row.value) }
@@ -105,7 +107,7 @@ struct TagInspectorView: View {
             Section("Memory") {
                 ForEach(rows, id: \.label) { row in
                     LabeledContent(row.label, value: row.value)
-                    if row.label == "Used", let usage {
+                    if row.label == TagInspectionFormatter.usedLabel(), let usage {
                         ProgressView(value: Double(min(usage.used, usage.capacity)), total: Double(usage.capacity))
                     }
                 }

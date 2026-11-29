@@ -152,6 +152,7 @@ final class CascadeDeleteUITests: XCTestCase {
             "-confirm_before_delete", "YES",
             "-ui_start_spoolman_tab"
         ]
+        app.pinEnglish()
         app.launch()
         return app
     }

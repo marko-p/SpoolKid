@@ -43,7 +43,7 @@ struct ColorCaptureView: View {
             default:
                 CameraPermissionView(
                     status: cameraStatus,
-                    message: "Camera access is off. Turn it on in iOS Settings to capture a spool's color.",
+                    message: String(localized: "Camera access is off. Turn it on in iOS Settings to capture a spool's color.", comment: "Color capture: shown when camera access was denied."),
                     onRequest: { Task { await refreshAndRequestAccess() } },
                     onCancel: { dismiss() }
                 )
@@ -225,7 +225,10 @@ private struct ColorCaptureScreen: View {
 
     private var lightPill: some View {
         let tooDark = model.lightLevel == .tooDark
-        return Label(tooDark ? "Too dark – add light" : "Light OK", systemImage: tooDark ? "cloud" : "sun.max")
+        let text = tooDark
+            ? String(localized: "Too dark – add light", comment: "Color capture: pill over the camera when the scene is too dark for a reliable reading.")
+            : String(localized: "Light OK", comment: "Color capture: pill over the camera when the light is good enough.")
+        return Label(text, systemImage: tooDark ? "cloud" : "sun.max")
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(tooDark ? Color.statusWarning : Color.white)
             .padding(.horizontal, 12)
@@ -234,7 +237,7 @@ private struct ColorCaptureScreen: View {
     }
 
     private func chromeButton(
-        systemImage: String, label: String, identifier: String, action: @escaping () -> Void
+        systemImage: String, label: LocalizedStringKey, identifier: String, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)

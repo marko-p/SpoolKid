@@ -110,7 +110,8 @@ struct ScaleSetupView: View {
             scale.startScan()
         }
         .confirmationDialog(
-            "Forget \(scale.paired?.name ?? "this scale")?",
+            Text(scale.paired.map { paired in String(localized: "Forget \(paired.name)?", comment: "Title of the confirmation dialog for forgetting the paired Bluetooth scale. %@ is the scale's name.") }
+                 ?? String(localized: "Forget this scale?", comment: "Title of the confirmation dialog for forgetting the paired Bluetooth scale when it has no name.")),
             isPresented: $confirmingForget,
             titleVisibility: .visible
         ) {
@@ -123,7 +124,7 @@ struct ScaleSetupView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The weighing screens stop offering a scale until you set one up again. What it calls zero is remembered, so setting the same scale up again takes no relearning.")
+            Text("The weighing screens stop offering a scale until you set one up again. What it calls zero is remembered, so setting the same scale up again takes no relearning.", comment: "Message of the confirmation dialog for forgetting the Bluetooth scale.")
         }
     }
 
@@ -138,8 +139,8 @@ struct ScaleSetupView: View {
     private var stepsSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Turn ON the scale (empty)", systemImage: "1.circle.fill")
-                Label("Choose your scale on the list below", systemImage: "2.circle.fill")
+                Label(LocalizedStringResource("Turn ON the scale (empty)", comment: "Step 1 of 2 in Bluetooth scale setup. Keep ON as a word to stress; the pan must be empty."), systemImage: "1.circle.fill")
+                Label(LocalizedStringResource("Choose your scale on the list below", comment: "Step 2 of 2 in Bluetooth scale setup; the list is the discovered devices below."), systemImage: "2.circle.fill")
             }
             .font(.headline)
             .padding(.vertical, 4)
@@ -149,19 +150,23 @@ struct ScaleSetupView: View {
     private var discoverySection: some View {
         Section {
             if named.isEmpty {
-                Text(scale.isScanning ? "Looking…" : "Nothing found yet.")
+                Text(scale.isScanning
+                     ? String(localized: "Looking…", comment: "Placeholder in the Bluetooth scale list while scanning for devices.")
+                     : String(localized: "Nothing found yet.", comment: "Placeholder in the Bluetooth scale list when scanning ended and found nothing."))
                     .foregroundStyle(.secondary)
             }
             ForEach(named, id: \.discovery.id) { row($0) }
 
             if !unnamed.isEmpty {
-                DisclosureGroup("Devices with no name (\(unnamed.count))") {
+                DisclosureGroup(String(localized: "Devices with no name (\(unnamed.count))", comment: "Collapsed group in the Bluetooth scale list for devices that advertise no name. %lld is how many.")) {
                     ForEach(unnamed, id: \.discovery.id) { row($0) }
                 }
                 .font(.subheadline)
             }
         } header: {
-            Text(scale.isScanning ? "Scanning…" : "Found")
+            Text(scale.isScanning
+                 ? String(localized: "Scanning…", comment: "Header of the Bluetooth scale list while scanning.")
+                 : String(localized: "Found", comment: "Header of the Bluetooth scale list once scanning ended."))
         }
     }
 
@@ -190,7 +195,7 @@ struct ScaleSetupView: View {
     private func tryingSection(_ discovery: BLEScaleService.Discovery) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Place a weight on your scale to finalize pairing")
+                Text("Place a weight on your scale to finalize pairing", comment: "Instruction while pairing a Bluetooth scale: it is confirmed by a weight arriving.")
                     .font(.headline)
                 Text(tryingStatus(discovery))
                     .font(.subheadline)
@@ -198,7 +203,7 @@ struct ScaleSetupView: View {
             }
             .padding(.vertical, 4)
 
-            Button("Choose a Different Scale") {
+            Button(LocalizedStringResource("Choose a Different Scale", comment: "Button while trying a Bluetooth scale that goes back to the list of devices.")) {
                 trying = nil
                 scale.startScan()
             }
@@ -207,10 +212,11 @@ struct ScaleSetupView: View {
     }
 
     private func tryingStatus(_ discovery: BLEScaleService.Discovery) -> String {
-        if scale.isConnecting { return "Connecting to \(discovery.name)…" }
-        if scale.isReconnecting { return "\(discovery.name) went quiet — waiting for it to wake." }
-        if scale.connected != nil { return "Connected to \(discovery.name)." }
-        return "Waiting for \(discovery.name)."
+        let name = discovery.name
+        if scale.isConnecting { return String(localized: "Connecting to \(name)…", comment: "Status while pairing a Bluetooth scale. %@ is the scale's device name.") }
+        if scale.isReconnecting { return String(localized: "\(name) went quiet — waiting for it to wake.", comment: "Status while pairing a Bluetooth scale that stopped answering. %@ is the scale's device name.") }
+        if scale.connected != nil { return String(localized: "Connected to \(name).", comment: "Status while pairing a Bluetooth scale. %@ is the scale's device name.") }
+        return String(localized: "Waiting for \(name).", comment: "Status while pairing a Bluetooth scale. %@ is the scale's device name.")
     }
 
     // MARK: - Paired
@@ -219,7 +225,7 @@ struct ScaleSetupView: View {
     private var pairedSection: some View {
         Section {
             HStack {
-                Label(scale.paired?.name ?? "Scale", systemImage: "scalemass")
+                Label(scale.paired?.name ?? String(localized: "Scale", comment: "Fallback name of the paired Bluetooth scale when it has none."), systemImage: "scalemass")
                 Spacer()
                 Text(statusText)
                     .font(.subheadline)
@@ -229,11 +235,13 @@ struct ScaleSetupView: View {
             if let reading = scale.reading {
                 HStack {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
-                    Text("\(reading.grams) g")
+                    Text(SpoolWeightMath.formatGrams(Double(reading.grams)))
                         .font(.system(.title2, design: .rounded).weight(.semibold))
                         .monospacedDigit()
                     Spacer()
-                    Text(reading.isSettled ? "steady" : "moving")
+                    Text(reading.isSettled
+                         ? String(localized: "steady", comment: "Tag next to the live scale reading: the scale reports the weight as settled.")
+                         : String(localized: "moving", comment: "Tag next to the live scale reading: the weight is still changing."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -244,26 +252,26 @@ struct ScaleSetupView: View {
             // the same reason the whole screen exists: setting a scale up is
             // not something to do with a spool in one hand.
             if scale.canSetZero {
-                Button("Pan Is Empty — Zero It") { scale.setZeroToCurrentReading() }
+                Button(LocalizedStringResource("Pan Is Empty — Zero It", comment: "Button in the paired-scale section that tells the app the pan is empty, so it learns the scale's zero.")) { scale.setZeroToCurrentReading() }
                     .buttonStyle(.borderless)
             }
 
             if !choosingAnother {
-                Button("Choose a Different Scale") {
+                Button(LocalizedStringResource("Choose a Different Scale", comment: "Button in the paired-scale section that shows the list of devices again.")) {
                     choosingAnother = true
                     scale.startScan()
                 }
                 .buttonStyle(.borderless)
             }
 
-            Button("Forget This Scale", role: .destructive) { confirmingForget = true }
+            Button(LocalizedStringResource("Forget This Scale", comment: "Destructive button in the paired-scale section that unpairs the Bluetooth scale."), role: .destructive) { confirmingForget = true }
                 .buttonStyle(.borderless)
         } header: {
             Text("Your Scale")
         } footer: {
             Text(scale.knowsZero
-                 ? "Ready. Take a weight in Weigh Spools, or on any spool's Measured Weight."
-                 : "Take everything off the pan — SpoolKid is learning what this scale calls zero.")
+                 ? String(localized: "Ready. Take a weight in Weigh Spools, or on any spool's Measured Weight.", comment: "Footer under the paired Bluetooth scale once it is ready. Weigh Spools and Measured Weight are names of screens and fields.")
+                 : String(localized: "Take everything off the pan — SpoolKid is learning what this scale calls zero.", comment: "Shown while the app is learning the scale's zero reading; the pan must be empty."))
                 .font(.subheadline)
         }
     }
@@ -277,29 +285,29 @@ struct ScaleSetupView: View {
     private var unreadableSection: some View {
         Section {
             if diagnosticsEnabled {
-                Label("Help Improve SpoolKid is on", systemImage: "checkmark.circle.fill")
+                Label(LocalizedStringResource("Help Improve SpoolKid is on", comment: "Status row in Bluetooth scale troubleshooting: the Help Improve SpoolKid setting is already on."), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.secondary)
             } else {
                 Button { openAppSettings() } label: {
-                    Label("Switch on Help Improve SpoolKid", systemImage: "1.circle.fill")
+                    Label(LocalizedStringResource("Switch on Help Improve SpoolKid", comment: "Step 1 in Bluetooth scale troubleshooting; opens iOS Settings where the Help Improve SpoolKid toggle is."), systemImage: "1.circle.fill")
                 }
                 .buttonStyle(.borderless)
             }
-            Label("Tap the bug button on Tags or Library, then Bluetooth Scale", systemImage: "2.circle.fill")
+            Label(LocalizedStringResource("Tap the bug button on Tags or Library, then Bluetooth Scale", comment: "Step 2 in Bluetooth scale troubleshooting. Tags and Library are tab names; the bug button is an icon."), systemImage: "2.circle.fill")
             // Points at the explorer's own steps instead of restating them.
             // This line said "record it with a weight on" for one commit, which
             // skipped the EMPTY pan — the step four of the owner's eight
             // captures missed, and the one that makes a capture decodable at
             // all. A procedure written twice drifts, so it is written once, in
             // `BLEScaleExplorerView.nextStep`.
-            Label("Follow its steps — the empty pan comes first, and it matters most", systemImage: "3.circle.fill")
+            Label(LocalizedStringResource("Follow its steps — the empty pan comes first, and it matters most", comment: "Step 3 in Bluetooth scale troubleshooting."), systemImage: "3.circle.fill")
             Link(destination: DiagnosticsHubView.issuesURL) {
-                Label("Send it in a GitHub issue", systemImage: "4.circle.fill")
+                Label(LocalizedStringResource("Send it in a GitHub issue", comment: "Step 4 in Bluetooth scale troubleshooting; a link to the GitHub issues page. GitHub stays untranslated."), systemImage: "4.circle.fill")
             }
         } header: {
-            Text("Not Readable Yet")
+            Text("Not Readable Yet", comment: "Section header in Bluetooth scale setup after a scale connected but its weight could not be read.")
         } footer: {
-            Text("SpoolKid could not read a weight from that scale. A recording of it is what makes support for it possible — nothing is sent automatically, and every capture ends at a Share sheet you drive.")
+            Text("SpoolKid could not read a weight from that scale. A recording of it is what makes support for it possible — nothing is sent automatically, and every capture ends at a Share sheet you drive.", comment: "Footer of the Not Readable Yet section in Bluetooth scale setup.")
                 .font(.subheadline)
         }
     }
@@ -311,10 +319,10 @@ struct ScaleSetupView: View {
             // in the section above — and pointing at a list that is not there
             // is the same defect as a button that does nothing.
             Text(scale.paired == nil
-                 ? "SpoolKid never reached that scale. Switch it on, keep it close to the phone, and choose it again from the list below."
-                 : "SpoolKid never reached that scale. Switch it on, keep it close to the phone, and tap Choose a Different Scale above to retry.")
+                 ? String(localized: "SpoolKid never reached that scale. Switch it on, keep it close to the phone, and choose it again from the list below.", comment: "Shown in Bluetooth scale setup when a scale was never reached and no scale is paired.")
+                 : String(localized: "SpoolKid never reached that scale. Switch it on, keep it close to the phone, and tap Choose a Different Scale above to retry.", comment: "Shown in Bluetooth scale setup when a scale was never reached and another is paired. Choose a Different Scale is the name of a button above."))
         } header: {
-            Text("No Answer")
+            Text("No Answer", comment: "Section header in Bluetooth scale setup when the scale never answered.")
         }
     }
 
@@ -358,10 +366,14 @@ struct ScaleSetupView: View {
     }
 
     private var statusText: String {
-        if scale.isConnecting { return "connecting…" }
-        if scale.isReconnecting { return "waiting for it" }
-        if scale.connected != nil { return scale.canDecode ? "reading" : "connected" }
-        return "not connected"
+        if scale.isConnecting { return String(localized: "connecting…", comment: "Short status next to the paired scale's name: connecting.") }
+        if scale.isReconnecting { return String(localized: "waiting for it", comment: "Short status next to the paired scale's name: the scale went quiet and the app waits for it to wake.") }
+        if scale.connected != nil {
+            return scale.canDecode
+                ? String(localized: "reading", comment: "Short status next to the paired scale's name: weights are being read.")
+                : String(localized: "connected", comment: "Short status next to the paired scale's name: connected but no weight decoded yet.")
+        }
+        return String(localized: "not connected", comment: "Short status next to the paired scale's name: not connected.")
     }
 
     private func openAppSettings() {

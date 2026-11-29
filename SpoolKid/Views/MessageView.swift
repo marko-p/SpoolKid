@@ -84,7 +84,7 @@ struct MessageView: View {
                 onClose()
                 dismiss()
             } label: {
-                Text("Close")
+                Text("Close", comment: "Button at the bottom of an in-app message that closes it.")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)

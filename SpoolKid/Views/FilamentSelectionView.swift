@@ -25,10 +25,29 @@ struct FilamentSelectionView: View {
     @ObservedObject var store: SpoolDataStore
     /// False: picking, creating or importing still sets the selection, but the picker stays up for its owner to replace.
     var dismissesOnSelect = true
+    /// Add Spool's Scan Label: a camera button shows when this is set and the device has a camera.
+    var onScanLabel: (() -> Void)? = nil
+    /// One line under the search field; cleared by the next search edit.
+    @Binding var scanNote: String?
     @StateObject private var spoolmanDBService = SpoolmanDBService.shared
     @StateObject private var filaManDBSearch = FilaManDBFilamentSearch()
     
     @State private var searchText = ""
+
+    init(
+        selectedFilamentID: Binding<Int?>, store: SpoolDataStore, dismissesOnSelect: Bool = true,
+        onScanLabel: (() -> Void)? = nil, scanNote: Binding<String?> = .constant(nil)
+    ) {
+        _selectedFilamentID = selectedFilamentID
+        self.store = store
+        self.dismissesOnSelect = dismissesOnSelect
+        self.onScanLabel = onScanLabel
+        _scanNote = scanNote
+    }
+
+    nonisolated static func showsScanLabel(hasAction: Bool, cameraAvailable: Bool) -> Bool {
+        hasAction && cameraAvailable
+    }
     @State private var isImporting = false
     @State private var importError: String? = nil
     @State private var showingAddFilament = false
@@ -96,7 +115,18 @@ struct FilamentSelectionView: View {
     }
 
     var body: some View {
-        HarmonizedSearchList(title: "Select Filament", searchText: $searchText, prompt: "Search filaments...") {
+        HarmonizedSearchList(
+            title: String(localized: "Select Filament", comment: "Title of the screen where the user picks a filament."),
+            searchText: $searchText,
+            prompt: String(localized: "Search filaments...", comment: "Placeholder of the search field in the filament picker.")
+        ) {
+            if let scanNote {
+                Section {
+                    Text(scanNote)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section {
                 Button {
                     showingAddFilament = true
@@ -149,6 +179,16 @@ struct FilamentSelectionView: View {
                     switch catalogSource {
                     case .spoolmanDB: spoolmanDBRows
                     case .filamanDB: filaManDBRows
+                    }
+                }
+            }
+        }
+        .onChange(of: searchText) { scanNote = nil }
+        .toolbar {
+            if Self.showsScanLabel(hasAction: onScanLabel != nil, cameraAvailable: ColorCaptureCamera.isAvailable), let onScanLabel {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(action: onScanLabel) {
+                        Label("Scan Label", systemImage: "camera.viewfinder")
                     }
                 }
             }
@@ -309,7 +349,16 @@ struct FilamentSelectionView: View {
     /// does not exist. All three said "Check your Spoolman connection." until
     /// the I4 sweep.
     static func importFailureHint(_ capabilities: BackendCapabilities) -> String {
-        capabilities.isOnDeviceStorage ? "" : " Check your \(capabilities.displayName) connection."
+        capabilities.isOnDeviceStorage
+            ? ""
+            : String(localized: "Check your \(capabilities.displayName) connection.", comment: "Advice appended to a failed catalogue import. %@ is the backend name, such as Spoolman.")
+    }
+
+    /// `message` and, on a server backend, the connection advice.
+    static func importFailure(_ message: String, _ capabilities: BackendCapabilities) -> String {
+        let hint = importFailureHint(capabilities)
+        guard !hint.isEmpty else { return message }
+        return String(localized: "\(message) \(hint)", comment: "A failed catalogue import message followed by advice. First %@ is the failure sentence, second %@ is the advice sentence.")
     }
 
     private func importFilament(_ dbFilament: SpoolmanDBFilament) {
@@ -325,14 +374,18 @@ struct FilamentSelectionView: View {
                 if let newVendor = await store.addVendor(name: vendorName) {
                     vendorId = newVendor.id
                 } else {
-                    importError = "Could not create manufacturer \"\(vendorName)\"." + Self.importFailureHint(store.capabilities)
+                    importError = Self.importFailure(
+                        String(localized: "Could not create manufacturer \"\(vendorName)\".", comment: "Error while importing a filament from the catalogue. %@ is the manufacturer name."),
+                        store.capabilities)
                     isImporting = false
                     return
                 }
             }
             
             guard let finalVendorId = vendorId else {
-                importError = "Could not resolve the manufacturer." + Self.importFailureHint(store.capabilities)
+                importError = Self.importFailure(
+                    String(localized: "Could not resolve the manufacturer.", comment: "Error while importing a filament from the catalogue."),
+                    store.capabilities)
                 isImporting = false
                 return
             }
@@ -346,7 +399,9 @@ struct FilamentSelectionView: View {
                 selectedFilamentID = newFilament.id
                 if dismissesOnSelect { dismiss() }
             } else {
-                importError = "Could not create filament \"\(dbFilament.name)\"." + Self.importFailureHint(store.capabilities)
+                importError = Self.importFailure(
+                    String(localized: "Could not create filament \"\(dbFilament.name)\".", comment: "Error while importing a filament from the catalogue. %@ is the filament name."),
+                    store.capabilities)
             }
             
             isImporting = false

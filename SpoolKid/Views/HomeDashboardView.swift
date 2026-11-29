@@ -44,6 +44,8 @@ struct HomeDashboardView: View {
     /// screen. `InfoButtonTip` is shared with the spool form and Weigh, both
     /// reachable from here — anchored on this root, it would present over them.
     @State private var isRootOnScreen = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var contentWidth: CGFloat = 0
 
     private var emptySpools: [Spool] {
         DashboardStatsService.spools(in: store.spools, bucket: .empty)
@@ -103,47 +105,10 @@ struct HomeDashboardView: View {
 
     private var dashboard: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                reminderCards
-                SpoolStatusCard(
-                    counts: statusCounts,
-                    introTip: isRootOnScreen && !hidesFirstRunTips ? InfoButtonTip() : nil
-                )
-                if layout.isVisible(.tagCoverage) { TagCoverageCard(coverage: coverage) }
-                if layout.isVisible(.reorderSoon) { ReorderSoonCard(items: reorder) }
-                if layout.isVisible(.colors) { ColorsCard(stats: colorStats, distinctCount: colorStats.count) }
-                if layout.isVisible(.materialStats) { MaterialStatisticsCard(stats: filamentStats) }
-                if layout.isVisible(.totalValue) {
-                    TotalValueCard(value: totalValueText, info: DashboardInfo.totalValue(store.capabilities))
-                }
-                if layout.isVisible(.locations) {
-                    NavigationLink {
-                        ManageLocationsView()
-                    } label: {
-                        LocationsCard(summary: LocationSummary.make(
-                            locations: ManageLocationsView.mergedLocations(
-                                observed: store.spools.compactMap(\.location),
-                                known: store.locations,
-                                registered: store.registeredLocations.map(\.name)
-                            ),
-                            spools: store.activeSpools
-                        ))
-                    }
-                    .buttonStyle(.plain)
-                }
-                if !emptySpools.isEmpty {
-                    Button(role: .destructive) {
-                        showArchiveEmptiesConfirm = true
-                    } label: {
-                        Label("Archive \(emptySpools.count) empty spool\(emptySpools.count == 1 ? "" : "s")", systemImage: "archivebox")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .needsServer()
-                    .buttonStyle(.bordered)
-                }
-            }
-            .padding()
+            arrangedCards
+                .padding()
         }
+        .readableContentWidth(isActive: arrangement == .oneColumnCapped, countsSafeArea: false)
         .background(Color(.systemGroupedBackground))
         .onAppear { isRootOnScreen = true }
         .onDisappear { isRootOnScreen = false }
@@ -154,7 +119,7 @@ struct HomeDashboardView: View {
             }
         }
         .confirmationDialog(
-            "Archive \(emptySpools.count) empty spool\(emptySpools.count == 1 ? "" : "s")?",
+            "Archive \(emptySpools.count) empty spools?",
             isPresented: $showArchiveEmptiesConfirm,
             titleVisibility: .visible
         ) {
@@ -165,6 +130,101 @@ struct HomeDashboardView: View {
         .alert("Archive complete", isPresented: $showArchiveResult) {
             Button("OK", role: .cancel) {}
         } message: { Text(archiveResultMessage ?? "") }
+    }
+
+    private var arrangement: DashboardArrangement {
+        .decide(isRegularWidth: horizontalSizeClass == .regular, showsColors: layout.isVisible(.colors))
+    }
+
+    /// The split needs a measured width; until there is one it shows the single column.
+    private var arrangedCards: some View {
+        Group {
+            if arrangement == .numbersAndColors, contentWidth > 0 {
+                splitColumns
+            } else {
+                singleColumn
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+    }
+
+    private var singleColumn: some View {
+        VStack(spacing: 16) {
+            reminderCards
+            numberCardsBeforeColors
+            if layout.isVisible(.colors) { colorsLink(fillsHeight: false) }
+            numberCardsAfterColors
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var splitColumns: some View {
+        let widths = DashboardArrangement.columnWidths(total: contentWidth, spacing: 16)
+        return VStack(spacing: 16) {
+            reminderCards
+            HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 16) {
+                    numberCardsBeforeColors
+                    numberCardsAfterColors
+                }
+                .frame(width: widths.left)
+                colorsLink(fillsHeight: true)
+                    .frame(width: widths.right)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var numberCardsBeforeColors: some View {
+        SpoolStatusCard(
+            counts: statusCounts,
+            introTip: isRootOnScreen && !hidesFirstRunTips ? InfoButtonTip() : nil
+        )
+        if layout.isVisible(.tagCoverage) { TagCoverageCard(coverage: coverage) }
+        if layout.isVisible(.reorderSoon) { ReorderSoonCard(items: reorder) }
+    }
+
+    @ViewBuilder private func colorsLink(fillsHeight: Bool) -> some View {
+        if colorIslands.isEmpty {
+            ColorsCard(islands: colorIslands, fillsHeight: fillsHeight)
+        } else {
+            NavigationLink(value: SpoolFilter.colors) { ColorsCard(islands: colorIslands, fillsHeight: fillsHeight) }
+                .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder private var numberCardsAfterColors: some View {
+        if layout.isVisible(.materialStats) { MaterialStatisticsCard(stats: filamentStats) }
+        if layout.isVisible(.totalValue) {
+            TotalValueCard(value: totalValueText, info: DashboardInfo.totalValue(store.capabilities))
+        }
+        if layout.isVisible(.locations) {
+            NavigationLink {
+                ManageLocationsView()
+            } label: {
+                LocationsCard(summary: LocationSummary.make(
+                    locations: ManageLocationsView.mergedLocations(
+                        observed: store.spools.compactMap(\.location),
+                        known: store.locations,
+                        registered: store.registeredLocations.map(\.name)
+                    ),
+                    spools: store.activeSpools
+                ))
+            }
+            .buttonStyle(.plain)
+        }
+        if !emptySpools.isEmpty {
+            Button(role: .destructive) {
+                showArchiveEmptiesConfirm = true
+            } label: {
+                Label("Archive \(emptySpools.count) empty spools", systemImage: "archivebox")
+                    .frame(maxWidth: .infinity)
+            }
+            .needsServer()
+            .buttonStyle(.bordered)
+        }
     }
 
     /// Only a server backend reaches this — on-device storage is always
@@ -209,8 +269,8 @@ struct HomeDashboardView: View {
     private var reorder: [FilamentRunway] {
         DashboardStatsService.reorderSoon(in: store.spools, now: Date())
     }
-    private var colorStats: [ColorStat] {
-        DashboardStatsService.colorStats(in: store.spools)
+    private var colorIslands: [ColorFilterService.ColorIsland] {
+        DashboardStatsService.colorIslands(in: store.spools)
     }
     private var filamentStats: [MaterialStat] {
         DashboardStatsService.filamentStatistics(for: store.spools)
@@ -220,8 +280,8 @@ struct HomeDashboardView: View {
         let ids = Set(emptySpools.map(\.id))
         let result = await store.archiveSpools(ids: ids)
         archiveResultMessage = result.failed == 0
-            ? "Archived \(result.succeeded) empty spool\(result.succeeded == 1 ? "" : "s")."
-            : "Archived \(result.succeeded); \(result.failed) failed."
+            ? String(localized: "Archived \(result.succeeded) empty spools.", comment: "Alert message after archiving the empty spools from Home. %lld is how many were archived; the catalog has plural forms.")
+            : String(localized: "Archived \(result.succeeded); \(result.failed) failed.", comment: "Alert message after archiving the empty spools from Home when some failed. First %lld is how many were archived, second %lld is how many failed.")
         showArchiveResult = true
         await load()
     }

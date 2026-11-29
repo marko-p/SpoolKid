@@ -29,21 +29,26 @@ nonisolated enum SpoolPageNFC: Equatable, Sendable { case write, link, location 
 /// `nonisolated`: the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`;
 /// these pure rules must stay usable from nonisolated contexts (tests included).
 nonisolated enum SpoolPage {
-    /// Same locale as the Filament page: a decimal point on every region.
-    private static let decimalPointLocale = Locale(identifier: "en_US_POSIX")
-
     /// A 2×2 grid read row by row: Link Tag, Write Tag / Location, Weigh
     /// (owner, 2026-11-03). Link Tag only where linking is active, as the
     /// spool form's `tagSectionActions(writesLinks:)`.
-    static func tiles(writesLinks: Bool, isLinkScanning: Bool) -> [HubAction] {
+    /// Link Tag and Write Tag need a reader (`canRead`, `canWrite`): a device
+    /// without NFC and without a usable printer reader shows neither. `readReady`
+    /// and `writeReady` say a reader can start the action now; a tile whose
+    /// readers are all busy stays shown but disabled.
+    static func tiles(writesLinks: Bool, isLinkScanning: Bool,
+                      canRead: Bool = true, canWrite: Bool = true,
+                      readReady: Bool = true, writeReady: Bool = true) -> [HubAction] {
         var tiles: [HubAction] = []
-        if writesLinks {
-            tiles.append(HubAction(id: .linkTag, title: isLinkScanning ? "Scanning…" : "Link Tag", systemImage: "link"))
+        if writesLinks && canRead {
+            tiles.append(HubAction(id: .linkTag, title: isLinkScanning ? String(localized: "Scanning…", comment: "Spool page tile title while an NFC scan is running.") : String(localized: "Link Tag", comment: "Spool page tile: link an existing NFC tag to the spool."), systemImage: "link", isEnabled: readReady))
+        }
+        if canWrite {
+            tiles.append(HubAction(id: .writeTag, title: String(localized: "Write Tag", comment: "Spool page tile: write an NFC tag for the spool."), systemImage: "wave.3.right", isEnabled: writeReady))
         }
         tiles += [
-            HubAction(id: .writeTag, title: "Write Tag", systemImage: "wave.3.right"),
-            HubAction(id: .setLocation, title: "Location", systemImage: "mappin.and.ellipse"),
-            HubAction(id: .weigh, title: "Weigh", systemImage: "scalemass"),
+            HubAction(id: .setLocation, title: String(localized: "Location", comment: "Spool page tile: set the spool's storage location."), systemImage: "mappin.and.ellipse"),
+            HubAction(id: .weigh, title: String(localized: "Weigh", comment: "Spool page tile: weigh the spool on a scale."), systemImage: "scalemass"),
         ]
         return tiles
     }
@@ -68,17 +73,17 @@ nonisolated enum SpoolPage {
     static func detailRows(for spool: Spool, visibleFieldIDs: Set<String>, statusName: String?) -> [FilamentSpecRow] {
         func date(_ value: Date?) -> String? { value?.formatted(date: .abbreviated, time: .omitted) }
         let rows: [(label: String, gate: String?, value: String?)] = [
-            ("Location", "location", spool.location.nonBlank),
-            ("Status", "status", statusName.nonBlank),
-            ("Price", nil,
-             spool.price.map { $0.formatted(.number.precision(.fractionLength(2)).locale(decimalPointLocale)) }),
-            ("Lot/Batch", nil, spool.lotNr.nonBlank),
-            ("Purchase Date", "purchase_date", date(spool.purchaseDate)),
-            ("First Used", "first_used", date(spool.firstUsed)),
-            ("Last Used", "last_used", date(spool.lastUsed)),
-            ("Registered", nil, date(spool.registered)),
-            ("External ID", "external_id", spool.externalId.nonBlank),
-            ("Comment", "comment", spool.comment.nonBlank),
+            (String(localized: "Location", comment: "Label of a read-only row on the Spool page: the storage location."), "location", spool.location.nonBlank),
+            (String(localized: "Status", comment: "Label of a read-only row on the Spool page: the spool's status."), "status", statusName.nonBlank),
+            (String(localized: "Price", comment: "Label of a read-only row on the Filament and Spool pages."), nil,
+             spool.price.map { $0.formatted(.number.precision(.fractionLength(2))) }),
+            (String(localized: "Lot/Batch", comment: "Label of a read-only row on the Spool page: the lot or batch number."), nil, spool.lotNr.nonBlank),
+            (String(localized: "Purchase Date", comment: "Label of a read-only row on the Spool page."), "purchase_date", date(spool.purchaseDate)),
+            (String(localized: "First Used", comment: "Label of a read-only row on the Spool page."), "first_used", date(spool.firstUsed)),
+            (String(localized: "Last Used", comment: "Label of a read-only row on the Spool page."), "last_used", date(spool.lastUsed)),
+            (String(localized: "Registered", comment: "Label of a read-only row on the Spool page: when the spool was added."), nil, date(spool.registered)),
+            (String(localized: "External ID", comment: "Label of a read-only row on the Manufacturer, Filament and Spool pages: an ID from another system."), "external_id", spool.externalId.nonBlank),
+            (String(localized: "Comment", comment: "Label of a read-only row on the Filament, Manufacturer and Spool pages."), "comment", spool.comment.nonBlank),
         ]
         return rows.compactMap { row in
             if let gate = row.gate, !visibleFieldIDs.contains(gate) { return nil }

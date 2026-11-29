@@ -32,15 +32,19 @@ nonisolated enum LocationCreateOutcome: Equatable, Sendable {
         return true
     }
 
-    /// The one home for this feature's outcome copy. `storageNoun` is
-    /// `BackendCapabilities.storageNoun`, which reads "Spoolman", "FilaMan" or
-    /// "your library" and is written to sit mid-sentence.
-    func note(locationName: String, storageNoun: String) -> String? {
+    /// The one home for this feature's outcome copy. `storage` is
+    /// `BackendCapabilities.storagePlace`.
+    func note(locationName: String, storage: StoragePlace) -> String? {
         switch self {
         case .created, .alreadyExists:
             return nil
         case .registeredOnDeviceOnly:
-            return "\(locationName) is saved on this device. It appears in \(storageNoun) once you assign a spool to it."
+            switch storage {
+            case .onDevice:
+                return String(localized: "\(locationName) is saved on this device. It appears in your library once you assign a spool to it.", comment: "Note after adding a location when the on-device Library is the backend. %@ is the location name.")
+            case .server(let name):
+                return String(localized: "\(locationName) is saved on this device. It appears in \(name) once you assign a spool to it.", comment: "Note after adding a location that the server backend cannot store without spools. First %@ is the location name, second %@ is the backend name, such as Spoolman.")
+            }
         case .failed(let reason):
             return reason
         }
@@ -52,7 +56,7 @@ nonisolated enum LocationCreateOutcome: Equatable, Sendable {
     /// the caller's happy path un-nested.
     static func precheck(name: String, existing: [String]) -> LocationCreateOutcome? {
         let trimmed = LocationName.trimmed(name)
-        guard !trimmed.isEmpty else { return .failed("A location needs a name.") }
+        guard !trimmed.isEmpty else { return .failed(String(localized: "A location needs a name.", comment: "Error when adding a location with a blank name.")) }
 
         let key = LocationName.normalizedKey(trimmed)
         if existing.contains(where: { LocationName.normalizedKey($0) == key }) {

@@ -25,7 +25,7 @@ struct CascadeDeleteCopyTests {
     }
 
     @Test func finalWarningWarnsAboutTagsWhenSpoolsGo() {
-        #expect(CascadeDeleteDialogs.finalWarningMessage(subject: "PolyTerra", impact: filamentImpact, storageNoun: "Spoolman")
+        #expect(CascadeDeleteDialogs.finalWarningMessage(subject: "PolyTerra", impact: filamentImpact, storage: .server("Spoolman"))
                 == "PolyTerra, along with 1 spool, will be permanently deleted from Spoolman. "
                 + "Tags mapped to those spools will no longer find them. This cannot be undone.")
     }
@@ -48,7 +48,7 @@ struct CascadeDeleteCopyTests {
     /// tag sentence is not there to be ignored.
     @Test func finalWarningOmitsTheTagSentenceWithoutSpools() {
         let noSpools = DeletionImpact(filamentIDs: [5], spoolIDs: [], archivedSpoolCount: 0)
-        #expect(CascadeDeleteDialogs.finalWarningMessage(subject: "Polymaker", impact: noSpools, storageNoun: "your library")
+        #expect(CascadeDeleteDialogs.finalWarningMessage(subject: "Polymaker", impact: noSpools, storage: .onDevice)
                 == "Polymaker, along with 1 filament, will be permanently deleted from your library. This cannot be undone.")
     }
 }

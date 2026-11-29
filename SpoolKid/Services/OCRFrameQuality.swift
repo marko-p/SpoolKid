@@ -1,3 +1,5 @@
+import Foundation
+
 /// Cheap per-frame luminance quality assessment for the OCR camera feed.
 /// Pure, `nonisolated`, unit-testable with synthetic `Stats` inputs.
 nonisolated enum OCRFrameQuality {
@@ -20,6 +22,17 @@ nonisolated enum OCRFrameQuality {
     enum Hint: String {
         case glare    = "Reduce glare"
         case contrast = "More light / move closer"
+
+        /// The hint shown over the camera. The raw value stays English: it is
+        /// the status string the scanner reports.
+        var displayText: String {
+            switch self {
+            case .glare:
+                return String(localized: "Reduce glare", comment: "Hint over the label scanner camera: the label reflects too much light.")
+            case .contrast:
+                return String(localized: "More light / move closer", comment: "Hint over the label scanner camera: the image is too dark or flat to read the label.")
+            }
+        }
     }
 
     // MARK: - Stats (pure value type; populated from a pixel buffer in the VC)

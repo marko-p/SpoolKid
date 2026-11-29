@@ -28,9 +28,10 @@ struct SpoolPageView: View {
     /// card's empty-spool-weight set-up).
     var startsEditingAtWeight = false
 
-    @Environment(\.dismiss) private var dismiss
+    private let leave = PageExit()
     @EnvironmentObject private var supportPrompts: SupportPromptService
     @EnvironmentObject private var printer: PrinterService
+    @Environment(\.libraryDetail) private var detail
     @AppStorage(AppConfig.confirmBeforeDeleteKey) private var confirmBeforeDelete: Bool = true
     @AppStorage(AppConfig.locationSortFieldKey) private var locationSortField: String = LocationSortOption.manual.rawValue
     @AppStorage(AppConfig.locationSortAscendingKey) private var locationSortAscending: Bool = true
@@ -43,6 +44,7 @@ struct SpoolPageView: View {
     @State private var pendingNFC: SpoolPageNFC?
     /// Which reader Link Tag and Write Tag use. Never stored.
     @State private var tagReader: TagReader = .iPhone
+    @Environment(\.readerAvailability) private var readers
     /// The reader the operation in flight, or the last write, ran on.
     @State private var run = TagReaderRun()
     @State private var didApplyStart = false
@@ -89,6 +91,8 @@ struct SpoolPageView: View {
                     .pageTitle("Spool")
             }
         }
+        // The wide Library hides its bar while this page edits inline.
+        .holdsLibraryDetail(isEditing)
         .environmentObject(store)
         .task {
             if spool == nil { await store.fetchSpools() }
@@ -102,7 +106,7 @@ struct SpoolPageView: View {
         }
         .onChange(of: spool == nil) { _, isGone in
             if !isGone { wasFound = true }
-            if SpoolPage.shouldDismiss(wasFound: wasFound, spool: spool) { dismiss() }
+            if SpoolPage.shouldDismiss(wasFound: wasFound, spool: spool) { leave() }
         }
         .onChange(of: nfcManager.isScanning) { _, isScanning in
             guard !isScanning, let result = nfcManager.scanResult else { return }
@@ -118,7 +122,7 @@ struct SpoolPageView: View {
             guard let failure = SpoolPage.nfcFailure(message) else { return }
             nfcManager.alertMessage = ""
             pendingNFC = nil
-            actionFailure = ("NFC Error", failure)
+            actionFailure = (String(localized: "NFC Error", comment: "Alert title on the Spool page when an NFC operation failed."), failure)
         }
         .navigationDestination(isPresented: $showingWeigh) {
             WeighSessionView(initialSpool: spool)
@@ -129,11 +133,13 @@ struct SpoolPageView: View {
         .sheet(isPresented: $showingLocations) {
             NavigationStack {
                 LocationPickerSheet(
-                    title: "Move \(spool?.listTitle ?? "Spool") to…",
+                    title: spool.map { String(localized: "Move \($0.listTitle) to…", comment: "Title of the sheet that picks a new location for a spool. %@ is the spool's name.") }
+                        ?? String(localized: "Move Spool to…", comment: "Title of the sheet that picks a new location for a spool."),
                     locations: ManageLocationsView.orderedLocationNames(
                         store: store, sortField: locationSortField, ascending: locationSortAscending
                     ),
-                    onScanTag: { startNFC(.location) }
+                    // A location tag is read by the device's own NFC only.
+                    onScanTag: readers.deviceReadsNFC ? { startNFC(.location) } : nil
                 ) { patch in
                     Task { await setLocation(patch) }
                 }
@@ -147,7 +153,11 @@ struct SpoolPageView: View {
             Button("Unlink", role: .destructive) { Task { await unlink(uid) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Removes this tag from \(spool?.listTitle ?? "this spool") in \(store.capabilities.displayName). The tag itself is not erased.")
+            if let spool {
+                Text("Removes this tag from \(spool.listTitle) in \(store.capabilities.displayName). The tag itself is not erased.", comment: "Alert message on the Spool page when unlinking a tag. First %@ is the spool's name, second %@ is the backend name or Library.")
+            } else {
+                Text("Removes this tag from this spool in \(store.capabilities.displayName). The tag itself is not erased.", comment: "Alert message on the Spool page when unlinking a tag. %@ is the backend name or Library.")
+            }
         }
         .alert(
             actionFailure?.title ?? "",
@@ -170,7 +180,7 @@ struct SpoolPageView: View {
                 if nfcManager.isScanning, let progress = run.progressText {
                     Text(progress).font(.subheadline).foregroundStyle(.secondary)
                 }
-                if nfcManager.lastWriteSucceeded, pendingNFC == nil, run.offersOtherSide {
+                if nfcManager.lastWriteSucceeded, pendingNFC == nil, run.offersOtherSide, readers.deviceReadsNFC {
                     WriteOtherSideButton { beginWrite(spool, replacing: false, reader: .iPhone) }
                         .buttonStyle(.borderless)
                         .needsServer()
@@ -197,6 +207,7 @@ struct SpoolPageView: View {
                 )
             }
         }
+        .readableContentWidth()
         .listStyle(.insetGrouped)
         .staleWhileServerDown()
         .toolbar {
@@ -224,7 +235,7 @@ struct SpoolPageView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button {
-                        filamentIDToOpen = spool.filament.id
+                        if let detail { detail.push(LibraryPush(.filament(spool.filament.id), isNested: true)) } else { filamentIDToOpen = spool.filament.id }
                     } label: {
                         Text(SpoolPage.headerSubtitle(spool))
                             .font(.subheadline)
@@ -248,7 +259,17 @@ struct SpoolPageView: View {
     private var tiles: some View {
         let tiles = SpoolPage.tiles(
             writesLinks: store.tagIdentity.writesLinks,
-            isLinkScanning: pendingNFC == .link && nfcManager.isScanning
+            isLinkScanning: pendingNFC == .link && nfcManager.isScanning,
+            canRead: TagReaderOption.canServe(purpose: .read, printer: printer, store: store,
+                                              deviceReadsNFC: readers.deviceReadsNFC),
+            canWrite: TagReaderOption.canServe(
+                purpose: .write(format: TagFormatService.shared.currentFormat), printer: printer,
+                store: store, deviceReadsNFC: readers.deviceReadsNFC),
+            readReady: TagReaderOption.canStart(selection: tagReader, purpose: .read, printer: printer,
+                                                store: store, deviceReadsNFC: readers.deviceReadsNFC),
+            writeReady: TagReaderOption.canStart(
+                selection: tagReader, purpose: .write(format: TagFormatService.shared.currentFormat),
+                printer: printer, store: store, deviceReadsNFC: readers.deviceReadsNFC)
         )
         return LazyVGrid(
             columns: Array(
@@ -307,7 +328,7 @@ struct SpoolPageView: View {
         note = nil
         switch id {
         case .weigh:
-            showingWeigh = true
+            if let detail { detail.push(LibraryPush(.weigh(spoolID: spoolID))) } else { showingWeigh = true }
         case .writeTag:
             guard let spool else { return }
             // Asked before the write, not after: the new tag's ID is unknown
@@ -330,11 +351,15 @@ struct SpoolPageView: View {
     }
 
     private func beginWrite(_ spool: Spool, replacing: Bool, reader: TagReader? = nil) {
+        let write = SpoolTagWrite.spoolWrite(for: spool, store: store)
+        // No usable reader (a device without NFC, printer busy): start nothing.
+        guard let started = reader.map({ TagReaderRun(reader: $0, isWriting: true) })
+            ?? TagReaderRun.starting(tagReader, purpose: .write(format: write.format), printer: printer,
+                                     store: store, deviceReadsNFC: readers.deviceReadsNFC)
+        else { return }
         replacesOnWriteLink = replacing
         pendingNFC = .write
-        let write = SpoolTagWrite.spoolWrite(for: spool, store: store)
-        run = reader.map { TagReaderRun(reader: $0, isWriting: true) }
-            ?? .start(tagReader, purpose: .write(format: write.format), printer: printer, store: store)
+        run = started
         nfcManager.writeTag(data: write.data, format: write.format, reader: run.reader)
     }
 
@@ -354,11 +379,14 @@ struct SpoolPageView: View {
     }
 
     private func startNFC(_ purpose: SpoolPageNFC) {
-        pendingNFC = purpose
         // A location tag is never on a spool holder: only Link Tag may use a toolhead.
-        run = purpose == .link
-            ? .start(tagReader, purpose: .read, printer: printer, store: store)
-            : .iPhone
+        let started = purpose == .link
+            ? TagReaderRun.starting(tagReader, purpose: .read, printer: printer, store: store,
+                                    deviceReadsNFC: readers.deviceReadsNFC)
+            : (readers.deviceReadsNFC ? TagReaderRun.iPhone : nil)
+        guard let started else { return }
+        pendingNFC = purpose
+        run = started
         nfcManager.startScanning(reader: run.reader)
     }
 
@@ -377,7 +405,7 @@ struct SpoolPageView: View {
             note = await TagLinkService.linkScanned(result, to: spool, in: store)
         case .location:
             guard let name = SpoolPage.locationFromScan(result, registry: store.locationRegistry) else {
-                note = "That isn't a location tag."
+                note = String(localized: "That isn't a location tag.", comment: "Note on the Spool page after scanning a tag that does not label a storage location.")
                 return
             }
             await setLocation(.set(name))
@@ -402,7 +430,7 @@ struct SpoolPageView: View {
     private func setLocation(_ patch: SpoolmanPatchValue<String>) async {
         let result = await store.assignLocation(spoolIDs: [spoolID], to: patch)
         if !result.isCompleteSuccess {
-            note = store.errorMessage ?? "The spool could not be moved."
+            note = store.errorMessage ?? String(localized: "The spool could not be moved.", comment: "Note on the Spool page when changing the spool's location failed and the backend gave no reason.")
         }
     }
 

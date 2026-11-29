@@ -7,7 +7,7 @@
 //  family, reads the weight (`AiLinkScaleFrame`), learning what the scale
 //  means by zero from the way it rests (`AiLinkScaleZero`: the weight is
 //  XORed with a per-scale mask, and the mask is the empty-pan reading). Plain-grams scales that zero themselves
-//  (`CAScaleFrame`, #21) are read too.
+//  (`CAScaleFrame`, #21; `EtekcityScaleFrame`, #25) are read too.
 //
 //  Lives at app level rather than inside a view: connecting takes seconds, and
 //  a scale that reconnects every time a screen appears is unusable on a bench.
@@ -39,9 +39,9 @@ final class BLEScaleService: NSObject, ObservableObject {
         var message: String? {
             switch self {
             case .ready, .unknown: return nil
-            case .unsupported: return "This device has no Bluetooth LE radio."
-            case .unauthorized: return "SpoolKid is not allowed to use Bluetooth. Turn it on for SpoolKid in the iOS Settings app, under Privacy & Security."
-            case .poweredOff: return "Bluetooth is switched off. Turn it on in Control Centre or the iOS Settings app."
+            case .unsupported: return String(localized: "This device has no Bluetooth LE radio.", comment: "Bluetooth scale setup: the device cannot use Bluetooth LE. LE means Low Energy.")
+            case .unauthorized: return String(localized: "SpoolKid is not allowed to use Bluetooth. Turn it on for SpoolKid in the iOS Settings app, under Privacy & Security.", comment: "Bluetooth scale setup: the user denied Bluetooth permission. Privacy & Security is the iOS Settings section name.")
+            case .poweredOff: return String(localized: "Bluetooth is switched off. Turn it on in Control Centre or the iOS Settings app.", comment: "Bluetooth scale setup: Bluetooth is off. Control Centre is the iOS feature.")
             }
         }
     }
@@ -293,12 +293,12 @@ final class BLEScaleService: NSObject, ObservableObject {
     func write(_ bytes: Data, characteristicUUID: String) -> Bool {
         guard let peripheral,
               let characteristic = characteristic(peripheral, uuid: characteristicUUID) else {
-            lastError = "That characteristic is not available right now."
+            lastError = String(localized: "That characteristic is not available right now.", comment: "Bluetooth Scale explorer error shown on screen only: a write was attempted to a characteristic (a Bluetooth data channel) the scale no longer offers.")
             return false
         }
         let withResponse = characteristic.properties.contains(.write)
         guard withResponse || characteristic.properties.contains(.writeWithoutResponse) else {
-            lastError = "\(characteristicUUID) cannot be written to."
+            lastError = String(localized: "\(characteristicUUID) cannot be written to.", comment: "Bluetooth Scale explorer error shown on screen only. %@ is a Bluetooth characteristic identifier (UUID), shown as it is.")
             return false
         }
         peripheral.writeValue(bytes, for: characteristic, type: withResponse ? .withResponse : .withoutResponse)
@@ -601,7 +601,7 @@ extension BLEScaleService: CBCentralManagerDelegate {
         error: Error?
     ) {
         isConnecting = false
-        lastError = error?.localizedDescription ?? "Could not connect to that peripheral."
+        lastError = error?.localizedDescription ?? String(localized: "Could not connect to that peripheral.", comment: "Bluetooth Scale explorer error shown on screen only: the connection to the chosen Bluetooth device failed.")
         logger.error("BLE connect failed: \(error?.localizedDescription ?? "unknown", privacy: .public)")
 
         // A connect the radio gave up on is not a scale the user gave up on.
@@ -754,7 +754,8 @@ extension BLEScaleService {
         let frame: AiLinkScaleWeightFrame
         if let aiLink = AiLinkScaleFrame.weightFrame(from: data) {
             frame = aiLink
-        } else if let plain = CAScaleFrame.weightFrame(from: data) {
+        } else if let plain = CAScaleFrame.weightFrame(from: data)
+                    ?? EtekcityScaleFrame.weightFrame(from: data) {
             // The scale zeroes itself, so nothing is learned for it. Its mask, 0,
             // is still persisted, so the next connection knows the zero before
             // the first frame instead of asking for an empty pan.

@@ -58,11 +58,11 @@ nonisolated enum TagOwner: Equatable, Sendable {
         case .none:
             return nil
         case .spool(_, let label):
-            return "That tag is linked to \(label). A tag belongs to one spool or one location, never both."
+            return String(localized: "That tag is linked to \(label). A tag belongs to one spool or one location, never both.", comment: "Refusal when a tag is claimed that a spool already holds. %@ is the spool's name.")
         case .filament(_, let label):
-            return "That tag identifies the filament \(label). A tag belongs to one spool, one filament or one location."
+            return String(localized: "That tag identifies the filament \(label). A tag belongs to one spool, one filament or one location.", comment: "Refusal when a tag is claimed that a filament already holds. %@ is the filament's name.")
         case .location(let name):
-            return "That tag labels \(name). A tag belongs to one spool or one location, never both."
+            return String(localized: "That tag labels \(name). A tag belongs to one spool or one location, never both.", comment: "Refusal when a tag is claimed that a location already holds. %@ is the location's name.")
         }
     }
 }

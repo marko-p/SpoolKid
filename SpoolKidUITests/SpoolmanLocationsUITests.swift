@@ -18,6 +18,7 @@ final class SpoolmanLocationsUITests: XCTestCase {
             "-spoolman_connection_valid", "YES",
             "-ui_start_spoolman_tab"
         ]
+        app.pinEnglish()
         app.launch()
 
         let manageLocationsRow = app.descendants(matching: .any)

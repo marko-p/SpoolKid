@@ -24,6 +24,9 @@ struct ManageLocationsView: View {
     @EnvironmentObject private var store: SpoolDataStore
     @Environment(\.serverLink) private var serverLink
     @Environment(\.editMode) private var editMode
+    /// Assign Spools scans tags: it takes the device's own NFC.
+    @Environment(\.readerAvailability) private var readers
+    @Environment(\.libraryDetail) private var detail
 
     @AppStorage(AppConfig.locationSortFieldKey)
     private var locationSortField: String = LocationSortOption.manual.rawValue
@@ -228,9 +231,9 @@ struct ManageLocationsView: View {
 
     var body: some View {
         HarmonizedSearchList(
-            title: "Manage Locations",
+            title: String(localized: "Manage Locations", comment: "Title of the screen that lists and edits locations."),
             searchText: $searchText,
-            prompt: "Search locations and spools...",
+            prompt: String(localized: "Search locations and spools...", comment: "Placeholder of the search field in Manage Locations."),
             selection: $selection,
             trailingControlCount: 1,
             collapsesTrailing: true,
@@ -245,7 +248,11 @@ struct ManageLocationsView: View {
             },
             pinnedTrailing: {
                 Button { sheet = .add } label: {
-                    Label("Add Location", systemImage: "plus")
+                    Label {
+                        Text("Add Location", comment: "Toolbar button in Manage Locations that opens the add-location form.")
+                    } icon: {
+                        Image(systemName: "plus")
+                    }
                 }
                 .needsServer()
                 .accessibilityIdentifier("locations.add")
@@ -270,7 +277,7 @@ struct ManageLocationsView: View {
                     LocationAssignmentView(initialLocationName: name)
                 case .assignSelection(let ids):
                     LocationPickerSheet(
-                        title: ids.count == 1 ? "Assign 1 spool to…" : "Assign \(ids.count) spools to…",
+                        title: String(localized: "Assign \(ids.count) spools to…", comment: "Title of the location picker when assigning selected spools. %lld is how many spools are selected; the catalog has plural forms."),
                         locations: orderedLocations
                     ) { patch in
                         assign(spoolIDs: ids, to: patch)
@@ -302,7 +309,11 @@ struct ManageLocationsView: View {
                 .listRowSeparator(.hidden)
         } else if let error = loadError {
             ContentUnavailableView {
-                Label("Could Not Load Locations", systemImage: "exclamationmark.triangle")
+                Label {
+                    Text("Could Not Load Locations", comment: "Title shown in Manage Locations when loading failed.")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
             } description: {
                 Text(error)
             } actions: {
@@ -316,11 +327,15 @@ struct ManageLocationsView: View {
                 if isSearching {
                     ContentUnavailableView.search(text: searchText)
                 } else {
-                    ContentUnavailableView(
-                        "No Locations",
-                        systemImage: "mappin.and.ellipse",
-                        description: Text("Add a location, or assign a spool to one.")
-                    )
+                    ContentUnavailableView {
+                        Label {
+                            Text("No Locations", comment: "Title shown in Manage Locations when there is no location.")
+                        } icon: {
+                            Image(systemName: "mappin.and.ellipse")
+                        }
+                    } description: {
+                        Text("Add a location, or assign a spool to one.", comment: "Hint shown in Manage Locations when there is no location.")
+                    }
                 }
             }
             .listRowBackground(Color.clear)
@@ -449,13 +464,13 @@ struct ManageLocationsView: View {
                 : 0,
             isMissingFromBackend: !group.isUnassigned
                 && store.syncState(forLocationNamed: group.name) == .missingFromBackend,
-            storageNoun: store.capabilities.storageNoun,
+            storage: store.capabilities.storagePlace,
             showsControls: grabbed == nil && !isSelecting,
             onOpenDetail: { openDetail(group.name) },
             grip: {
                 if allowsDragging {
                     DragGrip(
-                        accessibilityLabel: "Reorder \(group.name)",
+                        accessibilityLabel: String(localized: "Reorder \(group.name)", comment: "VoiceOver label of the drag handle that reorders a location. %@ is the location name."),
                         onBegin: { begin(.location(group.name)) },
                         onChange: { location in
                             dragLocation = location
@@ -487,7 +502,7 @@ struct ManageLocationsView: View {
             Spacer(minLength: 8)
             if allowsDragging {
                 DragGrip(
-                    accessibilityLabel: "Move \(spool.listTitle)",
+                    accessibilityLabel: String(localized: "Move \(spool.listTitle)", comment: "VoiceOver label of the drag handle that moves a spool to another location. %@ is the spool name."),
                     onBegin: { begin(.spool(spool.id, from: group.name)) },
                     onChange: { location in
                         dragLocation = location
@@ -671,8 +686,8 @@ struct ManageLocationsView: View {
             withAnimation(.snappy) { _ = pendingLocation.removeValue(forKey: spoolID) }
             if !ok {
                 store.postSaveNotice(
-                    store.errorMessage ?? "The spool could not be moved.",
-                    record: spool(spoolID)?.listTitle ?? "Spool #\(spoolID)"
+                    store.errorMessage ?? String(localized: "The spool could not be moved.", comment: "Notice when assigning a spool to a location failed and the backend gave no reason."),
+                    record: spool(spoolID)?.listTitle ?? String(localized: "Spool #\(spoolID)", comment: "Fallback record name in a notice when the spool is not in the list. %lld is the spool ID.")
                 )
             }
         }
@@ -685,17 +700,18 @@ struct ManageLocationsView: View {
             selection.removeAll()
             editMode?.wrappedValue = .inactive
             if !result.isCompleteSuccess {
-                bulkMessage = "Moved \(result.succeeded) of \(result.total). \(result.failed) could not be moved."
+                bulkMessage = String(localized: "Moved \(result.succeeded) of \(result.total). \(result.failed) could not be moved.", comment: "Alert message after assigning several spools to a location and some failed. First %lld is how many moved, second %lld the total selected, third %lld how many failed.")
             }
         }
     }
 
     private func openDetail(_ name: String) {
-        detailTarget = Self.canonicalLocationName(
+        let canonical = Self.canonicalLocationName(
             for: name,
             observed: store.spools.compactMap(\.location),
             known: store.locations
         )
+        if let detail { detail.push(LibraryPush(.location(canonical))) } else { detailTarget = canonical }
     }
 
     private func reload() async {
@@ -791,7 +807,7 @@ struct ManageLocationsView: View {
     private var selectionBar: some View {
         if isSelecting {
             SelectionActionBar(
-                verb: "Assign",
+                verb: String(localized: "Assign", comment: "Verb on the bulk action button of the selection bar in Manage Locations, which assigns the selected spools to a location."),
                 count: selection.count,
                 totalCount: selectableSpoolIDs.count,
                 allSelected: selection.count == selectableSpoolIDs.count && !selectableSpoolIDs.isEmpty,
@@ -805,14 +821,18 @@ struct ManageLocationsView: View {
                 },
                 onAction: { sheet = .assignSelection(Array(selection)) }
             )
-        } else if loadError == nil {
+        } else if loadError == nil && readers.deviceReadsNFC {
             // The screen's main job at the bench: scan a location tag, then
             // spools. A full-width button at the thumb, like Scan Tag and
             // Weigh's bar, instead of a fourth toolbar icon (audit L5).
             // Hidden while the list failed to load: Retry is that state's one
             // primary action.
             Button { sheet = .assignSession(nil) } label: {
-                Label("Assign Spools", systemImage: "wave.3.right")
+                Label {
+                    Text("Assign Spools", comment: "Full-width button at the bottom of Manage Locations that scans a location tag, then spool tags.")
+                } icon: {
+                    Image(systemName: "wave.3.right")
+                }
                     .font(.headline)
                     .padding(.vertical)
                     .frame(maxWidth: .infinity)

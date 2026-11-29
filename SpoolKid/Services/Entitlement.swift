@@ -45,8 +45,14 @@ nonisolated struct QuotaError: LocalizedError, Equatable, Sendable {
     let limit: Int
 
     var errorDescription: String? {
-        "You've reached the limit of \(limit.formatted()) \(entity.displayName) in your on-device library. "
-            + "To add another, delete one you no longer need — or connect your own Spoolman server for more capacity."
+        switch entity {
+        case .spools:
+            String(localized: "You've reached the limit of \(limit) spools in your on-device library. To add another, delete one you no longer need — or connect your own Spoolman server for more capacity.", comment: "Shown when the free on-device Library is full. %lld is the most spools it holds; the catalog has plural forms.")
+        case .filaments:
+            String(localized: "You've reached the limit of \(limit) filaments in your on-device library. To add another, delete one you no longer need — or connect your own Spoolman server for more capacity.", comment: "Shown when the free on-device Library is full. %lld is the most filaments it holds; the catalog has plural forms.")
+        case .vendors:
+            String(localized: "You've reached the limit of \(limit) manufacturers in your on-device library. To add another, delete one you no longer need — or connect your own Spoolman server for more capacity.", comment: "Shown when the free on-device Library is full. %lld is the most manufacturers it holds; the catalog has plural forms.")
+        }
     }
 }
 

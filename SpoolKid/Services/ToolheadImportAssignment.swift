@@ -40,7 +40,9 @@ enum ToolheadImportAssignment {
         )
     }
 
-    static let tagNotLinkedText = "The tag isn't linked to this spool."
+    static var tagNotLinkedText: String {
+        String(localized: "The tag isn't linked to this spool.", comment: "Note after Add Spool from a toolhead's tag: the spool was saved but the tag link was not.")
+    }
 
     /// Said after Add Spool when the spool saved but its tag didn't land on it.
     static func tagNote(linkedSpoolID: Int?, savedSpoolID: Int) -> String? {
@@ -54,9 +56,9 @@ enum ToolheadImportAssignment {
         guard saved else { return tagNote }
         var assignment: String?
         if step == .waitForPrint {
-            assignment = "Saved to the Library. Assign it to \(toolhead) once the print ends."
+            assignment = String(localized: "Saved to the Library. Assign it to \(toolhead) once the print ends.", comment: "Note after Add Spool from a toolhead's tag, while a print runs. %@ is the toolhead's name, such as T2.")
         } else if let reason = outcome?.message {
-            assignment = "Saved to the Library, but not assigned to \(toolhead): \(reason)"
+            assignment = String(localized: "Saved to the Library, but not assigned to \(toolhead): \(reason)", comment: "Note after Add Spool from a toolhead's tag. First %@ is the toolhead's name, such as T2; second %@ is why the assignment failed.")
         }
         return SaveOutcome.combinedNote([tagNote, assignment])
     }

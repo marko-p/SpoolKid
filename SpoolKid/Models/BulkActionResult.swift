@@ -17,8 +17,9 @@ nonisolated struct BulkActionResult {
     /// backend's last message; without one the count has to speak alone.
     func partialFailureMessage(reason: String? = nil) -> String {
         let stated = reason?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sentence = "Deleted \(succeeded) of \(total). \(failed) could not be deleted"
-        guard let stated, !stated.isEmpty else { return sentence + "." }
-        return sentence + ": \(stated)"
+        guard let stated, !stated.isEmpty else {
+            return String(localized: "Deleted \(succeeded) of \(total). \(failed) could not be deleted.", comment: "Alert message after a bulk delete where some rows failed. First %lld is how many were deleted, second %lld is how many were selected, third %lld is how many failed.")
+        }
+        return String(localized: "Deleted \(succeeded) of \(total). \(failed) could not be deleted: \(stated)", comment: "Alert message after a bulk delete where some rows failed. First %lld is how many were deleted, second %lld is how many were selected, third %lld is how many failed, %@ is the reason the server gave.")
     }
 }

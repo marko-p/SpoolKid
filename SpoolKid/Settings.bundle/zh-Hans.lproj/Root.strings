@@ -1,0 +1,13 @@
+/* Settings app strings for SpoolKid. Keys are the English text; values are translated per language. */
+"Recent Tags" = "最近标签";
+"Recent Tags to Remember" = "记住的最近标签数";
+"Diagnostics" = "诊断";
+"Turns on the bug button in the top-left of the Tags and Library tabs, where the features being worked on collect samples you can share: filament label scans, and Bluetooth scales.\n\nWhile it is on, every label scan you finish reviewing is kept on this phone so you can send it later. Nothing is ever sent automatically and nothing is uploaded — each capture ends at a Share sheet you drive.\n\nTo send one, open an issue at github.com/marko-p/SpoolKid and attach the file." = "在“标签”和“耗材库”标签页左上角显示调试按钮。正在开发的功能会在那里收集可供您分享的样本：耗材标贴扫描和蓝牙秤数据。\n\n开启期间，您审核完成的每次标贴扫描都会保留在此手机上，以便稍后发送。任何数据都不会自动发送或上传，每次捕获都以您操作的分享菜单结束。\n\n如需发送，请在 github.com/marko-p/SpoolKid 提交 issue 并附上文件。";
+"Help Improve SpoolKid" = "帮助改进 SpoolKid";
+"Support" = "支持";
+"SpoolKid occasionally asks whether you'd like to support its development. Turn this on to stop those prompts for good. Tapping a support link, or “Don’t show again” on the prompt itself, also turns it on — this switch is the way back off." = "SpoolKid 偶尔会询问您是否愿意支持其开发。开启此项即可永久停止这些提示。轻点支持链接或提示中的“不再显示”也会开启此项；如需恢复提示，请关闭此开关。";
+"Never Show Support Prompts" = "永不显示支持提示";
+"Reset" = "重置";
+"Enable this toggle, then reopen SpoolKid to clear ALL app data — including your on-device library (spools, filaments, manufacturers, locations), connection settings, remembered form data, recent tags, and tips. The app returns to its first-launch state. This toggle resets itself after the data is cleared." = "开启此开关后重新打开 SpoolKid，即可清除 App 的全部数据，包括本机耗材库（料盘、耗材、厂商、位置）、连接设置、记住的表单数据、最近标签和提示。App 将恢复到首次启动时的状态。数据清除后，此开关会自动关闭。";
+"Reset All Data on Next Launch" = "下次启动时重置所有数据";
+"Acknowledgements" = "致谢";

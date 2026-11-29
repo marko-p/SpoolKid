@@ -20,7 +20,8 @@ struct FilamentColorEditor: View {
     /// A tag stores no pattern, so Write Tag hides the picker and its footer.
     let showsPattern: Bool
     /// A leading label row, for a host with no section header of its own.
-    let title: String?
+    /// A literal at the call site is localized.
+    let title: LocalizedStringKey?
     /// The host's TD box, when it shows one: a TD1S color scan also fills it
     /// while it is empty. Nil where there is no TD row (Write Tag, or TD hidden).
     let transmissionDistance: Binding<String>?
@@ -28,7 +29,7 @@ struct FilamentColorEditor: View {
     init(
         colors: Binding<FilamentColors>,
         showsPattern: Bool = true,
-        title: String? = nil,
+        title: LocalizedStringKey? = nil,
         transmissionDistance: Binding<String>? = nil
     ) {
         _colors = colors
@@ -53,7 +54,9 @@ struct FilamentColorEditor: View {
             HStack {
                 FilamentColorRow(
                     hex: hexBinding(at: index),
-                    label: colors.isMulti ? "Color \(index + 1)" : "Color",
+                    label: colors.isMulti
+                        ? String(localized: "Color \(index + 1)", comment: "Label of one color well in a multi-color filament. %lld is the color's position, such as 2. Also read by VoiceOver.")
+                        : String(localized: "Color", comment: "Label of the color well of a single-color filament. Also read by VoiceOver."),
                     transmissionDistance: transmissionDistance
                 )
 

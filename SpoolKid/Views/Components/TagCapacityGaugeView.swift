@@ -8,8 +8,8 @@ struct TagCapacityGaugeView: View {
 
     private var readout: String {
         breakdown.fits
-            ? "\(breakdown.total) / \(breakdown.capacity) B"
-            : "\(breakdown.total) / \(breakdown.capacity) B · \(breakdown.over) over"
+            ? String(localized: "\(breakdown.total) / \(breakdown.capacity) B", comment: "Write Tag, tag capacity gauge readout: bytes used out of bytes available. First %lld is the bytes used; second %lld the tag's capacity; B is bytes.")
+            : String(localized: "\(breakdown.total) / \(breakdown.capacity) B · \(breakdown.over) over", comment: "Write Tag, tag capacity gauge readout when the data does not fit. First %lld is the bytes needed; second %lld the tag's capacity; third %lld how many bytes over; B is bytes.")
     }
 
     var body: some View {
@@ -60,17 +60,19 @@ struct TagCapacityGaugeView: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)],
                   alignment: .leading, spacing: 4) {
             legendItem(Color(.systemGray), "NFC-V", breakdown.overhead)
-            legendItem(.teal, "Material", breakdown.material)
+            legendItem(.teal, String(localized: "Material", comment: "Tag capacity gauge legend: bytes used by the filament data on the tag. A number and B (bytes) follow."), breakdown.material)
             if breakdown.url > 0 {
                 legendItem(.indigo, "URL", breakdown.url)
             }
             if breakdown.aux > 0 {
                 // Only a layout that also wrote a length lets the printer count
                 // down; the region is written either way.
-                legendItem(.orange, breakdown.countsDown ? "Printer countdown" : "Printer area", breakdown.aux)
+                legendItem(.orange, breakdown.countsDown
+                    ? String(localized: "Printer countdown", comment: "Tag capacity gauge legend: bytes the printer rewrites to count down the remaining length. A number and B (bytes) follow.")
+                    : String(localized: "Printer area", comment: "Tag capacity gauge legend: bytes reserved for the printer's own data. A number and B (bytes) follow."), breakdown.aux)
             }
             if breakdown.fits {
-                legendItem(Color(.tertiarySystemFill), "Free", breakdown.free)
+                legendItem(Color(.tertiarySystemFill), String(localized: "Free", comment: "Tag capacity gauge legend: bytes still free on the tag. A number and B (bytes) follow."), breakdown.free)
             }
         }
         .font(.caption2)
@@ -84,7 +86,7 @@ struct TagCapacityGaugeView: View {
                 .frame(width: 9, height: 9)
                 .overlay(RoundedRectangle(cornerRadius: 2)
                     .stroke(Color.primary.opacity(0.15), lineWidth: 0.5))
-            Text("\(label) \(bytes) B")
+            Text("\(label) \(bytes) B", comment: "Tag capacity gauge legend entry. First %@ is the already translated segment name (for example Free), second %lld is the byte count; B means bytes.")
         }
     }
 }

@@ -30,7 +30,7 @@ struct FilamentTagCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HubEntitySection(
-                title: "Filament", section: section, showsTagData: .constant(false),
+                title: String(localized: "Filament", comment: "Section title on the Scan Result screen for the filament."), section: section, showsTagData: .constant(false),
                 backendName: backendName,
                 infoLines: HubActionPlan.filamentTagInfoLines(
                     for: section, filamentTitle: filament.listTitle, backendName: backendName,

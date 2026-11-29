@@ -113,8 +113,8 @@ struct SpoolmanSettingsView: View {
     private func rowLabel(_ row: MigrationRow) -> String {
         switch row {
         case .record: TagStoreText.recordCopyRowLabel(displayName: store.capabilities.displayName)
-        case .intoCardUIDs: "Copy \(TagStore.spoolmanTags.displayName) to \(TagStore.cardUIDs.displayName)"
-        case .intoSpoolmanTags: "Copy \(TagStore.cardUIDs.displayName) to \(TagStore.spoolmanTags.displayName)"
+        case .intoCardUIDs: String(localized: "Copy \(TagStore.spoolmanTags.displayName) to \(TagStore.cardUIDs.displayName)", comment: "Backend settings, Migration Management button. First %@ is the source tag store name, second %@ the target tag store name.")
+        case .intoSpoolmanTags: String(localized: "Copy \(TagStore.cardUIDs.displayName) to \(TagStore.spoolmanTags.displayName)", comment: "Backend settings, Migration Management button. First %@ is the source tag store name, second %@ the target tag store name.")
         }
     }
 
@@ -131,7 +131,7 @@ struct SpoolmanSettingsView: View {
                         HStack {
                             Text(rowLabel(row))
                             Spacer()
-                            Text(count == 1 ? "1 missing" : "\(count) missing")
+                            Text("\(count) missing", comment: "Backend settings, Migration Management row: how many tag links are not yet copied. %lld is the count.")
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -155,7 +155,7 @@ struct SpoolmanSettingsView: View {
         switch row {
         case .record:
             TagStoreCopyView(
-                title: "Copy Tag Links",
+                title: String(localized: "Copy Tag Links", comment: "Title of the sheet that copies tag links from this phone to the backend."),
                 intro: TagStoreText.recordCopyIntro(count: count, displayName: store.capabilities.displayName),
                 onCopied: onCopied,
                 perform: { await TagStoreSync.copyRecord(snapshot: TagAssociationStore.shared.snapshot(), in: $0) }
@@ -196,11 +196,11 @@ struct SpoolmanSettingsView: View {
     /// `.local` declares no connection flag, so `BackendAvailability` reads it
     /// as available and it never takes the warning branch.
     static func pickerFooter(for kind: BackendKind, isConnected: Bool) -> String {
-        let base = "Takes effect as soon as you leave this screen."
-        guard !isConnected else { return base }
+        guard !isConnected else {
+            return String(localized: "Takes effect as soon as you leave this screen.", comment: "Backend settings footer under the backend picker when the chosen backend is connected.")
+        }
         let name = BackendCapabilities.for(kind).displayName
-        return base + " \(name) isn't connected yet — set it up below, or choose "
-            + "\(BackendCapabilities.local.displayName) to keep using the spools on this iPhone."
+        return String(localized: "Takes effect as soon as you leave this screen. \(name) isn't connected yet — set it up below, or choose \(BackendCapabilities.local.displayName) to keep using the spools on this iPhone.", comment: "Backend settings footer under the backend picker when the chosen backend is not connected yet. First %@ is the chosen backend's name (Spoolman or FilaMan), second %@ is the on-device backend's name (Library).")
     }
 
     /// The switch that is on while the other is off cannot be turned off:
@@ -299,7 +299,7 @@ struct SpoolmanSettingsView: View {
         switch target {
         case .cardUIDs:
             if await store.deleteCardUIDsField() == false {
-                deleteFailure = store.errorMessage ?? "card_uids could not be deleted."
+                deleteFailure = store.errorMessage ?? String(localized: "card_uids could not be deleted.", comment: "Alert message when removing the card_uids custom field from the server failed. card_uids is a technical field name, do not translate it.")
             }
         case .spoolmanTags:
             let result = await store.deleteSpoolmanTagLinks()
@@ -331,8 +331,8 @@ struct SpoolmanSettingsView: View {
             Section {
                 Picker("Backend", selection: backendKindSelection) {
                     Text("Library (on device)").tag(BackendKind.local.rawValue)
-                    Text("Spoolman").tag(BackendKind.spoolman.rawValue)
-                    Text("FilaMan").tag(BackendKind.filaman.rawValue)
+                    Text(verbatim: "Spoolman").tag(BackendKind.spoolman.rawValue)
+                    Text(verbatim: "FilaMan").tag(BackendKind.filaman.rawValue)
                 }
             } header: {
                 Text("Backend")
@@ -427,6 +427,7 @@ struct SpoolmanSettingsView: View {
 
             migrationSection
         }
+        .readableContentWidth()
         // Issue #24: links made while SpoolLink was off are only in Spoolman
         // Tags; turning it on offers to copy them into card_uids.
         .onChange(of: spoolLinkEnabled) { _, on in

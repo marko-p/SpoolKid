@@ -90,7 +90,7 @@ struct TagTargetPicker: View {
     static func mappedTagDisclosureText(for spool: Spool) -> String? {
         let mappedUIDs = spool.mappedCardUIDs
         guard !mappedUIDs.isEmpty else { return nil }
-        return "Mapped tags (will be overwritten): \(mappedUIDs.joined(separator: ", "))"
+        return String(localized: "Mapped tags (will be overwritten): \(mappedUIDs.joined(separator: ", "))", comment: "Note under a spool row in the tag target picker: the spool already has tags that writing would replace. %@ is their UIDs separated by commas.")
     }
 
     /// A transfer with nothing ticked would move nothing; the rows wait for
@@ -121,9 +121,13 @@ struct TagTargetPicker: View {
 
     var body: some View {
         HarmonizedSearchList(
-            title: filamentTargets == nil ? "Choose Spool" : "Choose Spool or Filament",
+            title: filamentTargets == nil
+                ? String(localized: "Choose Spool", comment: "Title of the picker for the spool a tag should belong to.")
+                : String(localized: "Choose Spool or Filament", comment: "Title of the picker for the spool or filament a tag should belong to."),
             searchText: $searchText,
-            prompt: filamentTargets == nil ? "Search spools" : "Search"
+            prompt: filamentTargets == nil
+                ? String(localized: "Search spools", comment: "Placeholder of the search field in the tag target picker when only spools are listed.")
+                : String(localized: "Search", comment: "Placeholder of the search field in the tag target picker when spools and filaments are listed.")
         ) {
             if let offer = tagMoveOffer {
                 tagChecklist(offer)
@@ -186,10 +190,10 @@ struct TagTargetPicker: View {
             Text("Move Tags from \(offer.sourceTitle)")
         } footer: {
             Text(isSelectionBlocked
-                 ? "Tick at least one tag to move."
+                 ? String(localized: "Tick at least one tag to move.", comment: "Footer of the tag move checklist when no tag is ticked.")
                  : filamentTargets == nil
-                    ? "Ticked tags move to the spool you choose and are removed from \(offer.sourceTitle)."
-                    : "Ticked tags move to the spool or filament you choose and are removed from \(offer.sourceTitle).")
+                    ? String(localized: "Ticked tags move to the spool you choose and are removed from \(offer.sourceTitle).", comment: "Footer of the tag move checklist when only spools can be chosen. %@ is the name of the spool the tags come from.")
+                    : String(localized: "Ticked tags move to the spool or filament you choose and are removed from \(offer.sourceTitle).", comment: "Footer of the tag move checklist when a spool or a filament can be chosen. %@ is the name of the spool the tags come from."))
                 .font(.subheadline)
         }
     }
@@ -218,7 +222,9 @@ struct TagTargetPicker: View {
         }
 
         if !searchAllResults.isEmpty {
-            Section(allowAllSpools && searchText.isEmpty ? "All Spools" : "All Spools (search results)") {
+            Section(allowAllSpools && searchText.isEmpty
+                    ? String(localized: "All Spools", comment: "Section header in the tag target picker listing every spool.")
+                    : String(localized: "All Spools (search results)", comment: "Section header in the tag target picker listing the spools that match the search.")) {
                 ForEach(searchAllResults) { spool in
                     Button {
                         onSelect(.spool(spool), movedTagUIDs)
@@ -306,7 +312,7 @@ struct TagTargetPicker: View {
                     .lineLimit(1)
 
                 if match.brandMismatch {
-                    Text("Brand mismatch — capped at 79%")
+                    Text("Brand mismatch — capped at \(79.formatted(.percent))", comment: "Filament match row: the brand differs, so the match score cannot exceed 79%. %@ is that percentage, already formatted.")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)

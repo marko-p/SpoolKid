@@ -27,6 +27,8 @@ struct PrinterTabView: View {
     @EnvironmentObject private var printer: PrinterService
     @EnvironmentObject private var store: SpoolDataStore
     @Environment(\.scenePhase) private var scenePhase
+    /// Scan Tag reads with the device's own NFC; the toolheads read through their sheets.
+    @Environment(\.readerAvailability) private var readers
     @StateObject private var scanner = NFCManager()
     @State private var openToolhead: ToolheadState?
     @State private var showSettings = false
@@ -34,6 +36,8 @@ struct PrinterTabView: View {
     @State private var toConfirm: PendingAssignment?
     @State private var scanProblem: String?
     @State private var refreshProblem: String?
+    @State private var toolheadWidth: CGFloat = 0
+    @State private var viewportSize: CGSize = .zero
 
     private var isOnline: Bool { printer.connection == .online }
 
@@ -99,34 +103,102 @@ struct PrinterTabView: View {
 
     private var toolheadGrid: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    ForEach(printer.profile.arranged(printer.toolheads)) { toolhead in
-                        Button { openToolhead = toolhead } label: {
-                            ToolheadCard(toolhead: toolhead)
-                        }
-                        .buttonStyle(.plain)
+            VStack(spacing: 16) {
+                VStack(spacing: 16) {
+                    header
+                        .frame(maxWidth: headerWidth)
+                    if let job = printer.live.job {
+                        Text(job.summary())
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                .opacity(isOnline ? 1 : 0.5)
+                toolheadRow
+                    .opacity(isOnline ? 1 : 0.5)
             }
+            .frame(maxWidth: .infinity)
             .padding()
         }
+        .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width, height: $0.size.height) } action: { viewportSize = $0 }
         .refreshable { await refresh() }
         .floatingBottomBar(alignedToTabBar: false) {
             HStack(spacing: 24) {
-                BottomBarButton(title: "Refresh", systemImage: "arrow.clockwise", large: true) {
+                BottomBarButton(title: String(localized: "Refresh", comment: "Printer tab bottom bar icon button: reload the toolhead state."), systemImage: "arrow.clockwise", large: true) {
                     Task { await refresh() }
                 }
-                BottomBarButton(title: "Scan Tag", systemImage: "wave.3.right", prominent: true, large: true) {
-                    scanner.startScanning(rejectingLocationTags: true)
+                if readers.deviceReadsNFC {
+                    BottomBarButton(title: String(localized: "Scan Tag", comment: "Printer tab bottom bar icon button: read an NFC tag at an RFID reader."), systemImage: "wave.3.right", prominent: true, large: true) {
+                        scanner.startScanning(rejectingLocationTags: true)
+                    }
+                    .disabled(!isOnline || printer.activity.blocksWrites)
                 }
-                .disabled(!isOnline || printer.activity.blocksWrites)
             }
-            // The same gap above the tab bar as Library's and Tags' bars.
-            .padding(.vertical)
         }
+    }
+
+    /// What is on the screen besides the header and the row: padding, the gap
+    /// under the top block, and the job line with its gap.
+    private var fixedHeight: CGFloat { 32 + 16 + (printer.live.job == nil ? 0 : 36) }
+
+    /// The header's width: 420 pt, less (down to 300) on a wide screen where
+    /// that lets the toolheads show full detail.
+    private var headerWidth: CGFloat {
+        guard viewportSize.height > 0 else { return PrinterRowLayout.headerMaxWidth }
+        return PrinterRowLayout.headerWidth(availableWidth: viewportSize.width - 32, availableHeight: viewportSize.height, fixedHeight: fixedHeight)
+    }
+
+    /// The width of one toolhead: the row fills what is left under the header
+    /// and job line, down to the floating bar. Until measured, the full cap.
+    private var toolheadMaxWidth: CGFloat {
+        guard viewportSize.height > 0 else { return PrinterRowLayout.maxToolheadWidth }
+        let availableHeight = viewportSize.height - fixedHeight - PrinterRowLayout.headerHeight(width: headerWidth)
+        return PrinterRowLayout.toolheadWidth(rowWidth: viewportSize.width - 32, availableHeight: availableHeight)
+    }
+
+    private var toolheadRow: some View {
+        let detail = ToolheadDisplay.Detail.forWidth(toolheadWidth)
+        return HStack(alignment: .top, spacing: 8) {
+            ForEach(printer.toolheads) { toolhead in
+                let spool = ToolheadSpoolMatch.spool(for: toolhead, printer: printer, store: store)
+                let attention = attentionLines(for: toolhead, spool: spool)
+                let display = ToolheadDisplay.make(
+                    toolhead: toolhead,
+                    extruder: printer.live.extruders[toolhead.index],
+                    activeToolhead: printer.live.activeToolhead,
+                    activity: printer.activity,
+                    weightLeftText: spool?.remainingWeightText,
+                    attention: attention
+                )
+                VStack(spacing: 6) {
+                    Button { openToolhead = toolhead } label: {
+                        U1ToolheadView(display: display, detail: detail)
+                            .frame(maxWidth: toolheadMaxWidth)
+                    }
+                    .buttonStyle(.plain)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { toolheadWidth = $0 }
+                    if detail == .full {
+                        ForEach(attention, id: \.self) { line in
+                            Text(line)
+                                .font(.caption).foregroundStyle(.orange)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The printer's note, then an unlinked tag, then a mismatch with the Library spool.
+    private func attentionLines(for toolhead: ToolheadState, spool: Spool?) -> [String] {
+        var lines: [String] = []
+        if let note = printer.notes[toolhead.index]?.message { lines.append(note) }
+        if case .unlinked = ToolheadTagImport.offer(for: toolhead, printer: printer, store: store) {
+            lines.append(String(localized: "Tag not in Library", comment: "Printer tab, note on a toolhead: the NFC tag read there matches no spool in the Library."))
+        }
+        if let mismatch = ToolheadMismatch.of(toolhead, spool: spool)?.message { lines.append(mismatch) }
+        return lines
     }
 
     private func refresh() async {
@@ -150,9 +222,9 @@ struct PrinterTabView: View {
     private var stateLabel: String {
         switch printer.connection {
         case .online: printer.activity.label
-        case .connecting: "Connecting…"
-        case .needsSignIn: "Sign In"
-        case .offline, .notConfigured: "Offline"
+        case .connecting: String(localized: "Connecting…", comment: "Printer status shown on the drawn printer's screen: the app is connecting.")
+        case .needsSignIn: String(localized: "Sign In", comment: "Printer status shown on the drawn printer's screen: the printer wants a sign-in.")
+        case .offline, .notConfigured: String(localized: "Offline", comment: "Printer status shown on the drawn printer's screen: the printer can't be reached.")
         }
     }
 
@@ -162,7 +234,7 @@ struct PrinterTabView: View {
         let spool = result.cardUID.flatMap { SpoolMappingService.spool(in: store.spools, claiming: $0) }
             ?? result.tagData?.spoolmanId.flatMap { id in store.spools.first { $0.id == id } }
         guard let spool else {
-            scanProblem = "No Library spool is linked to this tag."
+            scanProblem = String(localized: "No Library spool is linked to this tag.", comment: "Printer tab alert after scanning a tag: no spool in the Library has this tag.")
             return
         }
         scanned = PendingAssignment(
@@ -192,70 +264,6 @@ enum ToolheadScanTag {
         case .tigerTag: .tigerTag
         case .webUrl, .backendLabel, .ocr: nil
         }
-    }
-}
-
-/// One toolhead at a glance. The Library spool is named when it can be told.
-struct ToolheadCard: View {
-    let toolhead: ToolheadState
-    @EnvironmentObject private var printer: PrinterService
-    @EnvironmentObject private var store: SpoolDataStore
-
-    private var spool: Spool? { ToolheadSpoolMatch.spool(for: toolhead, printer: printer, store: store) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(toolhead.name).font(.headline)
-                Spacer()
-                if let source = toolhead.source.label {
-                    Text(source).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if let note = printer.notes[toolhead.index] {
-                Label(note.message, systemImage: "info.circle")
-                    .font(.subheadline).foregroundStyle(.orange)
-            }
-            if toolhead.hasData {
-                // Swatch beside the filament, so four cards fit on one screen
-                // under the printer drawing (owner, 2026-11-09).
-                HStack(spacing: 10) {
-                    FilamentSwatch(colors: toolhead.colors, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text([toolhead.material, toolhead.subtype].compactMap { $0 }.joined(separator: " "))
-                            .font(.body).lineLimit(1)
-                        if let vendor = toolhead.vendor {
-                            Text(vendor).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                }
-                if let spool {
-                    Text([spool.listTitle, spool.remainingWeightText].compactMap { $0 }.joined(separator: " · "))
-                        .font(.subheadline).lineLimit(2)
-                }
-                if !toolhead.isLoaded {
-                    Text("Not loaded").font(.subheadline).foregroundStyle(.secondary)
-                }
-                if case .unlinked = ToolheadTagImport.offer(for: toolhead, printer: printer, store: store) {
-                    Label("Tag not in Library", systemImage: "tag")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                if let mismatch = ToolheadMismatch.of(toolhead, spool: spool) {
-                    Label(mismatch.message, systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline).foregroundStyle(.orange)
-                }
-            } else {
-                Spacer(minLength: 0)
-                Text(toolhead.isLoaded ? "Unknown filament" : "Empty")
-                    .font(.body).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(uiColor: .secondarySystemBackground)))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 

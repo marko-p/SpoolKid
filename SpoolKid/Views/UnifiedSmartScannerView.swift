@@ -5,11 +5,11 @@ private enum UnifiedSmartScannerPermissionGuidance {
     static func message(for status: AVAuthorizationStatus) -> String {
         switch status {
         case .denied, .restricted:
-            return "Camera access is disabled. Enable it in the iOS Settings app to use Smart Scan."
+            return String(localized: "Camera access is disabled. Enable it in the iOS Settings app to use Smart Scan.", comment: "Camera permission screen of the label and QR scanner when camera access was denied.")
         case .notDetermined:
-            return "Camera access is required for Smart Scan."
+            return String(localized: "Camera access is required for Smart Scan.", comment: "Camera permission screen of the label and QR scanner before the user has been asked for camera access.")
         default:
-            return "Point the camera at a QR code or filament label text."
+            return String(localized: "Point the camera at a QR code or filament label text.", comment: "Instruction on the label and QR scanner screen.")
         }
     }
 }

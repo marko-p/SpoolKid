@@ -206,6 +206,19 @@ struct SpoolListRowCopyTests {
         #expect(SpoolGroupHeader.totalText(for: group(count: 1, remaining: nil)) == nil)
     }
 
+    @Test func narrowCaptionJoinsCountAndTotal() {
+        #expect(SpoolGroupHeader.narrowCaption(for: group(count: 1, remaining: 750), selectedCount: 0) == "1 spool · 750 g")
+        #expect(SpoolGroupHeader.narrowCaption(for: group(count: 2, remaining: 2000), selectedCount: 0) == "2 spools · 2 kg")
+        #expect(SpoolGroupHeader.narrowCaption(for: group(count: 3, remaining: 2000), selectedCount: 2) == "3 spools · 2 kg · 2 selected")
+    }
+
+    @Test func narrowCaptionWithoutATotalIsJustTheCount() {
+        #expect(SpoolGroupHeader.narrowCaption(for: group(count: 1, remaining: nil), selectedCount: 0) == "1 spool")
+        #expect(SpoolGroupHeader.narrowCaption(for: group(count: 0), selectedCount: 0) == "No spools")
+        #expect(SpoolGroupHeader.narrowCaption(for: archivedOnly, selectedCount: 0) == "Archived only")
+        #expect(SpoolGroupHeader.narrowCaption(for: group(count: 2, remaining: nil), selectedCount: 1) == "2 spools · 1 selected")
+    }
+
     @Test func chevronNamesTheGroup() {
         #expect(SpoolGroupHeader.chevronLabel(for: group(count: 2), isCollapsed: false) == "Collapse Original WHITE")
         #expect(SpoolGroupHeader.chevronLabel(for: group(count: 2), isCollapsed: true) == "Expand Original WHITE")

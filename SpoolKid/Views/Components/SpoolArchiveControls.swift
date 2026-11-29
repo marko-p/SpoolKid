@@ -28,10 +28,25 @@ struct SpoolArchiveControls: View {
         Group { controls }.needsServer()
     }
 
+    /// Names the spool's filament, else says "This spool".
+    private var deleteMessage: String {
+        switch (store.capabilities.storagePlace, spool.filament.name) {
+        case (.onDevice, let name?):
+            return String(localized: "\(name) will be permanently deleted from your library. This cannot be undone.", comment: "Confirmation dialog message for deleting a spool from the on-device Library. %@ is the spool's filament name.")
+        case (.onDevice, nil):
+            return String(localized: "This spool will be permanently deleted from your library. This cannot be undone.", comment: "Confirmation dialog message for deleting a spool from the on-device Library whose filament has no name.")
+        case (.server(let storage), let name?):
+            return String(localized: "\(name) will be permanently deleted from \(storage). This cannot be undone.", comment: "Confirmation dialog message for deleting a spool. First %@ is the spool's filament name, second %@ is the server backend name, such as Spoolman.")
+        case (.server(let storage), nil):
+            return String(localized: "This spool will be permanently deleted from \(storage). This cannot be undone.", comment: "Confirmation dialog message for deleting a spool whose filament has no name. %@ is the server backend name, such as Spoolman.")
+        }
+    }
+
     @ViewBuilder private var controls: some View {
         if spool.archived == true {
             Button {
-                run("Could Not Unarchive Spool", "The spool could not be unarchived.") {
+                run(String(localized: "Could Not Unarchive Spool", comment: "Alert title when unarchiving a spool failed."),
+                    String(localized: "The spool could not be unarchived.", comment: "Alert message when unarchiving a spool failed and the backend gave no reason.")) {
                     await store.setSpoolArchived(id: spool.id, archived: false)
                 }
             } label: {
@@ -39,23 +54,25 @@ struct SpoolArchiveControls: View {
                     .frame(maxWidth: .infinity)
             }
             DestructiveFormButton(
-                title: "Delete Spool Permanently",
-                confirmTitle: "Delete Spool?",
-                confirmMessage: "\(spool.filament.name ?? "This spool") will be permanently deleted from \(store.capabilities.storageNoun). This cannot be undone.",
+                title: String(localized: "Delete Spool Permanently", comment: "Button on an archived spool's page and form that deletes the spool for good."),
+                confirmTitle: String(localized: "Delete Spool?", comment: "Confirmation dialog title for deleting a spool."),
+                confirmMessage: deleteMessage,
                 confirmBeforeDelete: confirmBeforeDelete
             ) {
-                run("Could Not Delete Spool", "The spool could not be deleted.") {
+                run(String(localized: "Could Not Delete Spool", comment: "Alert title when deleting a spool failed."),
+                    String(localized: "The spool could not be deleted.", comment: "Alert message when deleting a spool failed and the backend gave no reason.")) {
                     await store.deleteSpool(id: spool.id)
                 }
             }
         } else {
             DestructiveFormButton(
-                title: "Archive Spool",
-                confirmTitle: "Archive Spool?",
-                confirmMessage: "It will be hidden from the spool list. You can show archived spools again from the list menu.",
+                title: String(localized: "Archive Spool", comment: "Button on a spool's page and form that archives the spool."),
+                confirmTitle: String(localized: "Archive Spool?", comment: "Confirmation dialog title for archiving a spool."),
+                confirmMessage: String(localized: "It will be hidden from the spool list. You can show archived spools again from the list menu.", comment: "Confirmation dialog message for archiving a spool."),
                 confirmBeforeDelete: confirmBeforeDelete
             ) {
-                run("Could Not Archive Spool", "The spool could not be archived.") {
+                run(String(localized: "Could Not Archive Spool", comment: "Alert title when archiving a spool failed."),
+                    String(localized: "The spool could not be archived.", comment: "Alert message when archiving a spool failed and the backend gave no reason.")) {
                     await store.setSpoolArchived(id: spool.id, archived: true)
                 }
             }

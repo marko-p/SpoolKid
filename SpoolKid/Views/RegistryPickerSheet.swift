@@ -17,7 +17,8 @@
 import SwiftUI
 
 struct RegistryPickerSheet<Entry: Identifiable>: View {
-    let title: String
+    /// What is being picked ("Brand"); a literal at the call site is localized.
+    let title: LocalizedStringResource
     let entries: [Entry]
     let label: (Entry) -> String
     @Binding var selection: Entry?
@@ -48,8 +49,8 @@ struct RegistryPickerSheet<Entry: Identifiable>: View {
                 }
                 .foregroundColor(.primary)
             }
-            .searchable(text: $search, prompt: "Search \(title)")
-            .navigationTitle(title)
+            .searchable(text: $search, prompt: String(localized: "Search \(String(localized: title))", comment: "Placeholder of the search field in a registry picker sheet. %@ is the picker's title, such as Brand or Material."))
+            .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

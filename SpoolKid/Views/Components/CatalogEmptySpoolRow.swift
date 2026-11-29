@@ -39,27 +39,30 @@ struct CatalogEmptySpoolRow: View {
     }
 
     static func title(for row: CatalogEmptySpool) -> String {
-        guard let type = row.spoolType else { return "Spool" }
-        return "\(type.prefix(1).uppercased())\(type.dropFirst()) spool"
+        guard let type = row.spoolType else { return String(localized: "Spool", comment: "Title of a catalogue empty spool row that states no spool type.") }
+        let capitalized = "\(type.prefix(1).uppercased())\(type.dropFirst())"
+        return String(localized: "\(capitalized) spool", comment: "Title of a catalogue empty spool row. %@ is the capitalized spool type from the catalogue, such as Plastic or Cardboard.")
     }
 
     static func detail(for row: CatalogEmptySpool) -> String {
-        let products = row.productCount == 1
-            ? "1 product: \(row.exampleName)"
-            : "\(row.productCount) products, e.g. \(row.exampleName)"
+        let products = String(localized: "\(row.productCount) products, e.g. \(row.exampleName)", comment: "Detail line of a catalogue empty spool row. %lld is how many catalogue products use it, %@ is one example product name; the catalog has plural forms.")
         guard !row.netWeights.isEmpty else { return products }
-        return "\(row.netWeights.map { size($0) }.joined(separator: ", ")) · \(products)"
+        let sizes = row.netWeights.map { size($0) }.formatted(.list(type: .and, width: .narrow))
+        return String(localized: "\(sizes) · \(products)", comment: "Detail line of a catalogue empty spool row. First %@ is the spool sizes such as \"1 kg, 2 kg\", second %@ is the product count text.")
     }
 
     /// Whole hundreds from 1 kg up read as kilograms; anything else as grams.
     static func size(_ grams: Double) -> String {
         guard grams >= 1000, grams.truncatingRemainder(dividingBy: 100) == 0 else {
-            return "\(SpoolWeightMath.formatWeight(grams)) g"
+            return String(localized: "\(SpoolWeightMath.formatWeight(grams)) g", comment: "A spool weight in grams. %@ is the whole number, for example 244.")
         }
-        return "\(SpoolWeightMath.formatWeight(grams / 1000)) kg"
+        return String(localized: "\(SpoolWeightMath.formatWeight(grams / 1000)) kg", comment: "A spool weight in kilograms. %@ is the number, for example 2.8.")
     }
 
     static func accessibilityLabel(for row: CatalogEmptySpool) -> String {
-        "\(title(for: row)), \(SpoolWeightMath.formatWeight(row.grams)) grams, \(detail(for: row))"
+        let rowTitle = title(for: row)
+        let grams = SpoolWeightMath.formatWeight(row.grams)
+        let rowDetail = detail(for: row)
+        return String(localized: "\(rowTitle), \(grams) grams, \(rowDetail)", comment: "VoiceOver label of a catalogue empty spool row. First %@ is its title, second %@ is the weight in grams, third %@ is the detail line.")
     }
 }

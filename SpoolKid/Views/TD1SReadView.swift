@@ -39,13 +39,15 @@ struct TD1SReadView: View {
                 Image(systemName: midi.sources.isEmpty ? "cable.connector" : "eyedropper")
                     .font(.system(size: 48))
                     .foregroundStyle(.secondary)
-                Text(midi.sources.isEmpty ? "Plug in the TD1S" : "Scan the filament with the TD1S")
+                Text(midi.sources.isEmpty
+                     ? String(localized: "Plug in the TD1S", comment: "Read from TD1S sheet, headline while no TD1S is connected. TD1S is a product name.")
+                     : String(localized: "Scan the filament with the TD1S", comment: "Read from TD1S sheet, headline once a TD1S is connected. TD1S is a product name."))
                     .font(.title3.weight(.semibold))
                 Text(midi.sources.isEmpty
-                     ? "Connect it to the iPhone's USB-C port. It needs firmware 2.0.1 or later, which HueForge 0.9.2 or later installs."
+                     ? String(localized: "Connect it to the iPhone's USB-C port. It needs firmware 2.0.1 or later, which HueForge 0.9.2 or later installs.", comment: "Read from TD1S sheet, instructions while no TD1S is connected. HueForge is a product name.")
                      : target == .color
-                        ? "The color fills in as soon as the scan finishes."
-                        : "The TD fills in as soon as the scan finishes.")
+                        ? String(localized: "The color fills in as soon as the scan finishes.", comment: "Read from TD1S sheet, instructions when it was opened from a color row.")
+                        : String(localized: "The TD fills in as soon as the scan finishes.", comment: "Read from TD1S sheet, instructions when it was opened from the transmission distance (TD) row."))
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

@@ -18,6 +18,7 @@ import SwiftUI
 import TipKit
 
 struct SettingsView: View {
+    @Environment(\.libraryDetail) private var libraryDetail
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: SpoolDataStore
     @EnvironmentObject private var changelog: ChangelogService
@@ -58,9 +59,9 @@ struct SettingsView: View {
                     PrinterSettingsView()
                 } label: {
                     HStack {
-                        Label("Snapmaker U1", systemImage: "printer")
+                        Label { Text(verbatim: "Snapmaker U1") } icon: { Image(systemName: "printer") }
                         Spacer()
-                        Text(PrinterService.isConfigured(address: printerAddress) ? printerName : "Not set up")
+                        Text(PrinterService.isConfigured(address: printerAddress) ? printerName : String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet."))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -93,7 +94,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Color Map Dot Size")
                         Spacer()
-                        Text("\(Int(colorMapIslandBaseDiameter)) pt")
+                        Text("\(Int(colorMapIslandBaseDiameter)) pt", comment: "Settings: current color map dot size. %lld is the size in points; pt is the typographic point unit.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -111,7 +112,7 @@ struct SettingsView: View {
                     HStack {
                         Label("Bluetooth Scale", systemImage: "scalemass")
                         Spacer()
-                        Text(scale.paired?.name ?? "Not set up")
+                        Text(scale.paired?.name ?? String(localized: "Not set up", comment: "Settings row value when no Bluetooth scale has been paired yet."))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -131,7 +132,7 @@ struct SettingsView: View {
                     }
                 }
             } footer: {
-                Text("Reset All Data, Share OCR Scans to Improve Recognition, and Recent Tags to Remember are configured in the iOS Settings app.")
+                Text("Reset All Data on Next Launch, Help Improve SpoolKid, and Recent Tags to Remember are configured in the iOS Settings app.", comment: "Settings: section footer. Names three rows of the iOS Settings app page; the quoted names must match the Settings.bundle row titles (Root.strings) exactly.")
             }
 
             Section {
@@ -166,10 +167,10 @@ struct SettingsView: View {
                         .frame(width: 80, height: 80)
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-                    Text("SpoolKid")
+                    Text(verbatim: "SpoolKid")
                         .font(.title2.bold())
 
-                    Text("Version \(appVersion) (\(buildNumber))")
+                    Text("Version \(appVersion) (\(buildNumber))", comment: "Settings About section. First %@ is the app version such as 0.31, second %@ is the build number.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -194,6 +195,24 @@ struct SettingsView: View {
                 } header: {
                     Text("How your Library is stored")
                 }
+            }
+
+            // Language
+            Section {
+                Button(action: openAppSettings) {
+                    HStack {
+                        Label {
+                            Text("Language", comment: "Settings row label. Tapping opens the iOS Settings app, where the app's language is chosen.")
+                        } icon: {
+                            Image(systemName: "globe")
+                        }
+                        Spacer()
+                        Text(verbatim: AppLanguage.displayName(for: AppLanguage.current()))
+                            .foregroundColor(.secondary)
+                    }
+                }
+            } footer: {
+                Text("iOS restarts SpoolKid in the language you choose.", comment: "Footer under the Language row in Settings. iOS is Apple's operating system; it relaunches the app after the language is changed in iOS Settings.")
             }
 
             // Links
@@ -241,8 +260,11 @@ struct SettingsView: View {
             }
 
         }
+        .readableContentWidth()
         .navigationTitle("Settings")
-        .toolbar(.hidden, for: .tabBar)
+        // Pushed in a stack it covers the tab bar; in the wide Library it is the
+        // detail column, and the side rail is the way to the other tabs.
+        .toolbar(libraryDetail == nil ? .hidden : .automatic, for: .tabBar)
     }
 
     // MARK: - Actions

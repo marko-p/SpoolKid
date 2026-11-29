@@ -33,19 +33,43 @@ struct CascadeDeleteButton: View {
             }
         }
 
-        /// "Manufacturer" / "Filament" — the word used in every title on this button.
-        var titleNoun: String {
+        /// The button label and the confirmation action: "Delete Manufacturer" / "Delete Filament".
+        var deleteTitle: String {
             switch self {
-            case .vendor: "Manufacturer"
-            case .filament: "Filament"
+            case .vendor: String(localized: "Delete Manufacturer", comment: "Destructive button at the bottom of the manufacturer form, and the confirm action of its delete dialog.")
+            case .filament: String(localized: "Delete Filament", comment: "Destructive button at the bottom of the filament form, and the confirm action of its delete dialog.")
+            }
+        }
+
+        /// The first confirmation dialog's title.
+        var confirmTitle: String {
+            switch self {
+            case .vendor: String(localized: "Delete Manufacturer?", comment: "Title of the delete confirmation dialog for a manufacturer.")
+            case .filament: String(localized: "Delete Filament?", comment: "Title of the delete confirmation dialog for a filament.")
+            }
+        }
+
+        /// Alert title when the delete failed.
+        var failureTitle: String {
+            switch self {
+            case .vendor: String(localized: "Could Not Delete Manufacturer", comment: "Alert title when deleting a manufacturer failed.")
+            case .filament: String(localized: "Could Not Delete Filament", comment: "Alert title when deleting a filament failed.")
+            }
+        }
+
+        /// Fallback alert message when the delete failed and the server gave no reason.
+        var failureFallback: String {
+            switch self {
+            case .vendor: String(localized: "The manufacturer could not be deleted.", comment: "Alert message when deleting a manufacturer failed without a more specific reason.")
+            case .filament: String(localized: "The filament could not be deleted.", comment: "Alert message when deleting a filament failed without a more specific reason.")
             }
         }
 
         /// What a cascade takes: a vendor's filaments, a filament's spools.
         var dependentsTitle: String {
             switch self {
-            case .vendor: "Manufacturer Has Filaments"
-            case .filament: "Filament Has Spools"
+            case .vendor: String(localized: "Manufacturer Has Filaments", comment: "Title of the delete dialog shown when the manufacturer still has filaments that would be deleted with it.")
+            case .filament: String(localized: "Filament Has Spools", comment: "Title of the delete dialog shown when the filament still has spools that would be deleted with it.")
             }
         }
     }
@@ -67,7 +91,7 @@ struct CascadeDeleteButton: View {
             if isWorking {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
-                Text("Delete \(record.titleNoun)").frame(maxWidth: .infinity)
+                Text(record.deleteTitle).frame(maxWidth: .infinity)
             }
         }
         .disabled(isWorking)
@@ -75,15 +99,15 @@ struct CascadeDeleteButton: View {
         .cascadeDeleteDialogs(
             step: $step,
             subject: record.name,
-            confirmTitle: "Delete \(record.titleNoun)?",
-            confirmActionTitle: "Delete \(record.titleNoun)",
+            confirmTitle: record.confirmTitle,
+            confirmActionTitle: record.deleteTitle,
             dependentsTitle: record.dependentsTitle,
-            storageNoun: store.capabilities.storageNoun,
+            storage: store.capabilities.storagePlace,
             confirmBeforeDelete: confirmBeforeDelete,
             perform: { cascade in Task { await perform(cascade: cascade) } }
         )
         .alert(
-            "Could Not Delete \(record.titleNoun)",
+            Text(record.failureTitle),
             isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
@@ -91,7 +115,7 @@ struct CascadeDeleteButton: View {
         ) {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
-            Text(errorMessage ?? "Unknown error")
+            Text(errorMessage ?? String(localized: "Unknown error", comment: "Fallback text in a failure alert when no error message is available."))
         }
     }
 
@@ -106,7 +130,7 @@ struct CascadeDeleteButton: View {
             isWorking = false
             guard let impact else {
                 errorMessage = store.errorMessage
-                    ?? "\(store.capabilities.storageNoun) could not be reached, so nothing was deleted."
+                    ?? String(localized: "\(store.capabilities.displayName) could not be reached, so nothing was deleted.", comment: "Alert message when the delete could not start because the backend did not answer. %@ is the backend name.")
                 return
             }
             let first = DeleteConfirmationFlow.start(impact: impact, confirmBeforeDelete: confirmBeforeDelete)
@@ -125,7 +149,7 @@ struct CascadeDeleteButton: View {
         let outcome = SaveOutcome.classify(
             didSave: didDelete,
             message: store.errorMessage,
-            failureFallback: "The \(record.titleNoun.lowercased()) could not be deleted."
+            failureFallback: record.failureFallback
         )
         if outcome.didWrite { onDeleted() } else { errorMessage = outcome.failure }
     }

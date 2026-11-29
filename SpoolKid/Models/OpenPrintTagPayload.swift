@@ -312,9 +312,17 @@ struct CBORReader {
         return dict
     }
 
+    /// How deep arrays and maps may nest. OpenPrintTag nests three deep at
+    /// most (meta, main, a tag list); each level is a stack frame, and a
+    /// tag's worth of nesting overflowed CoreNFC's 512 KB stack.
+    static let maxNestingDepth = 16
+    private var depth = 0
+
     /// Reads one CBOR data item, advancing offset. nil on malformed/EOF.
     mutating func readValue() -> Value? {
-        guard offset < bytes.count else { return nil }
+        guard offset < bytes.count, depth < Self.maxNestingDepth else { return nil }
+        depth += 1
+        defer { depth -= 1 }
         let initial = bytes[offset]; offset += 1
         let major = initial >> 5
         let additional = initial & 0x1f
@@ -337,14 +345,12 @@ struct CBORReader {
                 }
                 return .bytes(out)
             }
-            guard let len = readArgument(additional),
-                  offset + Int(len) <= bytes.count else { return nil }
-            let slice = Array(bytes[offset..<offset + Int(len)]); offset += Int(len)
+            guard let len = readLength(additional) else { return nil }
+            let slice = Array(bytes[offset..<offset + len]); offset += len
             return .bytes(slice)
         case 3:
-            guard let len = readArgument(additional),
-                  offset + Int(len) <= bytes.count else { return nil }
-            let slice = bytes[offset..<offset + Int(len)]; offset += Int(len)
+            guard let len = readLength(additional) else { return nil }
+            let slice = bytes[offset..<offset + len]; offset += len
             return .text(String(decoding: slice, as: UTF8.self))
         case 4:
             if additional == 31 {
@@ -406,6 +412,16 @@ struct CBORReader {
         default:
             return nil
         }
+    }
+
+    /// A string's byte count, nil unless that many bytes remain. Compared
+    /// against what is left, never added to `offset`: an 8-byte length is
+    /// tag data and can exceed `Int`, or overflow the sum (a trap on
+    /// CoreNFC's queue, mid-scan).
+    private mutating func readLength(_ additional: UInt8) -> Int? {
+        guard let arg = readArgument(additional), let len = Int(exactly: arg),
+              len <= bytes.count - offset else { return nil }
+        return len
     }
 
     private mutating func readArgument(_ additional: UInt8) -> UInt64? {

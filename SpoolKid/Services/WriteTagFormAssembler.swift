@@ -42,12 +42,12 @@ enum WriteTagFormAssembler {
     /// printer will read, or — with nothing picked, and Write disabled — why.
     static func elegooFilamentCaption(entry: ElegooCanvasCatalog.Entry?, material: String) -> String {
         if let entry {
-            return "The Canvas reads this as ELEGOO \(entry.name). ELEGOO tags hold no brand or name — SpoolKid still links the tag to your spool."
+            return String(localized: "The Canvas reads this as ELEGOO \(entry.name). ELEGOO tags hold no brand or name — SpoolKid still links the tag to your spool.", comment: "Caption under the Canvas Filament row of the Write Tag form. %@ is the Canvas filament name. ELEGOO, Canvas and SpoolKid stay as is.")
         }
         let material = material.trimmingCharacters(in: .whitespaces)
         return material.isEmpty
-            ? "Pick a Canvas filament."
-            : "Pick a Canvas filament — \u{201C}\(material)\u{201D} has no Canvas equivalent."
+            ? String(localized: "Pick a Canvas filament.", comment: "Caption under the Canvas Filament row of the Write Tag form when none is chosen and no material is typed.")
+            : String(localized: "Pick a Canvas filament — “\(material)” has no Canvas equivalent.", comment: "Caption under the Canvas Filament row of the Write Tag form when the typed material has no ELEGOO Canvas match. %@ is the typed material.")
     }
 
     static func visibleFields(
@@ -100,8 +100,8 @@ enum WriteTagFormAssembler {
         /// The Recent Tags row's badge.
         var badge: String {
             switch self {
-            case .notFound: "spool not found"
-            case .changed: "spool changed"
+            case .notFound: String(localized: "spool not found", comment: "Small badge on a Recent Tags row: the spool ID stored on the tag matches no spool.")
+            case .changed: String(localized: "spool changed", comment: "Small badge on a Recent Tags row: the spool ID stored on the tag now belongs to a spool of a different filament.")
             }
         }
 
@@ -109,10 +109,9 @@ enum WriteTagFormAssembler {
         var note: String {
             switch self {
             case .notFound(let id):
-                "Spool #\(id) wasn't found. The Spool ID was cleared, so this tag won't be linked to a spool."
+                String(localized: "Spool #\(id) wasn't found. The Spool ID was cleared, so this tag won't be linked to a spool.", comment: "Note on the Write Tag form after clearing a stale spool ID. %lld is the spool ID.")
             case .changed(let id, let nowHolds):
-                "Spool #\(id) now holds a different filament (\(nowHolds)). The Spool ID was cleared, "
-                    + "so this tag won't be linked to a spool."
+                String(localized: "Spool #\(id) now holds a different filament (\(nowHolds)). The Spool ID was cleared, so this tag won't be linked to a spool.", comment: "Note on the Write Tag form after clearing a stale spool ID. %lld is the spool ID, %@ is the name of the filament that spool holds now.")
             }
         }
     }
@@ -188,9 +187,9 @@ enum WriteTagFormAssembler {
         visibleFieldIDs: Set<String>, nominalWeight: Int, density: String, diameter: String
     ) -> [String] {
         var blockers: [String] = []
-        if !visibleFieldIDs.contains("nominal_weight") || nominalWeight <= 0 { blockers.append("Net Weight") }
-        if !visibleFieldIDs.contains("density") || statedDecimal(density) == nil { blockers.append("Density") }
-        if !visibleFieldIDs.contains("diameter") || statedDecimal(diameter) == nil { blockers.append("Diameter") }
+        if !visibleFieldIDs.contains("nominal_weight") || nominalWeight <= 0 { blockers.append(String(localized: "Net Weight", comment: "Name of a Write Tag field, in a list of the fields a printer needs to count a spool down.")) }
+        if !visibleFieldIDs.contains("density") || statedDecimal(density) == nil { blockers.append(String(localized: "Density", comment: "Name of a Write Tag field, in a list of the fields a printer needs to count a spool down.")) }
+        if !visibleFieldIDs.contains("diameter") || statedDecimal(diameter) == nil { blockers.append(String(localized: "Diameter", comment: "Name of a Write Tag field, in a list of the fields a printer needs to count a spool down.")) }
         return blockers
     }
 

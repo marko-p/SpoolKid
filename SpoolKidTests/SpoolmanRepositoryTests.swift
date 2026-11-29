@@ -24,26 +24,34 @@ struct SpoolmanRepositoryTests {
 
     @Test func cascadeStoppedBeforeAnythingSaysNothingWasDeleted() {
         let message = SpoolmanRepository.cascadeStoppedMessage(
-            target: "filament", deletedSpools: 0, totalSpools: 3, deletedFilaments: 0, totalFilaments: 0,
+            target: .filament, deletedSpools: 0, totalSpools: 3, deletedFilaments: 0, totalFilaments: 0,
             reason: "Failed to delete spool, see server logs for more information."
         )
         #expect(message == "Failed to delete spool, see server logs for more information. Nothing was deleted.")
     }
 
+    @Test func cascadeStoppedKeepsACjkFullStop() {
+        let message = SpoolmanRepository.cascadeStoppedMessage(
+            target: .filament, deletedSpools: 0, totalSpools: 3, deletedFilaments: 0, totalFilaments: 0,
+            reason: "无法连接服务器。"
+        )
+        #expect(message == "无法连接服务器。 Nothing was deleted.")
+    }
+
     @Test func cascadeStoppedMidwaySaysWhatIsAlreadyGone() {
         let message = SpoolmanRepository.cascadeStoppedMessage(
-            target: "vendor", deletedSpools: 7, totalSpools: 11, deletedFilaments: 0, totalFilaments: 4,
+            target: .manufacturer, deletedSpools: 7, totalSpools: 11, deletedFilaments: 0, totalFilaments: 4,
             reason: "Could not connect to the server"
         )
-        #expect(message == "Could not connect to the server. Already deleted: 7 of 11 spools; the vendor was not deleted.")
+        #expect(message == "Could not connect to the server. Already deleted (spools: 7 of 11); the manufacturer was not deleted.")
     }
 
     @Test func cascadeStoppedAfterSpoolsCountsFilamentsToo() {
         let message = SpoolmanRepository.cascadeStoppedMessage(
-            target: "vendor", deletedSpools: 1, totalSpools: 1, deletedFilaments: 1, totalFilaments: 4,
+            target: .manufacturer, deletedSpools: 1, totalSpools: 1, deletedFilaments: 1, totalFilaments: 4,
             reason: "Boom."
         )
-        #expect(message == "Boom. Already deleted: 1 of 1 spool and 1 of 4 filaments; the vendor was not deleted.")
+        #expect(message == "Boom. Already deleted (spools: 1 of 1, filaments: 1 of 4); the manufacturer was not deleted.")
     }
 
     @Test func readAccessorsForwardToService() {

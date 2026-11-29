@@ -19,7 +19,7 @@ nonisolated enum LocationGrouping {
     /// The Unassigned pseudo-group's display name, and the string a search is
     /// matched against for it. Not a location name — no spool is ever written
     /// with it.
-    static let unassignedTitle = "Unassigned"
+    static var unassignedTitle: String { String(localized: "Unassigned", comment: "Header of the group of spools that are in no location.") }
 
     /// Spools whose location matches exactly. Exact, not normalized: two
     /// locations differing only in case are two locations on every backend,

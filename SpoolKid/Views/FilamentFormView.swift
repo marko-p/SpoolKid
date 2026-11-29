@@ -133,9 +133,12 @@ struct FilamentFormView: View {
     private var recordLabel: String {
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else {
-            return filamentToEdit.map { "Filament #\($0.id)" } ?? "New filament"
+            return filamentToEdit.map { String(localized: "Filament #\($0.id)", comment: "Name of an existing filament that has no name, in a save notice. %lld is the filament ID.") }
+                ?? String(localized: "New filament", comment: "Name of a filament that is being added and has no name yet, in a save notice.")
         }
-        return filamentToEdit == nil ? "New filament · \(typed)" : "Filament · \(typed)"
+        return filamentToEdit == nil
+            ? String(localized: "New filament · \(typed)", comment: "Name of a filament that is being added, in a save notice. %@ is the name the user typed.")
+            : String(localized: "Filament · \(typed)", comment: "Name of an existing filament, in a save notice. %@ is its name.")
     }
 
     static func visibleFieldIDs(for capabilities: BackendCapabilities) -> Set<String> {
@@ -217,9 +220,9 @@ struct FilamentFormView: View {
         if let vendorId {
             return store.vendors.first(where: { $0.id == vendorId })?.name
                 ?? filamentToEdit?.vendor?.name
-                ?? "Choose"
+                ?? String(localized: "Choose", comment: "Value of the Manufacturer row in the filament form when no manufacturer is picked yet.")
         }
-        return pendingVendorName ?? "Choose"
+        return pendingVendorName ?? String(localized: "Choose", comment: "Value of the Manufacturer row in the filament form when no manufacturer is picked yet.")
     }
 
     static func filamentPayload(
@@ -401,7 +404,7 @@ struct FilamentFormView: View {
                     }
                 } label: {
                     LabeledContent(
-                        label("vendor_id", in: .filament, default: "Manufacturer"),
+                        label("vendor_id", in: .filament, default: String(localized: "Manufacturer", comment: "Label of the Manufacturer row in the filament form.")),
                         value: manufacturerDisplayName
                     )
                 }
@@ -543,7 +546,7 @@ struct FilamentFormView: View {
                 // gets its tags once saved.
                 FilamentTagsSection(store: store, filamentId: existing.id)
 
-                let displayName = existing.name ?? existing.material ?? "this filament"
+                let displayName = existing.name ?? existing.material ?? String(localized: "This filament", comment: "Used in place of a filament name as the subject that starts a delete confirmation sentence, for example \"This filament will be permanently deleted from Spoolman.\"")
                 Section {
                     CascadeDeleteButton(
                         record: .filament(id: existing.id, name: displayName),
@@ -554,9 +557,12 @@ struct FilamentFormView: View {
                 }
             }
         }
+        .readableContentWidth()
         .keyboardDoneBar()
         .selectsTextOnFocus()
-        .navigationTitle(filamentToEdit == nil ? "Add Filament" : "Edit Filament")
+        .navigationTitle(filamentToEdit == nil
+            ? String(localized: "Add Filament", comment: "Title of the filament form when adding a filament.")
+            : String(localized: "Edit Filament", comment: "Title of the filament form when editing a filament."))
         .alert(
             "Could Not Save Filament",
             isPresented: Binding(
@@ -568,7 +574,7 @@ struct FilamentFormView: View {
                 saveErrorMessage = nil
             }
         } message: {
-            Text(saveErrorMessage ?? "Unknown error")
+            Text(saveErrorMessage ?? String(localized: "Unknown error", comment: "Alert message when saving failed and no reason is known."))
         }
         .alert(
             "Limit Reached",
@@ -734,8 +740,9 @@ struct FilamentFormView: View {
                 if let quota = store.lastQuotaError {
                     quotaError = quota
                 } else {
-                    saveErrorMessage = "\(pending) could not be added as a manufacturer."
-                        + (store.errorMessage.map { " \($0)" } ?? "")
+                    saveErrorMessage = store.errorMessage.map {
+                        String(localized: "\(pending) could not be added as a manufacturer. \($0)", comment: "Alert message in the filament form. First %@ is the manufacturer name the user typed, second %@ is the reason the server gave.")
+                    } ?? String(localized: "\(pending) could not be added as a manufacturer.", comment: "Alert message in the filament form. %@ is the manufacturer name the user typed.")
                 }
                 return
             }
@@ -744,7 +751,7 @@ struct FilamentFormView: View {
             pendingVendorName = nil
             vendorId = vendor.id
         } else {
-            saveErrorMessage = "A filament needs a manufacturer. Pick one from the list."
+            saveErrorMessage = String(localized: "A filament needs a manufacturer. Pick one from the list.", comment: "Alert message in the filament form when Save was tapped without a manufacturer.")
             return
         }
 
@@ -800,7 +807,7 @@ struct FilamentFormView: View {
         let outcome = SaveOutcome.classify(
             didSave: didSave,
             message: store.errorMessage,
-            failureFallback: "The filament could not be saved."
+            failureFallback: String(localized: "The filament could not be saved.", comment: "Error shown when saving a filament failed and the backend gave no reason.")
         )
         if let caveat = outcome.caveat { store.postSaveNotice(caveat, record: recordLabel) }
 

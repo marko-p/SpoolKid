@@ -110,7 +110,7 @@ final class OIDCSession: ObservableObject {
     }
 
     private func refresh(_ tokens: OIDCTokenSet, config: OIDCConfiguration) async -> AccessToken {
-        let transient = AccessToken.transient("Couldn't renew your sign-in with \(config.issuerHost). Try again in a moment.")
+        let transient = AccessToken.transient(String(localized: "Couldn't renew your sign-in with \(config.issuerHost). Try again in a moment.", comment: "Spoolman sign-in (OpenID Connect) error. %@ is the identity provider's host name."))
 
         let found: OIDCDiscovery
         do {
@@ -182,7 +182,7 @@ final class OIDCSession: ObservableObject {
                 config: config, discovery: discovery, now: now()
             )
             guard store.save(tokens) else {
-                return .failure(.providerError("Your sign-in could not be saved to the Keychain."))
+                return .failure(.providerError(String(localized: "Your sign-in could not be saved to the Keychain.", comment: "Spoolman sign-in (OpenID Connect) error. Keychain is the iOS password store.")))
             }
             displayName = Self.label(for: tokens, config: config)
             return .success(())

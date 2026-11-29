@@ -24,10 +24,11 @@ struct FilamentPageView: View {
     /// nest one level only (owner, 2026-11-03).
     var isNested = false
 
-    @Environment(\.dismiss) private var dismiss
+    private let leave = PageExit()
     /// The system's row height. The read list lowers its own to the compact
     /// spool-row height, so anything pushed or presented from it gets this back.
     @Environment(\.defaultMinListRowHeight) private var systemMinRowHeight
+    @Environment(\.libraryDetail) private var detail
     @AppStorage(AppConfig.confirmBeforeDeleteKey) private var confirmBeforeDelete: Bool = true
 
     @State private var isEditing = false
@@ -61,6 +62,8 @@ struct FilamentPageView: View {
                     .pageTitle("Filament")
             }
         }
+        // The wide Library hides its bar while this page edits inline.
+        .holdsLibraryDetail(isEditing)
         .task {
             if filament == nil { await store.fetchFilaments() }
             hasLookedUp = true
@@ -76,6 +79,13 @@ struct FilamentPageView: View {
         .navigationDestination(item: $spoolIDToOpen) { id in
             SpoolPageView(store: store, spoolID: id, isNested: true)
                 .environment(\.defaultMinListRowHeight, systemMinRowHeight)
+        }
+        .onAppear {
+            // The split's picker page reports back here (see `FilamentManufacturerPickerPage`).
+            detail?.manufacturerPicks[filamentID] = { choice in
+                guard let filament else { return }
+                Task { await changeManufacturer(to: choice, of: filament) }
+            }
         }
         .alert("Could Not Change Manufacturer", isPresented: $showingChangeError) {
             Button("OK", role: .cancel) {}
@@ -101,6 +111,7 @@ struct FilamentPageView: View {
             manufacturerSection(filament)
             deleteSection(filament)
         }
+        .readableContentWidth()
         .listStyle(.insetGrouped)
         .environment(\.defaultMinListRowHeight, SpoolUsageRow.compactRowHeight)
         .environment(\.spoolIDDigits, SpoolUsageRow.idDigits(for: spools))
@@ -119,7 +130,7 @@ struct FilamentPageView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(filament.name ?? filament.material ?? "Filament")
+                        Text(filament.name ?? filament.material ?? String(localized: "Filament", comment: "Title shown in place of a filament's name when it has neither a name nor a material."))
                             .font(.title3.bold())
                         Text("#\(filament.id)")
                             .foregroundStyle(.secondary)
@@ -193,7 +204,7 @@ struct FilamentPageView: View {
                 SpoolUsageRow(spool: spool, style: .underFilament, showsLocation: true)
             } else {
                 Button {
-                    spoolIDToOpen = spool.id
+                    if let detail { detail.push(LibraryPush(.spool(spool.id), isNested: true)) } else { spoolIDToOpen = spool.id }
                 } label: {
                     SpoolUsageRow(spool: spool, style: .underFilament, showsLocation: true)
                 }
@@ -229,12 +240,12 @@ struct FilamentPageView: View {
     @ViewBuilder
     private func manufacturerSection(_ filament: Filament) -> some View {
         Section {
-            LabeledContent("Name", value: filament.vendor?.name ?? "None")
+            LabeledContent("Name", value: filament.vendor?.name ?? String(localized: "None", comment: "Value shown when a filament has no manufacturer."))
             if let weight = filament.vendor?.emptySpoolWeight {
                 LabeledContent("Empty Spool Weight", value: SpoolUsage.weightText(weight))
             }
-            NavigationLink {
-                ManufacturerPickerView(current: manufacturerChoice(of: filament)) { picked in
+            PushLink(push: LibraryPush(.manufacturerPicker(filamentID: filament.id), isNested: true)) {
+                ManufacturerPickerView(current: Self.manufacturerChoice(of: filament)) { picked in
                     Task { await changeManufacturer(to: picked, of: filament) }
                 }
                 .environmentObject(store)
@@ -244,7 +255,7 @@ struct FilamentPageView: View {
             }
             .needsServer()
             if let vendor = filament.vendor, !isNested {
-                NavigationLink {
+                PushLink(push: LibraryPush(.manufacturer(vendor.id), isNested: true)) {
                     ManufacturerPageView(store: store, vendorID: vendor.id, isNested: true)
                         .environment(\.defaultMinListRowHeight, systemMinRowHeight)
                 } label: {
@@ -257,7 +268,7 @@ struct FilamentPageView: View {
     }
 
     /// The picker's checkmark: the filament's current manufacturer, or none.
-    private func manufacturerChoice(of filament: Filament) -> ManufacturerChoice {
+    static func manufacturerChoice(of filament: Filament) -> ManufacturerChoice {
         guard let vendor = filament.vendor else { return ManufacturerChoice.none }
         return .existing(id: vendor.id, name: vendor.name)
     }
@@ -274,11 +285,30 @@ struct FilamentPageView: View {
     private func deleteSection(_ filament: Filament) -> some View {
         Section {
             CascadeDeleteButton(
-                record: .filament(id: filament.id, name: filament.name ?? filament.material ?? "this filament"),
+                record: .filament(id: filament.id, name: filament.name ?? filament.material ?? String(localized: "This filament", comment: "Used in place of a filament name as the subject that starts a delete confirmation sentence, for example \"This filament will be permanently deleted from Spoolman.\"")),
                 store: store,
                 confirmBeforeDelete: confirmBeforeDelete,
-                onDeleted: { dismiss() }
+                onDeleted: { leave() }
             )
+        }
+    }
+}
+
+
+/// The manufacturer picker as its own page, for the wide Library's right
+/// column, where every push goes on the column's path. It hands the pick back to
+/// the filament page under it, which runs the change and owns its failure alert,
+/// as in compact; the picker pops itself right after, so it could not show one.
+struct FilamentManufacturerPickerPage: View {
+    let filamentID: Int
+    @EnvironmentObject private var store: SpoolDataStore
+    @Environment(\.libraryDetail) private var detail
+
+    var body: some View {
+        if let filament = store.filaments.first(where: { $0.id == filamentID }) {
+            ManufacturerPickerView(current: FilamentPageView.manufacturerChoice(of: filament)) { picked in
+                detail?.manufacturerPicks[filamentID]?(picked)
+            }
         }
     }
 }

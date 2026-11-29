@@ -29,11 +29,14 @@ nonisolated enum ServerTagWriteRule {
         guard isDown else { return .allowed }
         if links { return .locked }
         guard isOwned else { return .allowed }
-        return .refused("This tag is linked to \(ownerName ?? "a spool"). Try again when the server is back.")
+        guard let owner = ownerName else {
+            return .refused(String(localized: "This tag is linked to a spool. Try again when the server is back.", comment: "Message when a tag can't be rewritten because the server is unreachable and the linked spool's name is not known."))
+        }
+        return .refused(String(localized: "This tag is linked to \(owner). Try again when the server is back.", comment: "Message when a tag can't be rewritten because the server is unreachable. %@ is the linked spool's name."))
     }
 
     /// The scan hub's line when the spool behind a tag can't be fetched.
     static func lookupNote(backendName: String) -> String {
-        "\(backendName) can't be reached, so this spool can't be looked up right now."
+        String(localized: "\(backendName) can't be reached, so this spool can't be looked up right now.", comment: "Scan result screen note. %@ is the backend's name, such as Spoolman.")
     }
 }

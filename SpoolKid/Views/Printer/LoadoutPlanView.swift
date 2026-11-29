@@ -51,11 +51,12 @@ struct LoadoutPlanView: View {
                     } header: {
                         Text("Alternatives")
                     } footer: {
-                        Text("Other filaments within ΔE \(Int(LoadoutPlanner.alternativeDeltaE)) of a color.")
+                        Text("Other filaments within ΔE \(Int(LoadoutPlanner.alternativeDeltaE)) of a color.", comment: "Suggested Colors, footer under the Alternatives section. ΔE is the color-difference unit. %lld is the largest difference allowed, such as 5.")
                     }
                 }
             }
         }
+        .readableContentWidth()
         .navigationTitle("Suggested Colors")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -76,14 +77,19 @@ struct LoadoutPlanView: View {
                 Text(detail(match)).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(String(format: "ΔE %.1f", match.deltaE)).font(.subheadline).foregroundStyle(.secondary)
+            Text("ΔE \(match.deltaE.formatted(.number.precision(.fractionLength(1))))", comment: "Suggested Colors: how far a spool's color is from the picked one, in ΔE units. %@ is the number, such as 1.4.").font(.subheadline).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }
 
     private func detail(_ match: LoadoutPlanner.Match) -> String {
-        var parts = [LoadoutPlanText.label(deltaE: match.deltaE), "\(Int(match.spool.remaining.rounded())) g left"]
-        if match.spool.isMultiColor { parts.append("multi-color, matched on \(match.spool.hex)") }
+        var parts = [
+            LoadoutPlanText.label(deltaE: match.deltaE),
+            String(localized: "\(Int(match.spool.remaining.rounded())) g left", comment: "Suggested Colors: a spool's remaining weight. %lld is the weight in grams.")
+        ]
+        if match.spool.isMultiColor {
+            parts.append(String(localized: "multi-color, matched on \(match.spool.hex)", comment: "Suggested Colors: the spool has several colors. %@ is the color's hex code that matched, such as FF8800."))
+        }
         return parts.joined(separator: " · ")
     }
 }

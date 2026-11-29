@@ -29,6 +29,7 @@ final class TagsBottomToolbarUITests: XCTestCase {
             "-changelog_auto_show", "NO",
             "-support_opted_out", "YES"
         ]
+        app.pinEnglish()
         app.launch()
         let close = app.popovers.buttons["Close"]
         for _ in 0..<6 where close.waitForExistence(timeout: 3) {

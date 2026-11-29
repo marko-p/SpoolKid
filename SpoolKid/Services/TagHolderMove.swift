@@ -28,8 +28,8 @@ enum TagHolderMove {
     /// name, because a spool and its filament often share the name.
     nonisolated static func holderPhrase(_ owner: TagOwner) -> String {
         switch owner {
-        case .spool(let id, let label): "spool #\(id), \(label)"
-        case .filament(_, let label): "the filament \(label)"
+        case .spool(let id, let label): String(localized: "spool #\(id), \(label)", comment: "Names a spool inside a sentence about moving a tag. %lld is the spool ID, %@ is its name.")
+        case .filament(_, let label): String(localized: "the filament \(label)", comment: "Names a filament inside a sentence about moving a tag. %@ is the filament name.")
         case .location(let name): name
         case .none: ""
         }
@@ -39,13 +39,13 @@ enum TagHolderMove {
     nonisolated static func confirmationToFilament(uid: String, holder: TagOwner) -> TagMoveConfirmation {
         if case .filament = holder {
             return TagMoveConfirmation(
-                title: "Move Tag to This Filament?",
-                message: "\(uid) is linked to \(holderPhrase(holder)). Moving it unlinks it from that filament and links it to this one."
+                title: String(localized: "Move Tag to This Filament?", comment: "Confirmation title in the filament form when the tag is linked to another filament."),
+                message: String(localized: "\(uid) is linked to \(holderPhrase(holder)). Moving it unlinks it from that filament and links it to this one.", comment: "Confirmation message in the filament form. First %@ is the tag UID, second %@ names the filament that holds it.")
             )
         }
         return TagMoveConfirmation(
-            title: "Move Tag from Spool to Filament?",
-            message: "\(uid) is linked to \(holderPhrase(holder)). Moving it unlinks it from the spool and links it to this filament."
+            title: String(localized: "Move Tag from Spool to Filament?", comment: "Confirmation title in the filament form when the tag is linked to a spool."),
+            message: String(localized: "\(uid) is linked to \(holderPhrase(holder)). Moving it unlinks it from the spool and links it to this filament.", comment: "Confirmation message in the filament form. First %@ is the tag UID, second %@ names the spool that holds it.")
         )
     }
 
@@ -53,31 +53,31 @@ enum TagHolderMove {
     nonisolated static func confirmationToSpool(uid: String, holder: TagOwner) -> TagMoveConfirmation {
         if case .filament = holder {
             return TagMoveConfirmation(
-                title: "Move Tag from Filament to Spool?",
-                message: "\(uid) is linked to \(holderPhrase(holder)). Saving unlinks it from the filament and links it to this spool."
+                title: String(localized: "Move Tag from Filament to Spool?", comment: "Confirmation title in the spool form when the tag is linked to a filament."),
+                message: String(localized: "\(uid) is linked to \(holderPhrase(holder)). Saving unlinks it from the filament and links it to this spool.", comment: "Confirmation message in the spool form. First %@ is the tag UID, second %@ names the filament that holds it.")
             )
         }
         return TagMoveConfirmation(
-            title: "Move Tag to This Spool?",
-            message: "\(uid) is linked to \(holderPhrase(holder)). Saving unlinks it from that spool and links it to this one."
+            title: String(localized: "Move Tag to This Spool?", comment: "Confirmation title in the spool form when the tag is linked to another spool."),
+            message: String(localized: "\(uid) is linked to \(holderPhrase(holder)). Saving unlinks it from that spool and links it to this one.", comment: "Confirmation message in the spool form. First %@ is the tag UID, second %@ names the spool that holds it.")
         )
     }
 
     static func moveToFilament(uid: String, from holder: TagOwner, to filament: Filament, in store: SpoolDataStore) async -> SaveOutcome {
         guard await release(uid, from: holder, in: store) else {
-            return .notSaved(store.errorMessage ?? "\(uid) could not be unlinked from \(holderPhrase(holder)), so nothing moved.")
+            return .notSaved(store.errorMessage ?? String(localized: "\(uid) could not be unlinked from \(holderPhrase(holder)), so nothing moved.", comment: "Error after a tag move failed at the first step. First %@ is the tag UID, second %@ names the current holder."))
         }
         let reason: String
         switch await store.linkFilamentTag(filamentId: filament.id, uid: uid) {
         case .linked: return .saved
         case .failed(let message): reason = message
-        case .heldBySpool(let id): reason = "Spool #\(id) holds it."
-        case .heldByFilament(let id): reason = "Filament #\(id) holds it."
+        case .heldBySpool(let id): reason = String(localized: "Spool #\(id) holds it.", comment: "Reason a tag could not be linked to a filament: a spool holds it. %lld is the spool ID.")
+        case .heldByFilament(let id): reason = String(localized: "Filament #\(id) holds it.", comment: "Reason a tag could not be linked to a filament: another filament holds it. %lld is the filament ID.")
         }
         let target = TagOwner.filament(id: filament.id, label: filament.listTitle)
         // Nothing held it, so nothing was unlinked: say only that the link failed.
         if case .none = holder {
-            return .notSaved("\(uid) could not be linked to \(holderPhrase(target)): \(reason)")
+            return .notSaved(String(localized: "\(uid) could not be linked to \(holderPhrase(target)): \(reason)", comment: "Error after a tag link failed. First %@ is the tag UID, second %@ names the target, third %@ is the reason."))
         }
         return .notSaved(unlinkedNotRelinked(uid, from: holder, to: target, because: reason))
     }
@@ -106,7 +106,7 @@ enum TagHolderMove {
 
     static func moveToSpool(uid: String, from holder: TagOwner, to spool: Spool, in store: SpoolDataStore) async -> SaveOutcome {
         guard await release(uid, from: holder, in: store) else {
-            return .notSaved(store.errorMessage ?? "\(uid) could not be unlinked from \(holderPhrase(holder)), so nothing moved.")
+            return .notSaved(store.errorMessage ?? String(localized: "\(uid) could not be unlinked from \(holderPhrase(holder)), so nothing moved.", comment: "Error after a tag move failed at the first step. First %@ is the tag UID, second %@ names the current holder."))
         }
         let outcome = await TagLinkService.assign(uid, to: spool, in: store)
         if case .notSaved(let message) = outcome {
@@ -116,7 +116,7 @@ enum TagHolderMove {
     }
 
     nonisolated static func unlinkedNotRelinked(_ uid: String, from holder: TagOwner, to target: TagOwner, because reason: String) -> String {
-        "\(uid) was unlinked from \(holderPhrase(holder)), but could not be linked to \(holderPhrase(target)): \(reason)"
+        String(localized: "\(uid) was unlinked from \(holderPhrase(holder)), but could not be linked to \(holderPhrase(target)): \(reason)", comment: "Error after a tag move half-failed. First %@ is the tag UID, second %@ names the old holder, third %@ names the new target, fourth %@ is the reason.")
     }
 
     /// The spool form's moves, run on Save before the form's own link write
@@ -131,7 +131,7 @@ enum TagHolderMove {
         for move in moves {
             if await release(move.uid, from: move.holder, in: store) { continue }
             kept.insert(move.uid)
-            notes.append("\(move.uid) could not be unlinked from \(holderPhrase(move.holder)), so it stays there.")
+            notes.append(String(localized: "\(move.uid) could not be unlinked from \(holderPhrase(move.holder)), so it stays there.", comment: "Note after saving a spool when a tag could not be moved. First %@ is the tag UID, second %@ names the holder it stays with."))
         }
         return (kept, notes)
     }

@@ -24,7 +24,6 @@ struct BackendNamedCopyTests {
         for kind in BackendKind.allCases {
             let caps = BackendCapabilities.for(kind)
             let strings = [
-                caps.storageNoun,
                 ScanResultHubView.noMappingHeadline(caps),
                 FilamentSelectionView.importFailureHint(caps),
                 // The first-run guide is a shared surface too — step 2 named
@@ -101,23 +100,14 @@ struct BackendNamedCopyTests {
             == "SpoolKid identifies spools by neither a spool ID nor a tag link, so it adds no tag links. You can still remove one.")
     }
 
-    // MARK: - storageNoun
+    // MARK: - storagePlace
 
-    /// `displayName` is the backend's name and reads as a proper noun; prose that
-    /// says "deleted from …" needs the possessive form for the on-device
-    /// library, which is not a place with a name.
-    @Test func storageNounIsPossessiveOnDeviceAndTheServerNameOtherwise() {
-        #expect(BackendCapabilities.local.storageNoun == "your library")
-        #expect(BackendCapabilities.spoolman.storageNoun == "Spoolman")
-        #expect(BackendCapabilities.filaman.storageNoun == "FilaMan")
-    }
-
-    @Test func storageNounNamesTheServerForEveryServerBackend() {
-        for kind in BackendKind.allCases {
-            let caps = BackendCapabilities.for(kind)
-            guard !caps.isOnDeviceStorage else { continue }
-            #expect(caps.storageNoun == caps.displayName)
-        }
+    /// A server is named by `displayName`; the on-device library is not a place
+    /// with a name, so copy gives it its own sentences.
+    @Test func storagePlaceIsOnDeviceOrTheServerName() {
+        #expect(BackendCapabilities.local.storagePlace == .onDevice)
+        #expect(BackendCapabilities.spoolman.storagePlace == .server("Spoolman"))
+        #expect(BackendCapabilities.filaman.storagePlace == .server("FilaMan"))
     }
 
     // MARK: - The hub's no-mapping headline

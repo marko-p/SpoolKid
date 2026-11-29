@@ -43,8 +43,9 @@ enum FilamentManufacturerChange {
             guard let vendor = await ManufacturerName.resolve(name, in: store.vendors, create: { newName in
                 await store.addVendor(name: newName)
             }) else {
-                let message = "\(name) could not be added as a manufacturer."
-                    + (store.errorMessage.map { " \($0)" } ?? "")
+                let message = store.errorMessage.map {
+                    String(localized: "\(name) could not be added as a manufacturer. \($0)", comment: "Error when changing a filament's manufacturer. %@ first is the new manufacturer's name; second is the backend's explanation, shown as it came.")
+                } ?? String(localized: "\(name) could not be added as a manufacturer.", comment: "Error when changing a filament's manufacturer. %@ is the new manufacturer's name.")
                 if let quota = store.lastQuotaError {
                     return .failed(quota.errorDescription ?? message)
                 }
@@ -57,7 +58,7 @@ enum FilamentManufacturerChange {
         guard vendorId != filament.vendor?.id else { return .unchanged }
 
         guard await store.updateFilament(id: filament.id, draft: FilamentDraft(vendorId: .set(vendorId))) else {
-            return .failed(store.errorMessage ?? "The manufacturer could not be changed.")
+            return .failed(store.errorMessage ?? String(localized: "The manufacturer could not be changed.", comment: "Error when changing a filament's manufacturer failed without a reason."))
         }
         return .changed
     }

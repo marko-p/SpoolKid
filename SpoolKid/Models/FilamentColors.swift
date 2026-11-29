@@ -27,8 +27,8 @@ nonisolated struct FilamentColors: Equatable, Sendable {
 
         var label: String {
             switch self {
-            case .coextruded: "Coextruded"
-            case .gradient: "Gradient"
+            case .coextruded: String(localized: "Coextruded", comment: "Multi-color filament pattern: the colors run side by side along the whole spool.")
+            case .gradient: String(localized: "Gradient", comment: "Multi-color filament pattern: the color shifts along the spool.")
             }
         }
 

@@ -98,15 +98,7 @@ struct ColorMapFilterSheet: View {
         GeometryReader { proxy in
             let size = proxy.size
             ZStack(alignment: .topLeading) {
-                spectrumBase
-                Color(.systemBackground).opacity(0.78)
-                ForEach(islands.filter { $0.hue != nil }) { island in
-                    let diameter = ColorFilterService.islandDiameter(spoolCount: island.spoolCount, baseDiameter: islandBaseDiameter)
-                    Circle()
-                        .fill(Color(hex: island.hex) ?? .gray)
-                        .frame(width: diameter, height: diameter)
-                        .position(ColorFilterService.mapPoint(hue: island.hue!, lightness: island.lightness, in: size))
-                }
+                ColorIslandMap(islands: islands, baseDiameter: islandBaseDiameter)
                 if let spec {
                     if spec.harmony.isHueBand {
                         bandOverlay(spec: spec, size: size)
@@ -127,26 +119,6 @@ struct ColorMapFilterSheet: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
-    private var spectrumBase: some View {
-        ZStack {
-            LinearGradient(
-                colors: (0...6).map { Color(hue: Double($0) / 6, saturation: 1, brightness: 1) },
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            LinearGradient(
-                stops: [
-                    .init(color: .white, location: 0),
-                    .init(color: .white.opacity(0), location: 0.5),
-                    .init(color: .black.opacity(0), location: 0.5),
-                    .init(color: .black, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-    }
-
     /// Anchor + harmony target circles; each drawn at x and x ± width so
     /// circles crossing the hue seam show wrapped.
     @ViewBuilder
@@ -162,7 +134,7 @@ struct ColorMapFilterSheet: View {
                     dashedCircle(radius: r, emphasized: isAnchor)
                         .position(position)
                     if !isAnchor {
-                        Text(target.role)
+                        Text(target.label)
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.6), radius: 1)
@@ -225,15 +197,7 @@ struct ColorMapFilterSheet: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             ZStack(alignment: .leading) {
-                LinearGradient(colors: [.white, .black], startPoint: .leading, endPoint: .trailing)
-                ForEach(islands.filter { $0.hue == nil }) { island in
-                    let diameter = min(ColorFilterService.islandDiameter(spoolCount: island.spoolCount, baseDiameter: islandBaseDiameter), stripHeight - 4)
-                    Circle()
-                        .fill(Color(hex: island.hex) ?? .gray)
-                        .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 1))
-                        .frame(width: diameter, height: diameter)
-                        .position(x: ColorFilterService.stripX(forLightness: island.lightness, width: width), y: stripHeight / 2)
-                }
+                ColorIslandStrip(islands: islands, baseDiameter: islandBaseDiameter, height: stripHeight)
                 if let spec, anchorIsAchromatic,
                    let hsl = ColorMatching.hsl(from: spec.anchorHex) {
                     Circle()

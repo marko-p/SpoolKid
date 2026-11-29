@@ -78,14 +78,10 @@ struct SpoolmanTabView: View {
     /// Bumped by pull-to-refresh so the backend row re-probes along with it.
     @State private var reachabilityProbeToken = 0
 
-    @State private var showSettings = false
     @AppStorage(AppConfig.diagnosticsEnabledKey) private var diagnosticsEnabled = false
-    @State private var showDiagnostics = false
-    @State private var showSpoolmanSettings = false
+    /// The one screen pushed from the Library root.
+    @State private var page: LibraryPage?
     @State private var showingAddSpoolFlow = false
-    @State private var showLocations = false
-    @State private var showEmptySpools = false
-    @State private var showWeigh = false
     /// Select mode for the root list. A stack's root gets no edit mode of its
     /// own (a pushed list does), so without this the list's Select reached the
     /// List but not `ManageSpoolsView`: no selection circles, no Archive bar.
@@ -94,6 +90,12 @@ struct SpoolmanTabView: View {
     @State private var showMigrationSheet = false
     @State private var showNativeCopySheet = false
     @State private var showFilamanCopySheet = false
+    /// What the open page and this tab tell each other (split only).
+    @State private var detail = LibraryDetailChannel()
+    /// Everything pushed on the wide Library's right column. One path, so a new
+    /// sidebar selection or a fold can empty it (the split's own navigation
+    /// controller keeps pushes that live anywhere else).
+    @State private var detailPath: [LibraryPush] = []
 
     /// Whether the backend's library is usable right now. `isOnDeviceStorage`
     /// no longer needs a special case: the local backend declares no connection
@@ -105,42 +107,135 @@ struct SpoolmanTabView: View {
 
     @Environment(\.serverLink) private var serverLink
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// Regular width (the unfolded Duo) shows the list and the open page side
+    /// by side; every other case is the push stack. The not-connected screen
+    /// is the stack's, in every width.
+    private var showsSplit: Bool { isBackendAvailable && sizeClass == .regular }
+
     var body: some View {
+        Group {
+            if showsSplit { splitLayout } else { stackLayout }
+        }
+        .onAppear {
+            let binding = $page
+            detail.close = { binding.wrappedValue = nil }
+            let path = $detailPath
+            // A double tap would otherwise stack the same page twice.
+            detail.push = { if path.wrappedValue.last != $0 { path.wrappedValue.append($0) } }
+        }
+        // A hold belongs to the page that set it; a fold or a new page ends it.
+        .onChange(of: showsSplit) { detail.releaseAll(); detailPath = [] }
+        .onChange(of: page) { detail.releaseAll(); detailPath = [] }
+        .sheet(isPresented: $showingAddSpoolFlow) {
+            AddSpoolFlowView(store: store)
+        }
+        .sheet(isPresented: $showMigrationSheet, onDismiss: {
+            unsyncedLocalRows = MigrationService.unsyncedLocalRowCount(in: modelContext)
+        }) {
+            NavigationStack {
+                MigrationReviewView(
+                    service: MigrationService(
+                        context: modelContext,
+                        writer: store
+                    )
+                )
+            }
+        }
+        .sheet(isPresented: $showNativeCopySheet) {
+            NavigationStack {
+                TagStoreCopyView(
+                    target: .spoolmanTags,
+                    intro: TagStoreText.copyIntoNativeIntro(count: nativeCopyCount)
+                )
+            }
+        }
+        .sheet(isPresented: $showFilamanCopySheet) {
+            NavigationStack {
+                TagStoreCopyView(
+                    target: .filamanTags,
+                    intro: TagStoreText.copyIntoFilamanIntro(count: filamanCopyCount)
+                )
+            }
+        }
+        .task {
+            unsyncedLocalRows = MigrationService.unsyncedLocalRowCount(in: modelContext)
+            await store.fetchFilaments()
+            await store.fetchVendors()
+        }
+        // Spools refetch on every return, not once: Sort: Recent follows the
+        // backend's `last_used`, which a print moves while SpoolKid is in the
+        // background. The list's own `.onAppear` covers tab switches and pops.
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                Task { await store.fetchSpools() }
+            }
+        }
+        // A deleted spool, filament or manufacturer leaves nothing to show; the
+        // right column returns to its placeholder. Split only: a compact stack
+        // keeps its pages, which show their own "Not Found" state.
+        .onChange(of: [store.spools.count, store.filaments.count, store.vendors.count]) {
+            guard showsSplit, !store.isLoading, let open = page else { return }
+            if open.isGone(
+                spoolIDs: Set(store.spools.map(\.id)),
+                filamentIDs: Set(store.filaments.map(\.id)),
+                vendorIDs: Set(store.vendors.map(\.id))
+            ) {
+                page = nil
+            }
+        }
+    }
+
+    /// The list, with the root's own toolbar, banner and first-appearance work.
+    /// `inSplit` leaves the Library bar to the right column and the page to the
+    /// right column's stack.
+    private func spoolList(inSplit: Bool) -> some View {
+        ManageSpoolsView(
+            libraryRows: AnyView(
+                libraryRows
+                    .environment(\.defaultMinListRowHeight, systemMinRowHeight)
+                    .staleWhileServerDown()
+            ),
+            // Spools are already fetched by the list's own refresh.
+            onRefresh: {
+                await store.fetchFilaments()
+                await store.fetchVendors()
+                reachabilityProbeToken += 1
+            },
+            onShowSettings: { page = .settings },
+            onOpen: { page = $0 },
+            openPage: inSplit ? page : nil
+        )
+        .environment(\.editMode, $listEditMode)
+        .safeAreaInset(edge: .top, spacing: 0) { ServerDownBanner(showsStaleNote: true) }
+        .onAppear {
+            isRootOnScreen = true
+            // A sign-out that cannot be repaired from here is repaired in the form.
+            // In the split the list appears once per tab visit, not on every
+            // return from a page, so this overrides the open page only when a
+            // sign-out is pending: the repair form is exactly what to show then.
+            if spoolManService.signedOutNotice != nil { page = .backendSettings }
+        }
+        .onDisappear { isRootOnScreen = false }
+    }
+
+    /// Today's layout: one stack, the list at its root, every screen pushed.
+    private var stackLayout: some View {
         let caps = store.capabilities
-        NavigationStack {
+        return NavigationStack {
             Group {
                 if isBackendAvailable {
-                    ManageSpoolsView(
-                        libraryRows: AnyView(
-                            libraryRows
-                                .environment(\.defaultMinListRowHeight, systemMinRowHeight)
-                                .staleWhileServerDown()
-                        ),
-                        // Spools are already fetched by the list's own refresh.
-                        onRefresh: {
-                            await store.fetchFilaments()
-                            await store.fetchVendors()
-                            reachabilityProbeToken += 1
-                        },
-                        onShowSettings: { showSettings = true }
-                    )
-                    .environment(\.editMode, $listEditMode)
-                    .safeAreaInset(edge: .top, spacing: 0) { ServerDownBanner(showsStaleNote: true) }
-                    .onAppear {
-                        isRootOnScreen = true
-                        // A sign-out that cannot be repaired from here is repaired in the form.
-                        if spoolManService.signedOutNotice != nil { showSpoolmanSettings = true }
-                    }
-                    .onDisappear { isRootOnScreen = false }
-                    // The tab's actions, in thumb reach and off the list. On the
-                    // root only — a pushed screen has its own controls — and not
-                    // while selecting, when the list floats its selection
-                    // actions here instead.
-                    .floatingBottomBar(alignedToTabBar: false) {
-                        if !listEditMode.isEditing {
-                            libraryActions
+                    spoolList(inSplit: false)
+                        // The tab's actions, in thumb reach and off the list. On the
+                        // root only — a pushed screen has its own controls — and not
+                        // while selecting, when the list floats its selection
+                        // actions here instead.
+                        .floatingBottomBar(alignedToTabBar: false) {
+                            if !listEditMode.isEditing {
+                                libraryActions
+                            }
                         }
-                    }
                 } else {
                     // Only a server backend can land here — on-device storage is
                     // always available — so `displayName` always names a server.
@@ -150,7 +245,7 @@ struct SpoolmanTabView: View {
                     BackendNotConnectedView(
                         capabilities: caps,
                         symbol: caps.tabSymbol,
-                        onOpenBackendSettings: { showSpoolmanSettings = true }
+                        onOpenBackendSettings: { page = .backendSettings }
                     )
                     .safeAreaInset(edge: .top, spacing: 0) { ServerDownBanner() }
                     // The list takes its title from ManageSpoolsView.
@@ -163,85 +258,82 @@ struct SpoolmanTabView: View {
                 // Off the list, the tab supplies it itself.
                 if !isBackendAvailable {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: { showSettings = true }) {
+                        Button(action: { page = .settings }) {
                             Image(systemName: "gearshape")
                         }
                         .accessibilityLabel("Settings")
                     }
                 }
-                // The bug is the way IN to the experiments, the cog the way in to
-                // SpoolKid's settings. Absent entirely unless the user has opted
-                // in — an ordinary user has nothing to do behind it.
-                if diagnosticsEnabled {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button(action: { showDiagnostics = true }) {
-                            Image(systemName: "ladybug")
-                        }
-                        .accessibilityLabel("Help Improve SpoolKid")
+                diagnosticsToolbarItem
+            }
+            .navigationDestination(item: $page) { LibraryPageView(page: $0, nfcManager: nfcManager) }
+        }
+    }
+
+    /// Regular width: the list left, the open page right. Both columns stay
+    /// visible, in portrait too.
+    private var splitLayout: some View {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            spoolList(inSplit: true)
+                .environment(\.isNarrowListColumn, true)
+                // Switching pages rebuilds the right column, which would drop an
+                // open form's unsaved edits, so the list waits for Save or Cancel.
+                .disabled(detail.isHeld)
+                .toolbar { diagnosticsToolbarItem }
+                // The Duo ignores this (the system keeps about a third); kept for iPad.
+                .navigationSplitViewColumnWidth(min: 360, ideal: 390, max: 440)
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
+            // Every push in this column goes through `detailPath`, so a new page
+            // starts with nothing pushed on it.
+            // The destination sits inside the stack, where a `NavigationLink(value:)` finds it.
+            NavigationStack(path: $detailPath) {
+                detailRoot
+                    .navigationDestination(for: LibraryPush.self) {
+                        LibraryPageView(page: $0.page, isNested: $0.isNested, nfcManager: nfcManager)
                     }
+            }
+            .id(page)
+        }
+        .navigationSplitViewStyle(.balanced)
+        .environment(\.libraryDetail, detail)
+    }
+
+    @ViewBuilder
+    private var detailRoot: some View {
+        Group {
+            if let page {
+                LibraryPageView(page: page, nfcManager: nfcManager)
+            } else {
+                ContentUnavailableView(
+                    "Select a Spool",
+                    systemImage: "sidebar.left",
+                    description: Text("Choose a spool, filament, manufacturer or location from the list.", comment: "Library split view: description of the right column when nothing is selected.")
+                )
+            }
+        }
+        // `isRootOnScreen` has one writer in the split, the list: this root's own
+        // appear/disappear flickers whenever `.id(page)` rebuilds the stack.
+        // The bar sits under the right column; a screen pushed from the page
+        // covers it, as on iPhone.
+        .floatingBottomBar(alignedToTabBar: false) {
+            if LibraryPage.showsLibraryBar(on: page) && !listEditMode.isEditing && !detail.isHeld {
+                libraryActions
+            }
+        }
+    }
+
+    /// The bug is the way IN to the experiments, the cog the way in to
+    /// SpoolKid's settings. Absent entirely unless the user has opted
+    /// in — an ordinary user has nothing to do behind it.
+    @ToolbarContentBuilder
+    private var diagnosticsToolbarItem: some ToolbarContent {
+        if diagnosticsEnabled {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: { page = .diagnostics }) {
+                    Image(systemName: "ladybug")
                 }
-            }
-            .navigationDestination(isPresented: $showDiagnostics) {
-                DiagnosticsHubView(nfcManager: nfcManager)
-            }
-            .navigationDestination(isPresented: $showLocations) {
-                ManageLocationsView()
-            }
-            .navigationDestination(isPresented: $showEmptySpools) {
-                EmptySpoolListView(mode: .manage)
-            }
-            .navigationDestination(isPresented: $showWeigh) {
-                WeighSessionView(initialSpool: nil)
-            }
-            .navigationDestination(isPresented: $showSettings) {
-                SettingsView()
-            }
-            .navigationDestination(isPresented: $showSpoolmanSettings) {
-                SpoolmanSettingsView()
-            }
-            .sheet(isPresented: $showingAddSpoolFlow) {
-                AddSpoolFlowView(store: store)
-            }
-            .sheet(isPresented: $showMigrationSheet, onDismiss: {
-                unsyncedLocalRows = MigrationService.unsyncedLocalRowCount(in: modelContext)
-            }) {
-                NavigationStack {
-                    MigrationReviewView(
-                        service: MigrationService(
-                            context: modelContext,
-                            writer: store
-                        )
-                    )
-                }
-            }
-            .sheet(isPresented: $showNativeCopySheet) {
-                NavigationStack {
-                    TagStoreCopyView(
-                        target: .spoolmanTags,
-                        intro: TagStoreText.copyIntoNativeIntro(count: nativeCopyCount)
-                    )
-                }
-            }
-            .sheet(isPresented: $showFilamanCopySheet) {
-                NavigationStack {
-                    TagStoreCopyView(
-                        target: .filamanTags,
-                        intro: TagStoreText.copyIntoFilamanIntro(count: filamanCopyCount)
-                    )
-                }
-            }
-            .task {
-                unsyncedLocalRows = MigrationService.unsyncedLocalRowCount(in: modelContext)
-                await store.fetchFilaments()
-                await store.fetchVendors()
-            }
-            // Spools refetch on every return, not once: Sort: Recent follows the
-            // backend's `last_used`, which a print moves while SpoolKid is in the
-            // background. The list's own `.onAppear` covers tab switches and pops.
-            .onChange(of: scenePhase) { _, newPhase in
-                if newPhase == .active {
-                    Task { await store.fetchSpools() }
-                }
+                .accessibilityLabel("Help Improve SpoolKid")
             }
         }
     }
@@ -263,7 +355,7 @@ struct SpoolmanTabView: View {
                 .accessibilityIdentifier("library.counts")
                 // The grouping tip points here: the line is there whenever the
                 // list is, while group headers are not (Group By None).
-                .popoverTip(
+                .tipPopover(
                     showsFirstRunTips && Self.showsGroupingTip(
                         grouping: SpoolGrouping(rawValue: groupingRaw) ?? .filament,
                         activeSpoolCount: store.activeSpools.count
@@ -271,7 +363,8 @@ struct SpoolmanTabView: View {
                     arrowEdge: .top
                 )
             if caps.isOnDeviceStorage {
-                Text(LocalModeCopy.storageExplanation + " " + LocalModeCopy.spoolmanBenefit)
+                Text(LocalModeCopy.storageExplanation)
+                Text(LocalModeCopy.spoolmanBenefit)
             }
         }
 
@@ -338,25 +431,25 @@ struct SpoolmanTabView: View {
         // 26.5 and none on the owner's device, so the spacing alone keeps
         // them apart; four large ones still fit a 390-pt-wide iPhone 17e.
         HStack(spacing: 8) {
-            BottomBarButton(title: "Locations", systemImage: "mappin.and.ellipse", large: true) {
+            BottomBarButton(title: String(localized: "Locations", comment: "Library tab bottom bar icon button: open the locations list."), systemImage: "mappin.and.ellipse", large: true) {
                 LocationsTip().invalidate(reason: .actionPerformed)
-                showLocations = true
+                page = .locations
             }
             .accessibilityIdentifier("spoolman.manageLocations")
-            .popoverTip(showsFirstRunTips ? tips.currentTip as? LocationsTip : nil, arrowEdge: .bottom)
-            BottomBarButton(title: "Empty Spools", systemImage: "circle.circle", large: true) {
+            .tipPopover(showsFirstRunTips ? tips.currentTip as? LocationsTip : nil, arrowEdge: .bottom)
+            BottomBarButton(title: String(localized: "Empty Spools", comment: "Library tab bottom bar icon button: open the empty spool library."), systemImage: "circle.circle", large: true) {
                 EmptySpoolsTip().invalidate(reason: .actionPerformed)
-                showEmptySpools = true
+                page = .emptySpools
             }
             .accessibilityIdentifier("spoolman.manageEmptySpools")
-            .popoverTip(showsFirstRunTips ? tips.currentTip as? EmptySpoolsTip : nil, arrowEdge: .bottom)
-            BottomBarButton(title: "Weigh Spools", systemImage: "scalemass", large: true) {
+            .tipPopover(showsFirstRunTips ? tips.currentTip as? EmptySpoolsTip : nil, arrowEdge: .bottom)
+            BottomBarButton(title: String(localized: "Weigh Spools", comment: "Library tab bottom bar icon button: start weighing spools."), systemImage: "scalemass", large: true) {
                 WeighSpoolsTip().invalidate(reason: .actionPerformed)
-                showWeigh = true
+                page = .weigh(spoolID: nil)
             }
             .needsServer()
-            .popoverTip(showsFirstRunTips ? tips.currentTip as? WeighSpoolsTip : nil, arrowEdge: .bottom)
-            BottomBarButton(title: "Add Spool", systemImage: "plus", prominent: true, large: true) {
+            .tipPopover(showsFirstRunTips ? tips.currentTip as? WeighSpoolsTip : nil, arrowEdge: .bottom)
+            BottomBarButton(title: String(localized: "Add Spool", comment: "Library tab bottom bar icon button: add a spool."), systemImage: "plus", prominent: true, large: true) {
                 AddSpoolTip().invalidate(reason: .actionPerformed)
                 showingAddSpoolFlow = true
             }
@@ -364,15 +457,14 @@ struct SpoolmanTabView: View {
             .accessibilityIdentifier("library.addSpool")
             // On a transparent stand-in: anchored on the prominent glass
             // button itself, the popover opened beside it, not above. Hit
-            // testing goes off outside popoverTip: inside it, the tip's
+            // testing goes off outside tipPopover: inside it, the tip's
             // anchor still caught every tap meant for the button.
             .overlay {
                 Color.clear
-                    .popoverTip(showsFirstRunTips ? tips.currentTip as? AddSpoolTip : nil, arrowEdge: .bottom)
+                    .tipPopover(showsFirstRunTips ? tips.currentTip as? AddSpoolTip : nil, arrowEdge: .bottom)
                     .allowsHitTesting(false)
             }
         }
-        .padding(.vertical)
     }
 
     /// Spools that hold a tag, counted only while Tag Links is in effect —
@@ -394,10 +486,15 @@ struct SpoolmanTabView: View {
     /// "48 / 100 spools · 31 tagged". `tagged` is nil unless Tag Links is in
     /// effect, and then the tagged part is left off.
     nonisolated static func countsLine(count: Int, capacity: Int?, tagged: Int?) -> String {
-        let spools = usageLabel(count: count, capacity: capacity)
-            + (capacity == nil && count == 1 ? " spool" : " spools")
+        let spools: String
+        if capacity == nil {
+            spools = SpoolUsage.spoolCountText(count)
+        } else {
+            let usage = usageLabel(count: count, capacity: capacity)
+            spools = String(localized: "\(usage) spools", comment: "Library count line when the backend has a spool limit. %@ is the usage against the limit, such as \"48 / 100\".")
+        }
         guard let tagged else { return spools }
-        return spools + " · \(tagged) tagged"
+        return String(localized: "\(spools) · \(tagged) tagged", comment: "Library count line with the tagged count. First %@ is the spool count such as \"48 spools\", %lld is how many spools have an NFC tag.")
     }
 
     /// Whether to offer uploading the on-device Library. Reads the active
@@ -462,15 +559,15 @@ extension BackendReachability {
     static func statusText(for reachability: BackendReachability?) -> String {
         switch reachability {
         case .none:
-            return "Checking…"
+            return String(localized: "Checking…", comment: "Backend status in the Library backend row while the connection is being checked.")
         case .alwaysAvailable:
-            return "Local"
+            return String(localized: "Local", comment: "Backend status in the Library backend row when the on-device Library is used.")
         case .notConfigured:
-            return "Not configured"
+            return String(localized: "Not configured", comment: "Backend status in the Library backend row when the server is not set up yet.")
         case .reachable:
-            return "Connected"
+            return String(localized: "Connected", comment: "Backend status in the Library backend row when the server answers.")
         case .unreachable:
-            return "Unreachable"
+            return String(localized: "Unreachable", comment: "Backend status in the Library backend row when the server does not answer.")
         }
     }
 }

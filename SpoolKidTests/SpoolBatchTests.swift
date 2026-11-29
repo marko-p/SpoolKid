@@ -202,6 +202,13 @@ struct SpoolBatchTests {
         #expect(result.stopAlertMessage == nil)
     }
 
+    @Test func incompleteMessageKeepsACjkFullStop() {
+        let message = SpoolBatch.incompleteMessage(createdIDs: [],
+            failure: SpoolBatchFailure(position: 1, total: 1, reason: "服务器没有回应。"))
+        #expect(message == "Spool 1 of 1: 服务器没有回应。")
+        #expect(!message.contains("。."))
+    }
+
     @Test func incompleteMessageNamesWhatExists() {
         let reason = "Spool was created, but its filament could not be found locally. Refresh to see it."
         #expect(SpoolBatch.incompleteMessage(createdIDs: [12, 13],
@@ -212,7 +219,7 @@ struct SpoolBatchTests {
             == "Created #12. Spool 2 of 3: Server error. The last spool was not created.")
         #expect(SpoolBatch.incompleteMessage(createdIDs: [12, 13, 14],
             failure: SpoolBatchFailure(position: 4, total: 4, reason: "Timed out."))
-            == "Created #12, #13 and #14. Spool 4 of 4: Timed out.")
+            == "Created #12, #13, and #14. Spool 4 of 4: Timed out.")
     }
 
     /// What the form's first tap gates on: only a batch with nothing missing goes on to write or scan.

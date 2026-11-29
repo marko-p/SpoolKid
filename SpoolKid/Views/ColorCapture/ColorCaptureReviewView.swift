@@ -46,7 +46,7 @@ struct ColorCaptureReviewView: View {
         .padding(.bottom, 8)
         .onAppear {
             if let reading = model.reading {
-                AccessibilityNotification.Announcement("Color captured, #\(reading.savedHex)").post()
+                AccessibilityNotification.Announcement(String(localized: "Color captured, #\(reading.savedHex)", comment: "VoiceOver announcement after a color was captured from the camera. %@ is the color as a hex code.")).post()
             }
         }
     }
@@ -106,16 +106,20 @@ struct ColorCaptureReviewView: View {
         if let reading = model.reading {
             if model.activeCard != nil, let corrected = reading.correctedHex {
                 HStack(spacing: 12) {
-                    swatch(hex: reading.rawHex, caption: "Raw", accessibilityName: "Raw color")
-                    swatch(hex: corrected, caption: "Corrected", accessibilityName: "Corrected color")
+                    swatch(hex: reading.rawHex, caption: String(localized: "Raw", comment: "Color capture review: caption under the swatch of the color as the camera saw it."), accessibilityName: String(localized: "Raw color", comment: "VoiceOver label of the swatch of the color as the camera saw it."))
+                    swatch(hex: corrected, caption: String(localized: "Corrected", comment: "Color capture review: caption under the swatch of the color after correcting it with the grey card."), accessibilityName: String(localized: "Corrected color", comment: "VoiceOver label of the swatch of the color after grey card correction."))
                 }
             } else {
-                swatch(hex: reading.savedHex, caption: model.activeCard == nil ? "No card used" : nil,
-                       accessibilityName: "Captured color")
+                swatch(hex: reading.savedHex, caption: model.activeCard == nil ? String(localized: "No card used", comment: "Color capture review: caption under the swatch when no grey card was used for correction.") : nil,
+                       accessibilityName: capturedColorName)
             }
         } else {
-            swatch(hex: nil, caption: nil, accessibilityName: "Captured color")
+            swatch(hex: nil, caption: nil, accessibilityName: capturedColorName)
         }
+    }
+
+    private var capturedColorName: String {
+        String(localized: "Captured color", comment: "VoiceOver label of the swatch showing the color captured from the camera.")
     }
 
     private func swatch(hex: String?, caption: String?, accessibilityName: String) -> some View {
@@ -134,7 +138,7 @@ struct ColorCaptureReviewView: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(hex.map { "\(accessibilityName) #\($0)" } ?? accessibilityName)
+        .accessibilityLabel(hex.map { String(localized: "\(accessibilityName) #\($0)", comment: "VoiceOver label of a color swatch. First %@ is the swatch name such as Raw color, second %@ is the color as a hex code.") } ?? accessibilityName)
     }
 
     // MARK: - Notes
@@ -144,7 +148,7 @@ struct ColorCaptureReviewView: View {
         VStack(spacing: 4) {
             let percent = Int((reading.ignoredFraction * 100).rounded())
             if percent >= 1 {
-                Text("\(percent)% ignored (glare and shadows)")
+                Text("\(percent.formatted(.percent)) ignored (glare and shadows)", comment: "Camera color capture review: share of the sampled area left out because of glare or shadow. %@ is the percentage, already formatted, such as 12%.")
             }
             if reading.ignoredFraction > 0.5 {
                 Text("Most of the circle was ignored — tilt the spool or move the light.")
@@ -165,10 +169,10 @@ struct ColorCaptureReviewView: View {
 private extension ColorCaptureReading.Note {
     var message: String {
         switch self {
-        case .cardCoversSample: "The outline covers the sample circle, so no correction was applied."
-        case .cardNotRecognized: "The outline isn't on a grey card, so no correction was applied."
-        case .patchClipped: "Part of the card is too bright to use."
-        case .patchTooDark: "Part of the card is too dark to use."
+        case .cardCoversSample: String(localized: "The outline covers the sample circle, so no correction was applied.", comment: "Color capture review note: the grey card outline overlaps the sampled circle.")
+        case .cardNotRecognized: String(localized: "The outline isn't on a grey card, so no correction was applied.", comment: "Color capture review note: the grey card outline is not on a card.")
+        case .patchClipped: String(localized: "Part of the card is too bright to use.", comment: "Color capture review note: part of the grey card is overexposed.")
+        case .patchTooDark: String(localized: "Part of the card is too dark to use.", comment: "Color capture review note: part of the grey card is underexposed.")
         }
     }
 }

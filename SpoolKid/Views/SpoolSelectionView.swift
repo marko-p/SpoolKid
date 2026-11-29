@@ -76,9 +76,9 @@ struct SpoolSelectionView: View {
         // Once per render: the empty state and the groups both read it.
         let spools = filteredAndSortedSpools
         HarmonizedSearchList(
-            title: "Select Spool",
+            title: String(localized: "Select Spool", comment: "Title of the screen where the user picks a spool."),
             searchText: $searchText,
-            prompt: "Search spools...",
+            prompt: String(localized: "Search spools...", comment: "Placeholder of the search field in the spool picker."),
             trailingControlCount: 2,
             // Only rows under a filament are 36 pt, below the system minimum
             // (O25); with no grouping, the default here, rows are normal list rows.

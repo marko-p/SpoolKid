@@ -20,18 +20,24 @@ import SwiftUI
 /// free of view state.
 struct MigrationReviewSummary {
     static func header(vendors: Int, filaments: Int, spools: Int, conflicts: Int) -> String {
-        let entitySummary = "\(vendors) \(vendors == 1 ? "manufacturer" : "manufacturers"), \(filaments) \(filaments == 1 ? "filament" : "filaments"), \(spools) \(spools == 1 ? "spool" : "spools")"
+        let counts = [
+            String(localized: "\(vendors) manufacturers", comment: "Part of the migration review header. %lld is how many manufacturers will be uploaded; the catalog has plural forms."),
+            String(localized: "\(filaments) filaments", comment: "Number of filaments. %lld is the count; the catalog has plural forms."),
+            SpoolUsage.spoolCountText(spools),
+        ]
+        let entitySummary = counts.formatted(.list(type: .and, width: .narrow))
         if conflicts == 0 {
             return entitySummary
         }
-        return "\(entitySummary) · \(conflicts) \(conflicts == 1 ? "conflict" : "conflicts") to review"
+        let conflictsText = String(localized: "\(conflicts) conflicts to review", comment: "Part of the migration review header. %lld is how many conflicts need review; the catalog has plural forms.")
+        return String(localized: "\(entitySummary) · \(conflictsText)", comment: "Migration review header. First %@ is the counts such as \"2 manufacturers, 5 filaments, 9 spools\", second %@ is the conflicts such as \"3 conflicts to review\".")
     }
 
     static func createLine(creates: Int, reuses: Int) -> String {
-        let created = "+\(creates) new \(creates == 1 ? "item" : "items") will be created"
+        let created = String(localized: "+\(creates) new items will be created", comment: "Migration review line. %lld is how many new items will be created on the server; the catalog has plural forms.")
         guard reuses > 0 else { return created }
-        return created + " · \(reuses) will be linked to \(reuses == 1 ? "a record" : "records") "
-            + "the server already has"
+        let linked = String(localized: "\(reuses) will be linked to records the server already has", comment: "Migration review line. %lld is how many items will be linked to records the server already has; the catalog has plural forms.")
+        return String(localized: "\(created) · \(linked)", comment: "Migration review line joining two parts. First %@ is the items to create, second %@ is the items to link.")
     }
 
     /// Counts CREATES, not planned rows. It read "Upload 2 items" beside a note
@@ -41,20 +47,21 @@ struct MigrationReviewSummary {
     /// for it: every row is linked to a record the server already has.
     static func uploadTitle(creates: Int, reuses: Int) -> String {
         guard creates > 0 else {
-            return "Link \(reuses) \(reuses == 1 ? "item" : "items")"
+            return String(localized: "Link \(reuses) items", comment: "Button title of the migration review when every item matches a record the server already has. %lld is the number of items; the catalog has plural forms.")
         }
-        return "Upload \(creates) \(creates == 1 ? "item" : "items")"
+        return String(localized: "Upload \(creates) items", comment: "Button title of the migration review. %lld is the number of items to upload; the catalog has plural forms.")
     }
 
     /// What one blocked row is missing, for the review list. Names the fields
     /// rather than repeating the backend's sentence: the sheet behind the Fix
     /// button renders exactly these, so the row and the sheet agree.
     static func missingLine(_ requirements: [FilamentCreateRequirement]) -> String {
-        "Needs " + requirements.map(\.label).joined(separator: ", ")
+        let fields = requirements.map(\.label).formatted(.list(type: .and, width: .narrow))
+        return String(localized: "Needs \(fields)", comment: "Migration review: what a blocked filament is missing. %@ is the field names, such as \"Name, Material\".")
     }
 
     static func blockedLine(count: Int) -> String {
-        "\(count) \(count == 1 ? "item" : "items") can't be uploaded yet"
+        String(localized: "\(count) items can't be uploaded yet", comment: "Migration review line. %lld is how many items are missing required fields; the catalog has plural forms.")
     }
 
     /// Counts the rows that never reached the server. When every row did and
@@ -62,52 +69,64 @@ struct MigrationReviewSummary {
     /// goes is the on-device copy of those details.
     static func discardTitle(result: MigrationResult) -> String {
         let count = result.failed.count + result.skipped.count
-        guard count > 0 else { return "Delete the on-device copies?" }
-        return "Discard \(count) \(count == 1 ? "item" : "items")?"
+        guard count > 0 else { return String(localized: "Delete the on-device copies?", comment: "Confirmation dialog title after a migration where every item uploaded but some details stayed behind.") }
+        return String(localized: "Discard \(count) items?", comment: "Confirmation dialog title after a partial migration. %lld is how many items did not upload; the catalog has plural forms.")
     }
 
     /// The partial-run screen's title. A run where every row uploaded and only
     /// some details stayed behind is not an incomplete upload.
     static func resultTitle(result: MigrationResult) -> String {
-        result.failed.isEmpty && result.skipped.isEmpty ? "Some Details Not Uploaded" : "Upload Incomplete"
+        result.failed.isEmpty && result.skipped.isEmpty
+            ? String(localized: "Some Details Not Uploaded", comment: "Title of the migration result when every item uploaded but some details could not be stored.")
+            : String(localized: "Upload Incomplete", comment: "Title of the migration result when some items did not upload.")
     }
 
     /// The review form's discard, which is about the WHOLE pending library
     /// rather than the leftovers of a partial run — so it says "everything",
     /// not a count that could be read as "some of it".
     static func discardEverythingTitle() -> String {
-        "Discard your on-device library?"
+        String(localized: "Discard your on-device library?", comment: "Confirmation dialog title for discarding the whole on-device Library instead of uploading it.")
     }
 
     static func discardEverythingMessage(backend: String) -> String {
-        "Nothing is uploaded to \(backend), and every spool, filament and "
-            + "manufacturer on this iPhone is deleted. This cannot be undone."
+        String(localized: "Nothing is uploaded to \(backend), and every spool, filament and manufacturer on this iPhone is deleted. This cannot be undone.",
+               comment: "Confirmation dialog message for discarding the whole on-device Library. %@ is the backend name, such as Spoolman.")
     }
 
     static func discardMessage(backend: String, result: MigrationResult) -> String {
         let unuploaded = result.failed.count + result.skipped.count
         guard !result.notStored.isEmpty else {
-            return "They stay off \(backend) and are removed from this iPhone. "
-                + "Items that were uploaded are not affected."
+            return String(localized: "They stay off \(backend) and are removed from this iPhone. Items that were uploaded are not affected.",
+                          comment: "Confirmation dialog message after a partial migration. %@ is the backend name, such as Spoolman.")
         }
         guard unuploaded > 0 else {
-            return "Everything is on \(backend). The details it could not store, listed above, "
-                + "are deleted from this iPhone. This cannot be undone."
+            return String(localized: "Everything is on \(backend). The details it could not store, listed above, are deleted from this iPhone. This cannot be undone.",
+                          comment: "Confirmation dialog message after a migration where every item uploaded. %@ is the backend name, such as Spoolman.")
         }
-        return "They stay off \(backend) and are removed from this iPhone, together with the "
-            + "details \(backend) could not store for the items that were uploaded. This cannot be undone."
+        return String(localized: "They stay off \(backend) and are removed from this iPhone, together with the details \(backend) could not store for the items that were uploaded. This cannot be undone.",
+                      comment: "Confirmation dialog message after a partial migration. Both %@ are the backend name, such as Spoolman.")
     }
 
     /// The one-line tally above the per-item list.
     static func outcomeLine(result: MigrationResult) -> String {
-        let line = "\(result.created) created, \(result.reused) reused · "
-            + "\(result.failed.count) failed, \(result.skipped.count) skipped"
-        guard !result.notStored.isEmpty else { return line }
-        return line + " · \(result.notStored.count) saved without some details"
+        guard !result.notStored.isEmpty else {
+            return String(localized: "\(result.created) created, \(result.reused) reused · \(result.failed.count) failed, \(result.skipped.count) skipped",
+                          comment: "Migration result tally. The four numbers are how many items were created, reused (linked to existing server records), failed and skipped.")
+        }
+        return String(localized: "\(result.created) created, \(result.reused) reused · \(result.failed.count) failed, \(result.skipped.count) skipped · \(result.notStored.count) saved without some details",
+                      comment: "Migration result tally. The five numbers are how many items were created, reused (linked to existing server records), failed, skipped, and saved without some of their details.")
     }
 }
 
 struct MigrationReviewView: View {
+    /// A server filament as the conflict list names it: its own names, locale-formatted sizes.
+    private static func label(of filament: Filament) -> String {
+        MigrationPlanner.displayLabel(
+            manufacturer: filament.vendor?.name, name: filament.name, material: filament.material,
+            diameter: filament.diameter, weight: filament.weight, fallbackID: filament.id
+        )
+    }
+
     /// `@StateObject`, not `@ObservedObject`, and built from an autoclosure so
     /// the object is created ONCE per presentation.
     ///
@@ -177,7 +196,7 @@ struct MigrationReviewView: View {
         ContentUnavailableView {
             Label("Could Not Reach \(service.capabilities.displayName)", systemImage: "exclamationmark.triangle")
         } description: {
-            Text(service.buildError ?? "The server is unreachable.")
+            Text(service.buildError ?? String(localized: "The server is unreachable.", comment: "Migration review message when the server could not be reached and no reason is known."))
         } actions: {
             Button("Retry") {
                 buildFailed = false
@@ -263,13 +282,13 @@ struct MigrationReviewView: View {
             ConflictSection(
                 title: "Filaments",
                 items: plan.filaments,
-                candidateLabel: { FilamentMatchKey($0).label }
+                candidateLabel: { Self.label(of: $0) }
             )
 
             ConflictSection(
                 title: "Spools",
                 items: plan.spools,
-                candidateLabel: { FilamentMatchKey($0.filament).label }
+                candidateLabel: { Self.label(of: $0.filament) }
             )
 
             let rows = blockedRows(in: plan.wrappedValue)
@@ -300,8 +319,7 @@ struct MigrationReviewView: View {
                         systemImage: "exclamationmark.triangle"
                     )
                 } footer: {
-                    Text("\(service.capabilities.displayName) requires these fields. "
-                         + "Fix them here, or upload without them — they will fail.")
+                    Text("\(service.capabilities.displayName) requires these fields. Fix them here, or upload without them — they will fail.", comment: "Footer under the list of filaments missing required fields in the migration review. %@ is the backend name, such as Spoolman.")
                 }
             }
 
@@ -468,7 +486,7 @@ struct MigrationReviewView: View {
 // MARK: - Conflict section
 
 private struct ConflictSection<Candidate: Identifiable>: View where Candidate.ID == Int {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var items: [MigrationItem<Candidate>]
     let candidateLabel: (Candidate) -> String
 
@@ -497,7 +515,7 @@ private struct ConflictRow<Candidate: Identifiable>: View where Candidate.ID == 
 
             Picker("Action", selection: $item.resolution) {
                 ForEach(item.candidates) { candidate in
-                    Text("Reuse \(candidateLabel(candidate))")
+                    Text("Reuse \(candidateLabel(candidate))", comment: "Segment in the migration review that links the item to an existing server record. %@ is that record's name.")
                         .tag(MigrationResolution.reuse(serverId: candidate.id))
                 }
                 Text("Create new").tag(MigrationResolution.create)

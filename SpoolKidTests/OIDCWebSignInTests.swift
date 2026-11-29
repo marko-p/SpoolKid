@@ -24,6 +24,18 @@ struct OIDCWebSignInTests {
         #expect(OIDCError.cancelled.message == "")
     }
 
+    @Test func cancelAsBareNSErrorIsSilent() {
+        let error = NSError(
+            domain: ASWebAuthenticationSessionErrorDomain,
+            code: ASWebAuthenticationSessionError.canceledLogin.rawValue
+        )
+        #expect(OIDCWebSignIn.mapError(error) == .cancelled)
+    }
+
+    @Test func taskCancellationIsSilent() {
+        #expect(OIDCWebSignIn.mapError(CancellationError()) == .cancelled)
+    }
+
     @Test func otherErrorsAreProviderErrors() {
         let error = OIDCWebSignIn.mapError(ASWebAuthenticationSessionError(.presentationContextNotProvided))
         guard case .providerError = error else {

@@ -50,7 +50,9 @@ struct EmptySpoolEditorView: View {
     }
 
     /// Under the default switches, so "all spools" is not read as overriding a brand's own.
-    static let brandDefaultFooter = "A brand's own default wins over the one for all spools."
+    static var brandDefaultFooter: String {
+        String(localized: "A brand's own default wins over the one for all spools.", comment: "Footer under the default switches in the Empty Spool editor.")
+    }
 
     var body: some View {
         Form {
@@ -97,7 +99,7 @@ struct EmptySpoolEditorView: View {
                         manufacturer = choice.name ?? ""
                     }
                 } label: {
-                    LabeledContent("Manufacturer", value: manufacturer.isEmpty ? "None" : manufacturer)
+                    LabeledContent("Manufacturer", value: manufacturer.isEmpty ? String(localized: "None", comment: "Empty spool editor, value of the Manufacturer row when none is chosen.") : manufacturer)
                 }
                 .accessibilityIdentifier("emptySpoolEditor.manufacturer")
                 TextField("Name", text: $name)
@@ -130,7 +132,9 @@ struct EmptySpoolEditorView: View {
         }
         .keyboardDoneBar()
         .selectsTextOnFocus()
-        .navigationTitle(editing == nil ? "New Empty Spool" : "Edit Empty Spool")
+        .navigationTitle(editing == nil
+            ? String(localized: "New Empty Spool", comment: "Title of the Empty Spool editor when adding one.")
+            : String(localized: "Edit Empty Spool", comment: "Title of the Empty Spool editor when editing one."))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

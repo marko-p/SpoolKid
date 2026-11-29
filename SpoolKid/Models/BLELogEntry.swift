@@ -292,7 +292,7 @@ nonisolated enum BLETranscript {
             case .packet(let characteristic, let data):
                 out.append("\(stamp)  \(characteristic)  \(data.count)B  \(hex(data))  |\(ascii(data))|")
             case .mark(let grams, let photo):
-                let reading = grams.map { "reads \(SpoolWeightMath.formatWeight($0)) g" } ?? "photographed, not typed"
+                let reading = grams.map { "reads \(SpoolWeightMath.formatWeight($0, locale: Locale(identifier: "en_US_POSIX"))) g" } ?? "photographed, not typed"
                 let evidence = photo.map { "photo: \($0)" } ?? "typed only — UNVERIFIED"
                 let gap = nearestPacketGap(to: entry.at, in: entries, on: principal?.characteristic)
                 let spread = principal?.spreadFraction(around: entry.at, in: entries, window: matchableWindow)

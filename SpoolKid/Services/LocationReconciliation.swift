@@ -76,32 +76,53 @@ nonisolated enum LocationReconciliation {
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
-    /// The one home for reconciliation copy. `storageNoun` is
-    /// `BackendCapabilities.storageNoun` and always sits mid-sentence, so
-    /// "your library" reads as naturally as "Spoolman".
+    /// The one home for reconciliation copy. `storage` is
+    /// `BackendCapabilities.storagePlace`; the on-device Library has its own
+    /// complete sentences.
     ///
     /// The missing-state title deliberately does NOT say the location was
     /// deleted: on FilaMan a rename is just as likely, and asserting either
     /// would be reporting a fact the app does not have.
     static func banner(
-        state: LocationSyncState, locationName: String, storageNoun: String
+        state: LocationSyncState, locationName: String, storage: StoragePlace
     ) -> LocationSyncBanner? {
         switch state {
         case .inSync:
             return nil
         case .pendingOnDevice:
             return LocationSyncBanner(
-                title: "Saved on this device",
-                message: "\(locationName) appears in \(storageNoun) once you assign a spool to it."
+                title: String(localized: "Saved on this device", comment: "Banner title on a location that exists only on this device until a spool is assigned to it."),
+                message: pendingMessage(locationName: locationName, storage: storage)
             )
         case .missingFromBackend:
             return LocationSyncBanner(
-                title: "No spools are in \(locationName)",
-                message: """
-                This location isn't listed in \(storageNoun). Its tag still works — but if you renamed it there, \
-                match it up now, or your next assignment will create \(locationName) again alongside the new name.
-                """
+                title: String(localized: "No spools are in \(locationName)", comment: "Banner title when a location is not listed on the backend. %@ is the location name."),
+                message: missingMessage(locationName: locationName, storage: storage)
             )
+        }
+    }
+
+    private static func pendingMessage(locationName: String, storage: StoragePlace) -> String {
+        switch storage {
+        case .onDevice:
+            return String(localized: "\(locationName) appears in your library once you assign a spool to it.", comment: "Banner message for a location saved only on this device when the on-device Library is the backend. %@ is the location name.")
+        case .server(let name):
+            return String(localized: "\(locationName) appears in \(name) once you assign a spool to it.", comment: "Banner message for a location saved only on this device. First %@ is the location name, second %@ is the server backend name, such as Spoolman.")
+        }
+    }
+
+    private static func missingMessage(locationName: String, storage: StoragePlace) -> String {
+        switch storage {
+        case .onDevice:
+            return String(localized: """
+            This location isn't listed in your library. Its tag still works — but if you renamed it there, \
+            match it up now, or your next assignment will create \(locationName) again alongside the new name.
+            """, comment: "Banner message when a location is missing from the on-device Library, possibly renamed there. %@ is the location name.")
+        case .server(let name):
+            return String(localized: """
+            This location isn't listed in \(name). Its tag still works — but if you renamed it there, \
+            match it up now, or your next assignment will create \(locationName) again alongside the new name.
+            """, comment: "Banner message when a location is missing from the server, possibly renamed there. First %@ is the server backend name, second %@ is the location name.")
         }
     }
 }

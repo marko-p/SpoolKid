@@ -23,10 +23,10 @@ nonisolated enum ToolheadNote: Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .clearedWhenUnloaded: "Cleared when unloaded"
-        case .clearedOnPrinter: "Cleared on the printer"
-        case .replacedByTag: "Replaced when its tag was read"
-        case .changedOnPrinter: "Changed on the printer"
+        case .clearedWhenUnloaded: String(localized: "Cleared when unloaded", comment: "Printer tab, note on a toolhead card: the printer forgot the assigned filament when it was unloaded.")
+        case .clearedOnPrinter: String(localized: "Cleared on the printer", comment: "Printer tab, note on a toolhead card: someone cleared the toolhead on the printer itself.")
+        case .replacedByTag: String(localized: "Replaced when its tag was read", comment: "Printer tab, note on a toolhead card: the printer read the spool's tag and replaced what the app had assigned.")
+        case .changedOnPrinter: String(localized: "Changed on the printer", comment: "Printer tab, note on a toolhead card: someone changed the toolhead on the printer itself.")
         }
     }
 }

@@ -35,7 +35,7 @@ enum SpoolWeightAdjustService {
         case failed(String)
     }
 
-    nonisolated static let readFailedMessage = "Could not read the spool's current weight. Check the connection and try again."
+    nonisolated static var readFailedMessage: String { String(localized: "Could not read the spool's current weight. Check the connection and try again.", comment: "Error when the spool's current weight could not be re-read from the backend before adjusting it.") }
 
     /// The draft for an adjustment whose new remaining weight is already
     /// known. A Used amount writes `remainingWeight` only; a Measured reading
@@ -58,7 +58,7 @@ enum SpoolWeightAdjustService {
         freshReadFailed: Bool
     ) -> Plan {
         if freshReadFailed { return .failed(readFailedMessage) }
-        guard let spool else { return .failed("The spool could not be found.") }
+        guard let spool else { return .failed(String(localized: "The spool could not be found.", comment: "Error when a spool being adjusted is no longer in the list.")) }
         switch SpoolWeightAdjustment.outcome(
             of: input,
             currentRemaining: spool.remainingWeight,
@@ -116,7 +116,7 @@ enum SpoolWeightAdjustService {
         let saveOutcome = SaveOutcome.classify(
             didSave: didWrite,
             message: store.errorMessage,
-            failureFallback: "The spool's weight could not be saved."
+            failureFallback: String(localized: "The spool's weight could not be saved.", comment: "Error shown when saving an adjusted spool weight failed and the backend gave no reason.")
         )
         if let caveat = saveOutcome.caveat {
             store.postSaveNotice(caveat, record: spool?.listTitle)
@@ -133,6 +133,7 @@ enum SpoolWeightAdjustService {
 
     /// The confirmation shown under the button after a save.
     static func savedMessage(remaining: Double) -> String {
-        "Saved — \(SpoolWeightMath.displayWeight(remaining)) g remaining"
+        let weight = SpoolWeightMath.displayGrams(remaining)
+        return String(localized: "Saved — \(weight) remaining", comment: "Confirmation under the Save button after a spool's weight was adjusted. %@ is the remaining weight such as 812.3 g.")
     }
 }

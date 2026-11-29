@@ -22,8 +22,10 @@ private let logger = Logger(subsystem: "com.spoolkid", category: "CatalogSpoolWe
 nonisolated enum CatalogSpoolWeight {
     /// Posted when the spool saved but the write of its weight to the filament
     /// did not.
-    static let writeBackFailedNote =
-        "The spool was saved, but its empty spool weight could not be saved to the filament."
+    static var writeBackFailedNote: String {
+        String(localized: "The spool was saved, but its empty spool weight could not be saved to the filament.",
+               comment: "Save notice in the spool form when the spool was saved but its empty spool weight could not be written to its filament.")
+    }
 
     /// How many 200-row pages of one brand's matches FilaManDB is read for.
     static let filamanDBMaxPages = 5

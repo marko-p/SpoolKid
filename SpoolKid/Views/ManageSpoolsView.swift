@@ -22,6 +22,8 @@ nonisolated enum SpoolFilter: Hashable {
     case fillBucket(SpoolFillBucket)
     case material(String)
     case untagged
+    /// Every spool, starting grouped by Color (Home's Colors card).
+    case colors
 }
 
 /// One active-filter pill shown above the spool list. `nonisolated` so the
@@ -66,6 +68,9 @@ struct ManageSpoolsView: View {
     /// `navigationDestination(item:)` requires.
     @State private var spoolIDToWeigh: Int?
     @AppStorage(AppConfig.spoolGroupingKey) private var groupingRaw: String = SpoolGrouping.filament.rawValue
+    /// A drill-down that starts on its own grouping (`initialGroupingOverride`)
+    /// keeps Group By changes here, never in `groupingRaw`.
+    @State private var groupingOverride: String?
     /// Not persisted: groups open and folds closed each time the screen appears.
     @State private var collapsedGroups: Set<String> = []
     /// The Recently Added section folded to its header, like a group's own
@@ -90,14 +95,33 @@ struct ManageSpoolsView: View {
     /// Non-nil puts a Settings button at the toolbar's right end, in the list's own
     /// trailing group: the Library tab's root has no other place on the right.
     var onShowSettings: (() -> Void)? = nil
+    /// Set by the Library root: every screen the list opens is routed there
+    /// as one `LibraryPage`. Nil in every other list, which pushes its own.
+    var onOpen: ((LibraryPage) -> Void)? = nil
+    /// The page the Library root shows beside the list (wide layout only); its spool row is highlighted.
+    var openPage: LibraryPage? = nil
 
     private var isLibraryMode: Bool { libraryRows != nil }
+
+    /// Routes a screen to the Library root when it asked for them, else pushes it here.
+    private func open(_ page: LibraryPage) {
+        if let onOpen { onOpen(page); return }
+        switch page {
+        case .spool(let id): spoolIDToOpen = id
+        case .filament(let id): filamentIDToOpen = id
+        case .manufacturer(let id): vendorIDToOpen = id
+        case .location(let name): locationToOpen = name
+        case .weigh(let id): spoolIDToWeigh = id
+        case .colorMatching(let start): colorMatchingStart = start
+        case .manufacturerPicker, .locations, .emptySpools, .settings, .backendSettings, .diagnostics: break
+        }
+    }
 
     /// The Library tab's rows, and under Color grouping, Color Matching's
     /// shortcuts and the color filter (owner, 2026-11-18).
     private var leadingRows: AnyView? {
         guard let libraryRows else { return nil }
-        guard offersGrouping, SpoolGrouping(rawValue: groupingRaw) == .color else { return libraryRows }
+        guard offersGrouping, SpoolGrouping(rawValue: effectiveGroupingRaw) == .color else { return libraryRows }
         return AnyView(Group {
             libraryRows
             colorMatchingSection
@@ -133,15 +157,23 @@ struct ManageSpoolsView: View {
     private var listTitle: String {
         switch filter {
         case .filament(let id):
-            return store.filaments.first(where: { $0.id == id })?.name ?? "Spools"
+            return store.filaments.first(where: { $0.id == id })?.name ?? String(localized: "Spools", comment: "Screen title of a spool list for a filament whose name is unknown.")
         case .fillBucket(let bucket):
-            return "\(bucket.title) Spools"
+            switch bucket {
+            case .full: return String(localized: "Full Spools", comment: "Screen title of the spool list for spools that are nearly full (more than 75% left), opened from the Spool Status card on Home.")
+            case .normal: return String(localized: "Normal Spools", comment: "Screen title of the spool list for spools with 50 to 75% left, opened from the Spool Status card on Home.")
+            case .low: return String(localized: "Low Spools", comment: "Screen title of the spool list for spools with 25 to 50% left, opened from the Spool Status card on Home.")
+            case .critical: return String(localized: "Critical Spools", comment: "Screen title of the spool list for spools with under 25% left, opened from the Spool Status card on Home.")
+            case .empty: return String(localized: "Empty Spools", comment: "Screen title of the spool list for spools with no filament left, opened from the Spool Status card on Home.")
+            }
         case .material(let material):
-            return material
+            return DashboardStatsService.materialDisplayName(material)
         case .untagged:
-            return "Untagged Spools"
+            return String(localized: "Untagged Spools", comment: "Screen title of the list of spools that have no NFC tag linked.")
+        case .colors:
+            return String(localized: "Colors", comment: "Spool list screen title when grouped by color family.")
         case .none:
-            return isLibraryMode ? "Library" : "Manage Spools"
+            return isLibraryMode ? String(localized: "Library", comment: "Screen title of the spool list when the on-device Library is the backend.") : String(localized: "Manage Spools", comment: "Screen title of the spool list when a server backend is used.")
         }
     }
 
@@ -188,7 +220,7 @@ struct ManageSpoolsView: View {
 
     private var layout: SpoolListLayout {
         SpoolListGrouping.layout(
-            grouping: SpoolGrouping(rawValue: groupingRaw) ?? .filament,
+            grouping: SpoolGrouping(rawValue: effectiveGroupingRaw) ?? .filament,
             isFilamentDrillDown: addFilamentId != nil
         )
     }
@@ -288,7 +320,7 @@ struct ManageSpoolsView: View {
         HarmonizedSearchList(
             title: listTitle,
             searchText: $searchText,
-            prompt: "Search spools...",
+            prompt: String(localized: "Search spools...", comment: "Placeholder of the search field in the Library spool list."),
             selection: $selection,
             trailingControlCount: (offersGrouping && !groupingIsTitle ? 3 : 2) - (isLibraryMode ? 1 : 0)
                 + (onShowSettings == nil ? 0 : 1),
@@ -296,7 +328,7 @@ struct ManageSpoolsView: View {
             // list lowers it for them only; every other row is a normal list row
             // (O25). Colour sections show filament-named rows.
             compactRowHeight: layout.usesCompactRows && !showsRoleSections ? SpoolUsageRow.compactRowHeight : nil,
-            titleMenu: groupingIsTitle ? AnyView(SpoolGroupingMenu(grouping: $groupingRaw, style: .title)) : nil,
+            titleMenu: groupingIsTitle ? AnyView(SpoolGroupingMenu(grouping: groupingBinding, style: .title)) : nil,
             // Hidden while selecting: Select acts on spools, and the shortcut
             // rows have nothing to select.
             leadingSections: isEditing ? nil : leadingRows,
@@ -308,7 +340,7 @@ struct ManageSpoolsView: View {
             contentIsSectioned: true,
             trailing: {
                 if offersGrouping && !groupingIsTitle {
-                    SpoolGroupingMenu(grouping: $groupingRaw)
+                    SpoolGroupingMenu(grouping: groupingBinding)
                 }
                 SortMenu(
                     title: "Sort & Filter",
@@ -333,9 +365,9 @@ struct ManageSpoolsView: View {
                                 }
                             } label: {
                                 if selectedMaterials.contains(material) {
-                                    Label(material, systemImage: "checkmark")
+                                    Label(DashboardStatsService.materialDisplayName(material), systemImage: "checkmark")
                                 } else {
-                                    Text(material)
+                                    Text(DashboardStatsService.materialDisplayName(material))
                                 }
                             }
                         }
@@ -421,10 +453,10 @@ struct ManageSpoolsView: View {
         .sheet(isPresented: $choosingMatchPhoto) {
             PhotoSourceSheet {
                 choosingMatchPhoto = false
-                colorMatchingStart = .camera
+                open(.colorMatching(.camera))
             } onPhoto: { item in
                 choosingMatchPhoto = false
-                colorMatchingStart = .photo(item)
+                open(.colorMatching(.photo(item)))
             }
         }
         .navigationDestination(item: $locationToOpen) { name in
@@ -452,7 +484,9 @@ struct ManageSpoolsView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button(selection.count == spools.count && !spools.isEmpty ? "Deselect All" : "Select All") {
+                    Button(selection.count == spools.count && !spools.isEmpty
+                           ? String(localized: "Deselect All", comment: "Button in the spool list's selection bar that clears the selection.")
+                           : String(localized: "Select All", comment: "Button in the spool list's selection bar that selects every spool.")) {
                         if selection.count == spools.count { selection.removeAll() }
                         else { selection = Set(spools.map(\.id)) }
                     }
@@ -466,10 +500,9 @@ struct ManageSpoolsView: View {
                     .needsServer()
                     .disabled(selection.isEmpty)
                 }
-                .padding(.vertical)
             }
         }
-        .confirmationDialog("Archive \(selection.count) Spool\(selection.count == 1 ? "" : "s")?",
+        .confirmationDialog("Archive \(selection.count) Spools?",
                             isPresented: $showBulkConfirm, titleVisibility: .visible) {
             Button("Archive", role: .destructive) { performBulkArchive() }
             Button("Cancel", role: .cancel) { }
@@ -522,13 +555,13 @@ struct ManageSpoolsView: View {
         switch layout.mode {
         case .filament:
             guard let filament = group.filament else { return nil }
-            return { filamentIDToOpen = filament.id }
+            return { open(.filament(filament.id)) }
         case .manufacturer:
             guard let vendor = group.vendor else { return nil }
-            return { vendorIDToOpen = vendor.id }
+            return { open(.manufacturer(vendor.id)) }
         case .location:
             guard let location = group.location else { return nil }
-            return { locationToOpen = location }
+            return { open(.location(location)) }
         case .material, .color, .none:
             return nil
         }
@@ -603,7 +636,7 @@ struct ManageSpoolsView: View {
                                 }
                                 .buttonStyle(.borderedProminent)
                             }
-                        case .fillBucket, .material, .untagged:
+                        case .fillBucket, .material, .untagged, .colors:
                             ContentUnavailableView(
                                 "No Spools",
                                 systemImage: "shippingbox",
@@ -614,8 +647,8 @@ struct ManageSpoolsView: View {
                                 "No Spools",
                                 systemImage: "shippingbox",
                                 description: Text(isLibraryMode
-                                    ? "Add your first spool with the Add Spool button."
-                                    : "Add your first spool using the + button.")
+                                    ? String(localized: "Add your first spool with the Add Spool button.", comment: "Empty Library list hint when the on-device Library is the backend.")
+                                    : String(localized: "Add your first spool using the + button.", comment: "Empty spool list hint when a server backend is used."))
                             )
                         }
                     }
@@ -631,10 +664,11 @@ struct ManageSpoolsView: View {
                 if !rows.isEmpty {
                     Section {
                         ForEach(rows) { spool in
-                            Button(action: { spoolIDToOpen = spool.id }) {
+                            Button(action: { open(.spool(spool.id)) }) {
                                 SpoolUsageRow(spool: spool, style: .withFilament)
                             }
                             .accessibilityIdentifier("library.spoolRow")
+                            .listRowBackground(openPage == .spool(spool.id) ? Color.accentColor.opacity(0.18) : nil)
                         }
                     } header: {
                         HStack(spacing: 6) {
@@ -642,7 +676,7 @@ struct ManageSpoolsView: View {
                                 .fill(Color(hex: group.swatchHex) ?? Color.swatchFallback)
                                 .frame(width: 12, height: 12)
                                 .overlay(Circle().stroke(Color.swatchBorder, lineWidth: 1))
-                            Text("\(group.role) · \(rows.count)")
+                            Text("\(group.roleName) · \(rows.count)", comment: "Section header in the color-filtered spool list. First %@ is the role name such as Anchor or Complement, %lld is how many spools have that role.")
                         }
                     }
                 }
@@ -707,7 +741,9 @@ struct ManageSpoolsView: View {
         .buttonStyle(.borderless)
         .textCase(nil)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityLabel(recentlyAddedCollapsed ? "Expand Recently Added" : "Collapse Recently Added")
+        .accessibilityLabel(recentlyAddedCollapsed
+            ? String(localized: "Expand Recently Added", comment: "VoiceOver label of the Recently Added section header while it is collapsed.")
+            : String(localized: "Collapse Recently Added", comment: "VoiceOver label of the Recently Added section header while it is expanded."))
     }
 
     @ViewBuilder
@@ -735,20 +771,21 @@ struct ManageSpoolsView: View {
     /// (strings), which the `Set<Int>` selection cannot match.
     private func spoolRow(_ spool: Spool) -> some View {
         Button(action: {
-            spoolIDToOpen = spool.id
+            open(.spool(spool.id))
         }) {
             SpoolUsageRow(spool: spool, style: layout.rowStyle)
         }
         .accessibilityIdentifier("library.spoolRow")
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
             Button {
-                spoolIDToWeigh = spool.id
+                open(.weigh(spoolID: spool.id))
             } label: {
                 Label("Weigh", systemImage: "scalemass")
             }
             .tint(.blue)
         }
         .listRowInsets(SpoolUsageRow.rowInsets(for: layout.rowStyle))
+        .listRowBackground(openPage == .spool(spool.id) ? Color.accentColor.opacity(0.18) : nil)
         .tag(spool.id)
     }
 
@@ -857,7 +894,7 @@ struct ManageSpoolsView: View {
             selection.removeAll()
             editMode?.wrappedValue = .inactive
             if !result.isCompleteSuccess {
-                bulkMessage = "Archived \(result.succeeded) of \(result.total). \(result.failed) failed."
+                bulkMessage = String(localized: "Archived \(result.succeeded) of \(result.total). \(result.failed) failed.", comment: "Alert after archiving several spools at once when some failed. First %lld is how many were archived, second %lld is how many were selected, third %lld is how many failed.")
                 showBulkResult = true
             }
         }
@@ -879,7 +916,28 @@ struct ManageSpoolsView: View {
             return DashboardStatsService.spools(in: spools, material: material)
         case .untagged:
             return DashboardStatsService.untaggedSpools(in: spools, ledger: ledger)
+        case .colors:
+            return spools
         }
+    }
+
+    /// The grouping a drill-down opens on instead of the saved one.
+    static func initialGroupingOverride(for filter: SpoolFilter?) -> SpoolGrouping? {
+        filter == .colors ? .color : nil
+    }
+
+    /// The grouping this screen shows: its own override, else the saved one.
+    private var effectiveGroupingRaw: String {
+        groupingOverride ?? Self.initialGroupingOverride(for: filter)?.rawValue ?? groupingRaw
+    }
+
+    private var groupingBinding: Binding<String> {
+        Binding(
+            get: { effectiveGroupingRaw },
+            set: { newValue in
+                if Self.initialGroupingOverride(for: filter) != nil { groupingOverride = newValue } else { groupingRaw = newValue }
+            }
+        )
     }
 
     static func applyColorFilter(_ spools: [Spool], spec: ColorFilterSpec?) -> [Spool] {
@@ -909,18 +967,18 @@ struct ManageSpoolsView: View {
     ) -> [ActiveFilterChip] {
         var chips: [ActiveFilterChip] = []
         if let spec = colorSpec {
-            let label = spec.harmony == .single ? "Color" : spec.harmony.displayName
+            let label = spec.harmony == .single ? String(localized: "Color", comment: "Filter chip shown while a single-color filter is active.") : spec.harmony.displayName
             chips.append(ActiveFilterChip(id: "color", label: label, swatchHex: spec.anchorHex, kind: .color))
         }
         let materials = selectedMaterials.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
         for material in materials {
-            chips.append(ActiveFilterChip(id: "material:\(material)", label: material, swatchHex: nil, kind: .material(material)))
+            chips.append(ActiveFilterChip(id: "material:\(material)", label: DashboardStatsService.materialDisplayName(material), swatchHex: nil, kind: .material(material)))
         }
         if showArchived {
-            chips.append(ActiveFilterChip(id: "archived", label: "Archived", swatchHex: nil, kind: .archived))
+            chips.append(ActiveFilterChip(id: "archived", label: String(localized: "Archived", comment: "Filter chip shown while archived spools are included in the list."), swatchHex: nil, kind: .archived))
         }
         if showsWithoutSpools {
-            chips.append(ActiveFilterChip(id: "withoutSpools", label: "Without Spools", swatchHex: nil, kind: .withoutSpools))
+            chips.append(ActiveFilterChip(id: "withoutSpools", label: String(localized: "Without Spools", comment: "Filter chip shown while filaments or manufacturers without spools are listed."), swatchHex: nil, kind: .withoutSpools))
         }
         return chips
     }

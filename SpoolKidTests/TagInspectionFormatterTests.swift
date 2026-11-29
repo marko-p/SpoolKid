@@ -595,4 +595,48 @@ struct TagInspectionFormatterTests {
         #expect(text.contains("Raw Pages"))
         #expect(text.contains("  4  7B 00 65 00  {.e."))
     }
+
+    /// The share dump is what testers send in, so it stays English whatever
+    /// language the screen is in: the formatter's names are resolved with an
+    /// English locale, and the screen hands it an English format name.
+    @Test func shareTextIsEnglishAndStable() throws {
+        let en = Locale(identifier: "en")
+        var tag = inspection(ntag215, records: [])
+        tag.rawMemory = .init(firstUnit: 4, unitSize: 4, bytes: [0x7B, 0x00, 0x65, 0x00])
+        let name = TagInspectionFormatter.formatName(
+            format: nil, isLocationTag: false, undecodedNote: nil, locale: en
+        )
+        let text = TagInspectionFormatter.shareText(tag, formatName: name, appVersion: "1")
+        #expect(text.contains("Chip: NTAG215"))
+        #expect(text.contains("Used: 212 of 496 bytes"))
+        #expect(text.contains("Raw Pages"))
+        #expect(text.contains("Format: Unknown tag format"))
+        #expect(TagInspectionFormatter.formatName(format: .webUrl, isLocationTag: false, undecodedNote: nil, locale: en) == "Web link")
+        #expect(TagInspectionFormatter.formatName(format: nil, isLocationTag: true, undecodedNote: nil, locale: en) == "SpoolKid location")
+    }
+
+    /// With German as the display language the screen is German, but the dump
+    /// a tester shares is still the English one.
+    @Test func shareTextStaysEnglishWhenDisplayLocaleIsGerman() throws {
+        let de = Locale(identifier: "de")
+        let en = Locale(identifier: "en")
+        var tag = inspection(ntag215, records: [])
+        tag.rawMemory = .init(firstUnit: 4, unitSize: 4, bytes: [0x7B, 0x00, 0x65, 0x00])
+
+        // The screen's own labels are German, so German really is in effect.
+        #expect(TagInspectionFormatter.usedLabel(locale: de) != TagInspectionFormatter.usedLabel(locale: en))
+        #expect(TagInspectionFormatter.writeAccessLabel(locale: de) != TagInspectionFormatter.writeAccessLabel(locale: en))
+        #expect(TagInspectionFormatter.formatName(format: .webUrl, isLocationTag: false, undecodedNote: nil, locale: de)
+            != TagInspectionFormatter.formatName(format: .webUrl, isLocationTag: false, undecodedNote: nil, locale: en))
+
+        // The share text takes the English format name the screen hands it and
+        // never reads the display language.
+        let name = TagInspectionFormatter.formatName(format: nil, isLocationTag: false, undecodedNote: nil, locale: en)
+        let text = TagInspectionFormatter.shareText(tag, formatName: name, appVersion: "1")
+        #expect(text.contains("Chip: NTAG215"))
+        #expect(text.contains("Used: 212 of 496 bytes"))
+        #expect(text.contains("Raw Pages"))
+        #expect(text.contains("Format: Unknown tag format"))
+        #expect(!text.contains(TagInspectionFormatter.usedLabel(locale: de) + ":"))
+    }
 }

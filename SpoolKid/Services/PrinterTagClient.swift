@@ -61,7 +61,7 @@ nonisolated enum PrinterTagClient {
     @MainActor
     static func write(transport: PrinterTransport?, toolhead: Int, expectedUID: String,
                       pages: [(page: Int, data: Data)], password: Data?, allowConfig: Bool) async -> Result<Int, PrinterTagError> {
-        guard !pages.isEmpty else { return .failure(.badRequest("Nothing to write.")) }
+        guard !pages.isEmpty else { return .failure(.badRequest(String(localized: "Nothing to write.", comment: "Error when writing a tag through a U1 RFID reader: there was no data to write."))) }
         guard let transport else { return .failure(.connectionLost(pagesWritten: 0)) }
         var confirmed = 0
         for start in stride(from: 0, to: pages.count, by: pagesPerWriteCall) {

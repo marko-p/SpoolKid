@@ -35,6 +35,7 @@ final class SelectTextOnFocusUITests: XCTestCase {
             "-support_opted_out", "YES",
             "-select_text_on_focus", selectTextOnFocus ? "YES" : "NO"
         ]
+        app.pinEnglish()
         app.launch()
 
         let manually = app.buttons["Manually"]

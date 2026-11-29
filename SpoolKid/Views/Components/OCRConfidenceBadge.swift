@@ -4,7 +4,7 @@ struct OCRConfidenceBadge: View {
     let confidence: OCRFieldConfidence
     
     var body: some View {
-        Text(confidence.rawValue.capitalized)
+        Text(label)
             .font(.caption2.bold())
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -13,6 +13,15 @@ struct OCRConfidenceBadge: View {
             .clipShape(Capsule())
     }
     
+    private var label: String {
+        switch confidence {
+        case .high: String(localized: "High", comment: "Badge on a label-scan field: the recognized value is very likely correct.")
+        case .medium: String(localized: "Medium", comment: "Badge on a label-scan field: the recognized value is probably correct.")
+        case .low: String(localized: "Low", comment: "Badge on a label-scan field: the recognized value is uncertain.")
+        case .none: String(localized: "None", comment: "Badge on a label-scan field: nothing was recognized for this field. Also the Spoolman connection form option for no authentication.")
+        }
+    }
+
     private var backgroundColor: Color {
         switch confidence {
         case .high: return .green

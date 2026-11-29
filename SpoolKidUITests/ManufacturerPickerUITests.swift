@@ -166,6 +166,7 @@ final class ManufacturerPickerUITests: XCTestCase {
             "-tag_identity_mode", "tagLinks",
             "-ui_start_spoolman_tab"
         ]
+        app.pinEnglish()
         app.launch()
         return app
     }

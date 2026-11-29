@@ -364,12 +364,18 @@ extension Filament {
 
     /// Diameter formatted for list rows, e.g. "1.75 mm". Nil when unset.
     nonisolated var diameterText: String? {
-        diameter.map { String(format: "%.2f mm", $0) }
+        diameter.map {
+            String(localized: "\($0.formatted(.number.precision(.fractionLength(2)))) mm",
+                   comment: "A filament diameter in millimetres. %@ is the number, for example 1.75.")
+        }
     }
 
     /// Net filament weight formatted for list rows, e.g. "1000 g". Nil when unset.
     var weightText: String? {
-        weight.map { String(format: "%.0f g", $0) }
+        weight.map {
+            String(localized: "\($0.formatted(.number.precision(.fractionLength(0)).grouping(.never))) g",
+                   comment: "A spool weight in grams. %@ is the whole number, for example 244.")
+        }
     }
 
     /// Headline for list rows: brand (vendor) followed by the filament name.
@@ -377,7 +383,14 @@ extension Filament {
         let parts = [vendor?.name, name]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        return parts.isEmpty ? "Unknown" : parts.joined(separator: " ")
+        return parts.isEmpty
+            ? String(localized: "Unknown", comment: "Name for a filament that has neither a brand nor a name.")
+            : parts.joined(separator: " ")
+    }
+
+    /// Whether the filament has a brand or a name for `listTitle` to show.
+    nonisolated var hasListTitle: Bool {
+        [vendor?.name, name].contains { $0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
     }
 
     /// The single detail row beneath the title: material, variant, diameter,
@@ -485,13 +498,17 @@ extension Spool {
     /// Headline for list rows: the filament's brand + name, falling back to the
     /// spool id when the filament has neither.
     nonisolated var listTitle: String {
-        let title = filament.listTitle
-        return title == "Unknown" ? "Spool #\(id)" : title
+        filament.hasListTitle
+            ? filament.listTitle
+            : String(localized: "Spool #\(id)", comment: "Name of a spool whose filament has neither a brand nor a name. %lld is the spool ID.")
     }
 
     /// Remaining filament weight formatted for list rows, e.g. "850 g". Nil when unset.
     nonisolated var remainingWeightText: String? {
-        remainingWeight.map { String(format: "%.0f g", $0) }
+        remainingWeight.map {
+            String(localized: "\($0.formatted(.number.precision(.fractionLength(0)).grouping(.never))) g",
+                   comment: "A spool weight in grams. %@ is the whole number, for example 244.")
+        }
     }
 
     /// The single detail row beneath a spool's title (brand + name): id, the
@@ -516,7 +533,7 @@ extension Spool {
         }
         let tagCount = mappedCardUIDs.count
         if tagCount > 0 {
-            parts.append("Tags: \(tagCount)")
+            parts.append(String(localized: "Tags: \(tagCount)", comment: "Detail in a spool row: how many NFC tags are linked to the spool. %lld is the count."))
         }
         return parts
     }

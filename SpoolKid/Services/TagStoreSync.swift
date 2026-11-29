@@ -38,7 +38,7 @@ enum TagStoreSync {
             }
             return .init(
                 label: link.spoolLabel,
-                message: TagStoreText.filamanHeldLine(uid: link.uid, holder: holder?.listTitle ?? "another spool")
+                message: TagStoreText.filamanHeldLine(uid: link.uid, holder: holder?.listTitle ?? String(localized: "another spool", comment: "Stands in for a spool's name in a line saying a tag is held by another spool, when the holder is not known."))
             )
         }
     }
@@ -70,7 +70,7 @@ enum TagStoreSync {
         var skipped: [TagCopyResult.Failure] = []
         for entry in entries {
             guard spools.contains(where: { $0.id == entry.spoolId && $0.archived != true }) else {
-                skipped.append(.init(label: "Tag \(entry.uid)", message: TagStoreText.recordSpoolGoneLine(uid: entry.uid)))
+                skipped.append(.init(label: String(localized: "Tag \(entry.uid)", comment: "Heading of a row in a tag copy result. %@ is the tag UID."), message: TagStoreText.recordSpoolGoneLine(uid: entry.uid)))
                 continue
             }
             switch owner(entry.uid) {
@@ -80,7 +80,7 @@ enum TagStoreSync {
                 continue
             case let other:
                 skipped.append(.init(
-                    label: "Tag \(entry.uid)",
+                    label: String(localized: "Tag \(entry.uid)", comment: "Heading of a row in a tag copy result. %@ is the tag UID."),
                     message: TagStoreText.recordOwnedElsewhereLine(uid: entry.uid, owner: other.label)
                 ))
             }
@@ -97,7 +97,7 @@ enum TagStoreSync {
         await store.fetchFilaments()
         guard store.tagIdentity.writesLinks else {
             return TagCopyResult(failures: [.init(
-                label: "Tag links",
+                label: String(localized: "Tag links", comment: "Heading of a row in a tag copy result when tag links are switched off."),
                 message: TagStoreText.linksOffNote(connectionRowLabel: store.capabilities.connectionRowLabel)
             )])
         }
@@ -126,7 +126,7 @@ enum TagStoreSync {
            await store.ensureCardUIDsField() == false {
             return TagCopyResult(failures: [.init(
                 label: "card_uids",
-                message: store.errorMessage ?? "The card_uids field could not be registered."
+                message: store.errorMessage ?? String(localized: "The card_uids field could not be registered.", comment: "Error in a tag copy result. card_uids is a field name and stays as is.")
             )])
         }
         await store.fetchSpools()
@@ -153,7 +153,7 @@ enum TagStoreSync {
             if await store.setCardUIDs(spoolId: spoolId, uids: kept) == false {
                 result.failures.append(.init(
                     label: spool.listTitle,
-                    message: store.errorMessage ?? "Its stale card_uids entries could not be removed."
+                    message: store.errorMessage ?? String(localized: "Its stale card_uids entries could not be removed.", comment: "Error in a tag copy result for one spool. card_uids is a field name and stays as is.")
                 ))
             }
         }
@@ -172,7 +172,7 @@ enum TagStoreSync {
             } else {
                 result.failures.append(.init(
                     label: spool.listTitle,
-                    message: store.errorMessage ?? "Its links could not be copied."
+                    message: store.errorMessage ?? String(localized: "Its links could not be copied.", comment: "Error in a tag copy result for one spool.")
                 ))
             }
         }

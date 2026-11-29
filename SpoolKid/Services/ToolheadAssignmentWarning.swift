@@ -43,38 +43,44 @@ nonisolated enum ToolheadAssignmentWarning {
             lines.append(officialLine(toolhead))
         } else if toolhead.isLoaded, toolhead.hasData {
             let holds = [toolhead.vendor, toolhead.material].compactMap { $0 }.joined(separator: " ")
-            lines.append("\(toolhead.name) holds \(holds). Unloading it will clear this.")
+            lines.append(String(localized: "\(toolhead.name) holds \(holds). Unloading it will clear this.", comment: "Assign Spool confirmation, 'What Happens Next' list. First %@ is the toolhead's name, such as T2; second %@ is the filament it holds, such as Polymaker PLA."))
         }
         lines.append(loadLine(tag: tag, formats: capabilities.tagFormatsRead, spoolLinkResolves: spoolLinkResolves))
-        lines.append("Unloading clears the toolhead.")
+        lines.append(String(localized: "Unloading clears the toolhead.", comment: "Assign Spool confirmation, 'What Happens Next' list."))
         return (lines, needsForce)
     }
 
     /// "Official" only means a tag or SpoolLink set the toolhead: an OpenSpool
     /// tag on the built-in reader does too (U1, 2026-11-07).
     private static func officialLine(_ toolhead: ToolheadState) -> String {
-        if let id = toolhead.spoolID { return "Replaces Spoolman spool #\(id) on \(toolhead.name)." }
+        if let id = toolhead.spoolID { return String(localized: "Replaces Spoolman spool #\(id) on \(toolhead.name).", comment: "Assign Spool confirmation, 'What Happens Next' list. First %lld is a Spoolman spool ID; %@ is the toolhead's name, such as T2.") }
         if toolhead.tagUID != nil, toolhead.vendor?.caseInsensitiveCompare("Snapmaker") != .orderedSame {
-            return "Replaces what this toolhead's tag set."
+            return String(localized: "Replaces what this toolhead's tag set.", comment: "Assign Spool confirmation, 'What Happens Next' list: the toolhead's current filament came from the tag at its RFID reader.")
         }
-        return "Replaces the Snapmaker spool's data."
+        return String(localized: "Replaces the Snapmaker spool's data.", comment: "Assign Spool confirmation, 'What Happens Next' list: the toolhead holds an official Snapmaker spool. Snapmaker is a brand name.")
+    }
+
+    private static var keptLine: String {
+        String(localized: "Kept when you load this spool.", comment: "Assign Spool confirmation, 'What Happens Next' list: what the app assigns stays when the spool is loaded.")
     }
 
     private static func loadLine(tag: SpoolTag, formats: Set<TagFormat>?, spoolLinkResolves: Bool) -> String {
-        let fromSpoolman = "When you load it, the printer reads its tag and uses this spool's Spoolman data."
+        let fromSpoolman = String(localized: "When you load it, the printer reads its tag and uses this spool's Spoolman data.", comment: "Assign Spool confirmation, 'What Happens Next' list. Spoolman is a product name.")
         switch tag {
         case .none:
-            return "Kept when you load this spool."
+            return keptLine
         case .unknownFormat:
-            if spoolLinkResolves { return "If the printer can read this spool's tag, it uses this spool's Spoolman data when you load it." }
-            return "If the printer can read this spool's tag, the tag sets this toolhead when you load it."
+            if spoolLinkResolves {
+                return String(localized: "If the printer can read this spool's tag, it uses this spool's Spoolman data when you load it.", comment: "Assign Spool confirmation, 'What Happens Next' list. Spoolman is a product name.")
+            }
+            return String(localized: "If the printer can read this spool's tag, the tag sets this toolhead when you load it.", comment: "Assign Spool confirmation, 'What Happens Next' list.")
         case .scanned(let format, let differsAs):
-            guard formats?.contains(format) ?? true else { return "Kept when you load this spool." }
+            guard formats?.contains(format) ?? true else { return keptLine }
             if spoolLinkResolves { return fromSpoolman }
             if let differsAs {
-                return "Its tag will replace this with \(differsAs) when loaded. Rewrite the tag first?"
+                return String(localized: "Its tag will replace this with \(differsAs) when loaded. Rewrite the tag first?", comment: "Assign Spool confirmation, 'What Happens Next' list. %@ is the filament the tag says, such as PLA 1A2B3C (material and color hex).")
             }
-            return "Its tag sets this toolhead when you load it."
+            return String(localized: "Its tag sets this toolhead when you load it.", comment: "Assign Spool confirmation, 'What Happens Next' list.")
         }
     }
 }

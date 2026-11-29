@@ -143,9 +143,13 @@ struct ScanResult: Sendable {
     }
 
     /// The hub's note on a tag nothing decoded, or nil when something did.
-    var undecodedTagNote: String? {
+    var undecodedTagNote: String? { undecodedTagNote(locale: .current) }
+
+    func undecodedTagNote(locale: Locale) -> String? {
         guard isUnknownFormat else { return nil }
-        return isBlankTag ? "Empty tag" : "Unknown tag format"
+        return isBlankTag
+            ? String(localized: LocalizedStringResource("Empty tag", locale: locale, comment: "Note on the Scan Result screen: the tag holds no data."))
+            : String(localized: LocalizedStringResource("Unknown tag format", locale: locale, comment: "Note on the Scan Result screen: the tag holds data no known format matches."))
     }
 
     /// Human-readable description of the tag for display in the hub.

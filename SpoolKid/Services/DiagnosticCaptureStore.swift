@@ -235,7 +235,7 @@ nonisolated enum DiagnosticCaptureStore {
         let parts = [brand, material, name]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        return parts.isEmpty ? "Nothing read from this label" : parts.joined(separator: " · ")
+        return parts.isEmpty ? String(localized: "Nothing read from this label", comment: "Help Improve SpoolKid, list row for a kept label scan that read nothing.") : parts.joined(separator: " · ")
     }
 
     /// An unannotated TD1S capture is told apart by what its screen showed,
@@ -243,8 +243,8 @@ nonisolated enum DiagnosticCaptureStore {
     static func describeTD1SCapture(note: String, td: String, hex: String, packets: Int) -> String {
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty else { return trimmed }
-        let count = "\(packets) \(packets == 1 ? "packet" : "packets")"
-        let shown = [td.isEmpty ? nil : "TD \(td)", hex.isEmpty ? nil : hex].compactMap { $0 }
+        let count = String(localized: "\(packets) packets", comment: "TD1S Capture, kept capture row. %lld is the number of USB MIDI packets; the catalog has plural forms.")
+        let shown = [td.isEmpty ? nil : String(localized: "TD \(td)", comment: "TD1S Capture, kept capture row. TD is transmission distance. %@ is the value the TD1S's screen showed, such as 4.2."), hex.isEmpty ? nil : hex].compactMap { $0 }
         return (shown + [count]).joined(separator: " · ")
     }
 
@@ -253,6 +253,6 @@ nonisolated enum DiagnosticCaptureStore {
     static func describeTagDump(note: String, uid: String, pages: Int) -> String {
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty else { return trimmed }
-        return "\(uid) · \(pages) \(pages == 1 ? "page" : "pages")"
+        return String(localized: "\(uid) · \(pages) pages", comment: "Tag Explorer, kept dump row. %@ is the tag's UID; %lld is how many 4-byte pages were read; the catalog has plural forms.")
     }
 }

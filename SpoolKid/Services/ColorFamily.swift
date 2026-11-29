@@ -20,21 +20,22 @@ import Foundation
 nonisolated enum ColorFamily: Int, CaseIterable, Sendable {
     case red, orange, brown, yellow, green, teal, blue, purple, pink, white, grey, black, multicolor
 
+    /// Display label, localized. Grouping and persistence use the `Int` raw value, never this label.
     var label: String {
         switch self {
-        case .red: "Red"
-        case .orange: "Orange"
-        case .brown: "Brown"
-        case .yellow: "Yellow"
-        case .green: "Green"
-        case .teal: "Teal"
-        case .blue: "Blue"
-        case .purple: "Purple"
-        case .pink: "Pink"
-        case .white: "White"
-        case .grey: "Grey"
-        case .black: "Black"
-        case .multicolor: "Multicolor"
+        case .red: String(localized: "Red", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .orange: String(localized: "Orange", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .brown: String(localized: "Brown", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .yellow: String(localized: "Yellow", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .green: String(localized: "Green", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .teal: String(localized: "Teal", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .blue: String(localized: "Blue", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .purple: String(localized: "Purple", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .pink: String(localized: "Pink", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .white: String(localized: "White", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .grey: String(localized: "Grey", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .black: String(localized: "Black", comment: "Color family name, a Library group header under Color grouping and a color filter label.")
+        case .multicolor: String(localized: "Multicolor", comment: "Color family for filaments with two or more colors, a Library group header under Color grouping.")
         }
     }
 

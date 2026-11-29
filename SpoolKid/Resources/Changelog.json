@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.35",
+    "date": "2026-11-29",
+    "headline": "SpoolKid on iPad, in four languages",
+    "changes": [
+      {
+        "kind": "added",
+        "text": "SpoolKid speaks German, Slovenian and Simplified Chinese. It follows your device's language; pick another in the iOS Settings app under SpoolKid → Language."
+      },
+      {
+        "kind": "added",
+        "text": "SpoolKid runs on iPad. On wide screens the Library shows the spool list and the open page side by side, and Home lays out your numbers beside the Colors map. Devices without an NFC reader hide the Tags tab and every tag action they can't perform."
+      },
+      {
+        "kind": "added",
+        "text": "Etekcity nutrition scales send their weights to SpoolKid's weighing screens."
+      },
+      {
+        "kind": "improved",
+        "text": "The Home Colors card shows a map of the colors in stock, and a tap opens your spools grouped by color."
+      },
+      {
+        "kind": "improved",
+        "text": "The Printer tab shows the U1's toolheads in one row, drawn to the real toolhead's shape, with live temperatures, the active toolhead and the running print job."
+      },
+      {
+        "kind": "improved",
+        "text": "Add Spool's filament search can scan a label to find the filament."
+      },
+      {
+        "kind": "fixed",
+        "text": "The keyboard's Done button no longer goes missing when you return to a search, and scrolling a search list now hides the keyboard."
+      },
+      {
+        "kind": "fixed",
+        "text": "A tag with damaged data no longer crashes the scan."
+      }
+    ]
+  },
+  {
     "version": "0.34",
     "date": "2026-11-21",
     "headline": "Color Matching and a fresher label reader",

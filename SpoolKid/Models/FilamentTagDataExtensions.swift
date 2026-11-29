@@ -36,7 +36,7 @@ extension FilamentTagData {
             return name
         }
         let constructed = "\(brand) \(material)".trimmingCharacters(in: .whitespacesAndNewlines)
-        return constructed.isEmpty ? "Unknown Filament" : constructed
+        return constructed.isEmpty ? String(localized: "Unknown Filament", comment: "Stands in for the filament name on a Scan Result row when nothing names it.") : constructed
     }
 
     /// The two text lines the scan cards render for this data. With

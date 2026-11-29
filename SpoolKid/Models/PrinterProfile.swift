@@ -22,9 +22,6 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
     let canLayerMix: Bool
     let hasToolheadTagReaders: Bool
     let readsColorAlpha: Bool
-    /// Toolhead indexes in the order cards are laid out, row by row: the U1's
-    /// spools are loaded T1, T3 over T2, T4 (owner, 2026-11-07).
-    let cardOrder: [Int]
     /// What Set by Hand offers, and nothing else (owner, 2026-11-09: U1
     /// compatibility first). The U1 takes any name, but its firmware has load,
     /// unload and soft-feed settings only for these types (filament parameters
@@ -40,21 +37,20 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
 
     init(
         name: String, toolheadCount: Int, canLayerMix: Bool, hasToolheadTagReaders: Bool,
-        readsColorAlpha: Bool, cardOrder: [Int], materials: [String], subtypes: [String: [String]]
+        readsColorAlpha: Bool, materials: [String], subtypes: [String: [String]]
     ) {
         self.name = name
         self.toolheadCount = toolheadCount
         self.canLayerMix = canLayerMix
         self.hasToolheadTagReaders = hasToolheadTagReaders
         self.readsColorAlpha = readsColorAlpha
-        self.cardOrder = cardOrder
         self.materials = materials
         self.subtypesByMaterial = subtypes
     }
 
     static let snapmakerU1 = PrinterProfile(
         name: "Snapmaker U1", toolheadCount: 4, canLayerMix: true,
-        hasToolheadTagReaders: true, readsColorAlpha: true, cardOrder: [0, 2, 1, 3],
+        hasToolheadTagReaders: true, readsColorAlpha: true,
         materials: [
             "PLA", "PLA-CF", "PETG", "PETG-CF", "ABS", "ASA", "PC", "PC-ABS", "PA", "PA-CF", "PA-GF",
             "PA6-CF", "PA6-GF", "PAHT-CF", "TPU", "PEBA", "PVA"
@@ -89,11 +85,6 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
         let trimmed = (name ?? "").trimmingCharacters(in: .whitespaces)
         return subtypes(for: material).first { $0.caseInsensitiveCompare(trimmed) == .orderedSame } ?? ""
     }
-
-    /// `toolheads` in card order. One the printer did not report is left out.
-    func arranged(_ toolheads: [ToolheadState]) -> [ToolheadState] {
-        cardOrder.compactMap { index in toolheads.first { $0.index == index } }
-    }
 }
 
 nonisolated enum PrinterStack: Equatable, Sendable {
@@ -103,9 +94,9 @@ nonisolated enum PrinterStack: Equatable, Sendable {
 
     var label: String {
         switch self {
-        case .stock: "Stock firmware"
-        case .extendedFirmware: "Extended firmware"
-        case .bespok3d: "Stock + Bespok3d"
+        case .stock: String(localized: "Stock firmware", comment: "Printer tab header, under the printer's name: the printer runs Snapmaker's own firmware.")
+        case .extendedFirmware: "Extended Firmware" // The community firmware's name: never translated, like Bespok3d.
+        case .bespok3d: String(localized: "Stock + Bespok3d", comment: "Printer tab header, under the printer's name: Snapmaker's own firmware plus the Bespok3d add-on. Bespok3d is a brand name and stays as it is.")
         }
     }
 

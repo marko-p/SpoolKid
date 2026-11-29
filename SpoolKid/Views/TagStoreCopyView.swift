@@ -43,7 +43,7 @@ struct TagStoreCopyView: View {
 
     init(target: TagStore, intro: String, canCopy: Bool = true, onCopied: (() -> Void)? = nil) {
         self.init(
-            title: "Copy to \(target.displayName)", intro: intro, canCopy: canCopy, onCopied: onCopied,
+            title: String(localized: "Copy to \(target.displayName)", comment: "Title of the screen that copies tag links into another store. %@ is the store's name, such as Spoolman Tags."), intro: intro, canCopy: canCopy, onCopied: onCopied,
             perform: { await TagStoreSync.copy(into: target, in: $0) }
         )
     }
@@ -75,7 +75,9 @@ struct TagStoreCopyView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(phase == .ready && canCopy ? "Cancel" : "Done") { dismiss() }
+                Button(phase == .ready && canCopy
+                    ? String(localized: "Cancel", comment: "Button that closes the tag copy screen before anything was copied.")
+                    : String(localized: "Done", comment: "Button that closes the tag copy screen once it has finished.")) { dismiss() }
                     .disabled(phase == .copying)
             }
         }

@@ -101,6 +101,18 @@ nonisolated struct MeasurementRecord: Identifiable, Equatable, Codable, Sendable
         case thisWeek = "Earlier this week"
         case thisMonth = "Earlier this month"
         case older = "Older"
+
+        /// The section header. The raw value stays English: it is an identifier,
+        /// not display text.
+        var title: String {
+            switch self {
+            case .today: return String(localized: "Today", comment: "Header of the weigh history section for today's weighings.")
+            case .yesterday: return String(localized: "Yesterday", comment: "Header of the weigh history section for yesterday's weighings.")
+            case .thisWeek: return String(localized: "Earlier this week", comment: "Header of the weigh history section for weighings earlier in the current week.")
+            case .thisMonth: return String(localized: "Earlier this month", comment: "Header of the weigh history section for weighings earlier in the current month.")
+            case .older: return String(localized: "Older", comment: "Header of the weigh history section for older weighings.")
+            }
+        }
     }
 
     static func age(

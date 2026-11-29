@@ -17,7 +17,7 @@
 import SwiftUI
 
 extension View {
-    func pageTitle(_ title: String) -> some View {
+    func pageTitle(_ title: LocalizedStringKey) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
     }

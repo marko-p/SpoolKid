@@ -43,7 +43,7 @@ nonisolated struct OIDCClient: Sendable {
             throw .transient(error.localizedDescription)
         }
         guard (200..<300).contains(status) else {
-            throw .providerError("HTTP \(status) from the discovery document")
+            throw .providerError(String(localized: "HTTP \(status) from the discovery document", comment: "Reason shown after 'Sign-in failed:' for Spoolman OIDC sign-in. %lld is the HTTP status code. The discovery document is the provider's configuration file."))
         }
         return try OIDCDiscovery.validated(data, for: config)
     }
@@ -69,7 +69,7 @@ nonisolated struct OIDCClient: Sendable {
         }
         guard (200..<300).contains(status) else {
             Self.logger.error("Token exchange returned HTTP \(status, privacy: .public)")
-            throw .providerError(Self.providerDescription(data) ?? "HTTP \(status)")
+            throw .providerError(Self.providerDescription(data) ?? String(localized: "HTTP \(status)", comment: "Reason shown after 'Sign-in failed:' for Spoolman OIDC sign-in. %lld is the HTTP status code."))
         }
         return try OIDCTokenResponse.tokenSet(from: data, config: config, previous: nil, expectedNonce: nonce, now: now)
     }

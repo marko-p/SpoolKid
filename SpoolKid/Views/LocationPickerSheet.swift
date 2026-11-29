@@ -32,7 +32,11 @@ struct LocationPickerSheet: View {
                         dismiss()
                         onScanTag()
                     } label: {
-                        Label("Scan Location Tag", systemImage: "wave.3.right")
+                        Label {
+                            Text("Scan Location Tag", comment: "Row at the top of the location picker that scans a location tag.")
+                        } icon: {
+                            Image(systemName: "wave.3.right")
+                        }
                     }
                     .accessibilityIdentifier("locations.picker.scan")
                 }
@@ -42,14 +46,18 @@ struct LocationPickerSheet: View {
                     onPick(.setNil)
                     dismiss()
                 } label: {
-                    Label("Remove from Location", systemImage: "tray")
+                    Label {
+                    Text("Remove from Location", comment: "Row in the location picker that clears the spool's location.")
+                } icon: {
+                    Image(systemName: "tray")
+                }
                 }
                 .accessibilityIdentifier("locations.picker.remove")
             }
 
-            Section("Locations") {
+            Section {
                 if locations.isEmpty {
-                    Text("There are no locations yet.")
+                    Text("There are no locations yet.", comment: "Shown in the location picker when no location exists.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(locations, id: \.self) { name in
@@ -61,6 +69,8 @@ struct LocationPickerSheet: View {
                         }
                     }
                 }
+            } header: {
+                Text("Locations", comment: "Section header of the list of locations in the location picker.")
             }
         }
         .navigationTitle(title)

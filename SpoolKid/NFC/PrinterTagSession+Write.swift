@@ -35,8 +35,9 @@ extension PrinterTagSession {
 
     private enum Kind { case filament, clear, clone }
 
-    static let unidentifiedBlankTagMessage =
-        "This tag's type could not be identified, so SpoolKid won't format it. Use the iPhone."
+    static var unidentifiedBlankTagMessage: String {
+        String(localized: "This tag's type could not be identified, so SpoolKid won't format it. Use the iPhone.", comment: "Message when a U1 RFID reader meets a blank tag it cannot identify. SpoolKid stays as is.")
+    }
 
     func perform(_ write: NFCManager.PendingWrite, blockedUIDs: Set<String>) async -> PrinterWriteOutcome {
         let kind: String = switch write {
@@ -53,7 +54,7 @@ extension PrinterTagSession {
 
     private func run(_ write: NFCManager.PendingWrite, blockedUIDs: Set<String>) async -> PrinterWriteOutcome {
         if let error = notReadyError { return .failed(message: error.message(toolhead: toolhead)) }
-        if case .location = write { return .refused(message: "Location tags are written with the iPhone.") }
+        if case .location = write { return .refused(message: String(localized: "Location tags are written with the iPhone.", comment: "Message when a location tag write is attempted with a U1 RFID reader.")) }
         // The printer reaches only 7-byte-UID (Type 2) tags, and the plugin refuses
         // to read a MIFARE Classic one, so the printer's own report decides first.
         if let reportedUID = reportedToolhead?.tagUID, reportedUID.count == 8 {
@@ -74,7 +75,7 @@ extension PrinterTagSession {
         case .filament(let data, let format, _):
             return await writeFilament(data, format: format, read: read, blockedUIDs: blockedUIDs)
         case .location:
-            return .refused(message: "Location tags are written with the iPhone.")
+            return .refused(message: String(localized: "Location tags are written with the iPhone.", comment: "Message when a location tag write is attempted with a U1 RFID reader."))
         case .clear(let expectedUID, let zeroPages):
             return await clear(expectedUID: expectedUID, zeroPages: zeroPages, read: read)
         case .clone(let snapshot, let sourceUID, let cloneBlocked, let allowedUID):
@@ -86,8 +87,8 @@ extension PrinterTagSession {
     /// A 4-byte UID is MIFARE Classic, called a Snapmaker tag when the toolhead is also official.
     private func unwritableTagMessage() -> String {
         reportedToolhead?.isOfficial == true
-            ? "Snapmaker tags can't be rewritten."
-            : "This tag type can't be written by the printer."
+            ? String(localized: "Snapmaker tags can't be rewritten.", comment: "Message when writing to a Snapmaker tag with a U1 RFID reader. Snapmaker stays as is.")
+            : String(localized: "This tag type can't be written by the printer.", comment: "Message when the printer cannot write this tag type.")
     }
 
     // MARK: - Filament
@@ -95,7 +96,7 @@ extension PrinterTagSession {
     private func writeFilament(_ data: FilamentTagData, format: TagFormat, read: PrinterTagRead,
                                blockedUIDs: Set<String>) async -> PrinterWriteOutcome {
         guard format.canWrite else {
-            return .refused(message: "SpoolKid can read \(format.displayName) tags but cannot write them.")
+            return .refused(message: String(localized: "SpoolKid can read \(format.displayName) tags but cannot write them.", comment: "Message when asked to write a read-only tag format. %@ is the format name."))
         }
         if let refusal = NFCManager.writeRefusal(for: data, format: format) { return .refused(message: refusal) }
 
@@ -117,7 +118,7 @@ extension PrinterTagSession {
         }
         guard case .pages(let pages) = plan else {
             if case .refused(let message) = plan { return .refused(message: message) }
-            return .refused(message: "Nothing to write.")
+            return .refused(message: String(localized: "Nothing to write.", comment: "Message when there is nothing to write to the tag."))
         }
         return await transmit(pages, uid: uid, kind: .filament)
     }
@@ -175,7 +176,7 @@ extension PrinterTagSession {
             return .refused(NFCManager.rawWriteRefusalMessage(.encodeFailed, formatName: format.displayName))
         }
         guard let mimeType = format.mimeType else {
-            return .refused("\(format.displayName) does not use NDEF.")
+            return .refused(String(localized: "\(format.displayName) does not use NDEF.", comment: "Message when a tag format cannot be written as NDEF. %@ is the format name. NDEF stays as is."))
         }
         if let refusal = ndefRefusal(memory: memory, allowBlank: true, read: read) { return .refused(refusal) }
 
@@ -187,7 +188,7 @@ extension PrinterTagSession {
                 for: data, urlString: urlString, capacity: capacity, isSLIX2: false) else {
                 let needed = Type2NDEF.messageBytes(for: records.map(NDEFRecordSnapshot.init(record:))).count
                 let room = OpenPrintTagLayout.messageCeiling(capacity: capacity, isSLIX2: false)
-                return .refused("Tag is too small. Needs \(needed) bytes but tag only has \(room) bytes available.")
+                return .refused(String(localized: "Tag is too small. Needs \(needed) bytes but tag only has \(room) bytes available.", comment: "Message when the data does not fit the tag. First %lld is the bytes needed, second %lld the bytes available."))
             }
             records = NFCManager.ndefRecords(mimePayload: laidOut.payload, mimeType: mimeType, urlString: urlString)
         }
@@ -235,7 +236,7 @@ extension PrinterTagSession {
         if let refusal = ndefRefusal(memory: memory, allowBlank: false, read: read) { return .failed(message: refusal) }
         let empty = NDEFRecordSnapshot(typeNameFormat: 0, type: Data(), identifier: Data(), payload: Data())
         guard case .pages(let pages) = ndefPages([empty], read: read, memory: memory) else {
-            return .failed(message: "Tag is not writable.")
+            return .failed(message: String(localized: "Tag is not writable.", comment: "Message when a tag cannot be written."))
         }
         if let last = pages.map(\.page).max(),
            writeBlock(read: read, memory: memory, throughPage: last) == .passwordProtected {
@@ -259,7 +260,7 @@ extension PrinterTagSession {
 
         switch snapshot {
         case .ndef(let records):
-            guard !records.isEmpty else { return .failed(message: "There is nothing on the scanned tag to copy.") }
+            guard !records.isEmpty else { return .failed(message: String(localized: "There is nothing on the scanned tag to copy.", comment: "Message when cloning but the scanned tag had no content.")) }
             if let refusal = ndefRefusal(memory: memory, allowBlank: true, read: read) { return .failed(message: refusal) }
             switch ndefPages(records, read: read, memory: memory) {
             case .refused(let message):
@@ -270,11 +271,11 @@ extension PrinterTagSession {
         case .rawPages(let firstPage, _):
             // Pages 0-3 hold the UID, locks and capability container; a copy never writes them.
             guard firstPage >= TagSnapshot.firstUserPage else {
-                return .failed(message: "There is nothing on the scanned tag to copy.")
+                return .failed(message: String(localized: "There is nothing on the scanned tag to copy.", comment: "Message when cloning but the scanned tag had no content."))
             }
             let pages = NFCManager.rawWriteOrder(snapshot.pageWrites)
             guard let lastPage = pages.first?.page, lastPage <= 255 else {
-                return .failed(message: "There is nothing on the scanned tag to copy.")
+                return .failed(message: String(localized: "There is nothing on the scanned tag to copy.", comment: "Message when cloning but the scanned tag had no content."))
             }
             if let header = header(of: memory), NFCManager.rawWriteHeaderAllowsWrite(header) == false {
                 return .failed(message: NFCManager.cloneLockedMessage)
@@ -353,7 +354,7 @@ extension PrinterTagSession {
         guard message.count <= ndefCapacity(read.geometry),
               let pages = Type2NDEF.pages(forMessageBytes: message, geometry: read.geometry,
                                           currentCapabilityContainer: container) else {
-            return .refused("Tag is too small. Needs \(message.count) bytes but tag only has \(ndefCapacity(read.geometry)) bytes available.")
+            return .refused(String(localized: "Tag is too small. Needs \(message.count) bytes but tag only has \(ndefCapacity(read.geometry)) bytes available.", comment: "Message when the data does not fit the tag. First %lld is the bytes needed, second %lld the bytes available."))
         }
         let isBlank = container.allSatisfy { $0 == 0 }
         return .pages(pages.filter { $0.page != 3 || isBlank })

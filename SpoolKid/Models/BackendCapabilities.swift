@@ -161,30 +161,30 @@ nonisolated struct BackendCapabilities: Equatable, Sendable {
         return UserDefaults.standard.bool(forKey: trustAllCertsKey)
     }
 
-    /// The noun for prose that names WHERE a row lives — "will be permanently
-    /// deleted from …". `displayName` is the backend's name and reads as a proper
-    /// noun; the on-device library is not a place with a name, so it takes the
-    /// possessive form instead.
-    ///
-    /// Derived rather than stored: it is a rendering of two fields already
-    /// here, and a fourth backend gets it without a new declaration. It exists
-    /// because four delete-confirmation dialogs each hardcoded "Spoolman" and
-    /// so lied on two backends out of three (I4).
-    var storageNoun: String { isOnDeviceStorage ? "your library" : displayName }
+    /// WHERE a row lives, for prose such as "will be permanently deleted from …".
+    /// A server is a proper noun that drops into a sentence as a placeholder;
+    /// the on-device library is not a place with a name, and a noun phrase
+    /// spliced after a preposition breaks case in other languages, so every
+    /// sentence that names it has its own complete entry for `.onDevice`.
+    var storagePlace: StoragePlace {
+        isOnDeviceStorage ? .onDevice : .server(displayName)
+    }
 
     /// The label of the Library tab's first row, which opens the Backend
     /// screen — and so the second half of every "Library → …" path in copy.
     /// A server backend's row carries its name; the on-device row says
     /// "Library Mode", because "Library → Library" reads as a stutter.
     ///
-    /// Derived for the same reason as `storageNoun`. It exists because copy
+    /// Derived for the same reason as `storagePlace`. It exists because copy
     /// pointing at the row used `displayName`, which on the on-device backend
     /// is "Library" — a row the user could not find (final review FR-1).
-    var connectionRowLabel: String { isOnDeviceStorage ? "Library Mode" : displayName }
+    var connectionRowLabel: String {
+        isOnDeviceStorage ? String(localized: "Library Mode", comment: "Label of the first row in the Library tab (and Settings) when the on-device Library is the backend. The row opens the backend settings.") : displayName
+    }
 
     static let local = BackendCapabilities(
         kind: .local,
-        displayName: "Library",
+        displayName: String(localized: "Library", comment: "Name of the on-device storage backend, used in sentences and as the backend name. Same word as the Library tab title, the Settings section header and the Welcome guide summary row label."),
         tabSymbol: "books.vertical",
         isOnDeviceStorage: true,
         spoolCapacity: Entitlement.localCapacity,
@@ -205,7 +205,7 @@ nonisolated struct BackendCapabilities: Equatable, Sendable {
 
     static let spoolman = BackendCapabilities(
         kind: .spoolman,
-        displayName: "Spoolman",
+        displayName: "Spoolman", // Product name: never translated.
         tabSymbol: "server.rack",
         isOnDeviceStorage: false,
         spoolCapacity: nil,
@@ -271,4 +271,10 @@ nonisolated struct BackendCapabilities: Equatable, Sendable {
         case .filaman: .filaman
         }
     }
+}
+
+/// Where the data lives, as copy needs it (see `BackendCapabilities.storagePlace`).
+nonisolated enum StoragePlace: Equatable {
+    case onDevice
+    case server(String)
 }

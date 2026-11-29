@@ -21,6 +21,7 @@ import UIKit
 /// the button's old visible title — and the prominent one is the screen's
 /// primary action.
 struct BottomBarButton: View {
+    /// Already localized by the caller (`String(localized:)`); rendered verbatim.
     let title: String
     let systemImage: String
     var prominent = false
@@ -41,7 +42,7 @@ struct BottomBarButton: View {
                 circle
                 // Under the circle, not inside it: glass would wrap it into
                 // the button. Tapping it taps the button.
-                Text(title)
+                Text(verbatim: title)
                     .font(.caption)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -84,7 +85,7 @@ struct BottomBarButton: View {
         .tint(prominent ? Color.accentColor : Color.primary)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .accessibilityLabel(title)
+        .accessibilityLabel(Text(verbatim: title))
         .accessibilityShowsLargeContentViewer {
             Label(title, systemImage: systemImage)
         }
@@ -147,13 +148,39 @@ extension View {
     /// `alignedToTabBar: false` gives the bar the screen's width less the
     /// standard margin instead, for the Tags and Library roots' large,
     /// centred buttons, which outgrow the tab bar (owner, 2026-11-04).
-    @ViewBuilder
     func floatingBottomBar(alignedToTabBar: Bool = true, @ViewBuilder _ bar: () -> some View) -> some View {
-        let content = bar()
+        modifier(FloatingBottomBarModifier(alignedToTabBar: alignedToTabBar, bar: bar()))
+    }
+}
+
+/// The bar's own safe-area plumbing. It measures the safe area of the view it
+/// wraps from outside the bar, so the bar's own height never feeds back, and
+/// compares it with the window's to learn where the tab bar is.
+private struct FloatingBottomBarModifier<Bar: View>: ViewModifier {
+    let alignedToTabBar: Bool
+    let bar: Bar
+    @Environment(\.windowSafeAreaInsets) private var windowInsets
+    @Environment(\.tabBarPosition) private var appTabBar
+    @State private var inner: EdgeInsets?
+
+    /// Whether this bar's own safe area shows a bottom tab bar: false on a
+    /// sheet or a screen without one, and while still unmeasured.
+    private var barShowsBottomTabBar: Bool {
+        guard let inner, let windowInsets else { return false }
+        return FloatingBottomBarMetrics.showsBottomTabBar(inner: inner, outer: windowInsets)
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let hidden = HiddenUnderKeyboard(alignedToTabBar: alignedToTabBar, padding: FloatingBottomBarMetrics.padding(barShowsBottomTabBar: barShowsBottomTabBar, appTabBar: appTabBar), matchesFloatingTabBarWidth: FloatingBottomBarMetrics.usesFloatingTabBarWidth(alignedToTabBar: alignedToTabBar, barShowsBottomTabBar: barShowsBottomTabBar, appTabBar: appTabBar)) { bar }
         if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .bottom) { HiddenUnderKeyboard(alignedToTabBar: alignedToTabBar) { content } }
+            content
+                .safeAreaBar(edge: .bottom) { hidden }
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { inner = $0 }
         } else {
-            safeAreaInset(edge: .bottom) { HiddenUnderKeyboard(alignedToTabBar: alignedToTabBar) { content }.background(.bar) }
+            content
+                .safeAreaInset(edge: .bottom) { hidden.background(.bar) }
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { inner = $0 }
         }
     }
 }
@@ -167,6 +194,42 @@ extension View {
 nonisolated enum FloatingBottomBarMetrics {
     static let floatingTabBarWidth: CGFloat = 273
     static let standardMargin: CGFloat = 16
+    /// Above a bottom tab bar the bar keeps the gap the Tags and Library bars
+    /// have always had.
+    static let aboveBottomTabBarPadding: CGFloat = 16
+    /// Beside a rail the bottom of the large buttons, circle and title, sits
+    /// on the rail's bottom line, which is about 24 pt above the screen's
+    /// bottom edge on the Duo, closed and open (measured 2026-11-26). The
+    /// safe area stops 34 pt above it, so the bar reaches 10 pt into it.
+    static let sideRailBottomPadding: CGFloat = -10
+
+    /// Whether a view's safe area (`inner`, measured outside the bar) carries
+    /// a bottom tab bar beyond the window's (`outer`).
+    static func showsBottomTabBar(inner: EdgeInsets, outer: EdgeInsets) -> Bool {
+        inner.bottom - outer.bottom > TabBarPosition.threshold
+    }
+
+    /// Where the bar's own safe area shows the tab bar, or the app's tab bar
+    /// is at the bottom or unknown (a sheet, or a screen without it): the gap
+    /// the bars have always had. Otherwise it lines up with the tab bar.
+    static func padding(barShowsBottomTabBar: Bool, appTabBar: TabBarPosition?) -> BarPadding {
+        if barShowsBottomTabBar { return BarPadding(top: aboveBottomTabBarPadding, bottom: aboveBottomTabBarPadding) }
+        switch appTabBar {
+        case nil, .bottom: return BarPadding(top: aboveBottomTabBarPadding, bottom: aboveBottomTabBarPadding)
+        case .side: return BarPadding(top: 8, bottom: sideRailBottomPadding)
+        case .top: return BarPadding(top: 8, bottom: 8)
+        }
+    }
+
+    /// Whether the bar takes the floating tab bar's 273-pt width: only when it
+    /// is aligned to the tab bar, and the tab bar is at the bottom — seen by
+    /// the bar itself, or the app's (a sheet, or a pushed screen's first
+    /// frame, does not show it), or not known yet. Beside a rail or under a top
+    /// tab bar there is nothing to line up with. (iOS 26 is checked by the view.)
+    static func usesFloatingTabBarWidth(alignedToTabBar: Bool, barShowsBottomTabBar: Bool, appTabBar: TabBarPosition?) -> Bool {
+        guard alignedToTabBar else { return false }
+        return barShowsBottomTabBar || appTabBar == nil || appTabBar == .bottom
+    }
 
     static func sideInset(containerWidth: CGFloat, floatingTabBar: Bool) -> CGFloat {
         guard floatingTabBar else { return standardMargin }
@@ -180,16 +243,24 @@ nonisolated enum FloatingBottomBarMetrics {
     }
 }
 
+/// The space around the bar's content, above and below.
+nonisolated struct BarPadding: Equatable, Sendable {
+    var top: CGFloat
+    var bottom: CGFloat
+}
+
 /// Renders its content only while no keyboard is shown, its sides on the tab
 /// bar's. The width comes from the container, not from measuring the
 /// bar: the inset changes the bar's own width, so measuring it loops.
 private struct HiddenUnderKeyboard<Content: View>: View {
     let alignedToTabBar: Bool
+    let padding: BarPadding
+    let matchesFloatingTabBarWidth: Bool
     @ViewBuilder let content: () -> Content
     @State private var keyboardIsUp = false
 
     private var floatingTabBar: Bool {
-        guard alignedToTabBar else { return false }
+        guard matchesFloatingTabBarWidth else { return false }
         if #available(iOS 26.0, *) { return true } else { return false }
     }
 
@@ -197,6 +268,8 @@ private struct HiddenUnderKeyboard<Content: View>: View {
         Group {
             if !keyboardIsUp {
                 content()
+                    .padding(.top, padding.top)
+                    .padding(.bottom, padding.bottom)
                     .containerRelativeFrame(.horizontal) { width, _ in
                         FloatingBottomBarMetrics.barWidth(containerWidth: width, floatingTabBar: floatingTabBar)
                     }

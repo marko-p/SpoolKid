@@ -13,6 +13,7 @@
 // See LICENSE in the project root for details.
 //
 
+import AuthenticationServices
 import SwiftUI
 
 struct SpoolmanConnectionForm: View {
@@ -249,7 +250,7 @@ struct SpoolmanConnectionForm: View {
         let tokenSaved = KeychainStore.save(authToken, account: KeychainStore.spoolmanTokenAccount)
         credentialSaveError = passwordSaved && tokenSaved
             ? nil
-            : "Your password or token could not be saved to the Keychain."
+            : String(localized: "Your password or token could not be saved to the Keychain.", comment: "Spoolman connection form: shown under the credentials when saving them to the iOS Keychain failed.")
     }
 
     private func commitFields() {
@@ -274,11 +275,11 @@ struct SpoolmanConnectionForm: View {
             connectionSucceeded = success
 
             if success {
-                testResult = "Connection Successful"
+                testResult = String(localized: "Connection Successful", comment: "Connection form result text after a successful connection test.")
                 isConnectionValid = true
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } else {
-                testResult = spoolManService.errorMessage ?? "Connection Failed"
+                testResult = spoolManService.errorMessage ?? String(localized: "Connection Failed", comment: "Connection form result text after a failed connection test, when the server gave no more specific reason.")
                 isConnectionValid = false
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
@@ -294,6 +295,7 @@ struct SpoolmanConnectionForm: View {
 /// The OpenID Connect part of the form. Observes the session directly so
 /// "Signed in as" follows it (the form only observes SpoolmanService).
 private struct OIDCSignInSection: View {
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @ObservedObject var oidc: OIDCSession
     @Binding var issuer: String
     @Binding var clientId: String
@@ -394,7 +396,9 @@ private struct OIDCSignInSection: View {
         isSigningIn = true
         signInError = nil
         Task {
-            let result = await oidc.signIn(using: OIDCWebSignIn.present)
+            let result = await oidc.signIn { (url: URL) async throws(OIDCError) -> URL in
+                try await OIDCWebSignIn.present(url, using: webAuthenticationSession)
+            }
             isSigningIn = false
             switch result {
             case .success: onSignedIn()

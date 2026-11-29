@@ -256,11 +256,11 @@ enum TigerTagRegistry {
     static func caption(for resolution: IDResolution, undefinedLabel: String) -> String {
         switch resolution.kind {
         case .exact:
-            return "→ \(resolution.label) (\(resolution.id))"
+            return String(localized: "→ \(resolution.label) (\(String(resolution.id)))", comment: "Caption under a TigerTag registry field on the Write Tag form. First %@ is the registry entry name, %@ its ID.")
         case .aliased:
-            return "→ \(resolution.label) (\(resolution.id) · via alias)"
+            return String(localized: "→ \(resolution.label) (\(String(resolution.id)) · via alias)", comment: "Caption under a TigerTag registry field when the typed name matches an alias. First %@ is the registry entry name, %@ its ID.")
         case .fallback:
-            return "Not in the TigerTag registry — writes as \(undefinedLabel) (\(resolution.id))"
+            return String(localized: "Not in the TigerTag registry — writes as \(undefinedLabel) (\(String(resolution.id)))", comment: "Caption under a TigerTag registry field when the typed name is not in the registry. %@ is the fallback entry name (None or Generic), %@ its ID.")
         }
     }
 

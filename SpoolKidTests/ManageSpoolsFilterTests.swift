@@ -100,6 +100,18 @@ struct ManageSpoolsFilterTests {
         #expect(out.map(\.id) == [2])
     }
 
+    @Test func colorsFilterKeepsEverySpool() {
+        let a = Spool(id: 1, filament: Filament(id: 1), statusId: nil, externalId: nil, purchaseDate: nil)
+        let b = Spool(id: 2, filament: Filament(id: 2), statusId: nil, externalId: nil, purchaseDate: nil)
+        #expect(ManageSpoolsView.applyFilter([a, b], filter: .colors).count == 2)
+    }
+
+    @Test func colorsDrillDownStartsGroupedByColor() {
+        #expect(ManageSpoolsView.initialGroupingOverride(for: .colors) == .color)
+        #expect(ManageSpoolsView.initialGroupingOverride(for: .untagged) == nil)
+        #expect(ManageSpoolsView.initialGroupingOverride(for: nil) == nil)
+    }
+
     private func makeColoredSpool(id: Int, colorHex: String?) -> Spool {
         Spool(
             id: id,

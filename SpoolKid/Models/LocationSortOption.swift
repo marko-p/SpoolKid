@@ -35,9 +35,9 @@ nonisolated enum LocationSortOption: String, SortOption, CaseIterable, Identifia
 
     var label: String {
         switch self {
-        case .manual: return "Manual"
-        case .name: return "Name"
-        case .spoolCount: return "Spool Count"
+        case .manual: return String(localized: "Manual", comment: "Location sort option: the order the user arranged by hand.")
+        case .name: return String(localized: "Name", comment: "Location sort option: alphabetical by location name.")
+        case .spoolCount: return String(localized: "Spool Count", comment: "Location sort option: by the number of spools in each location.")
         }
     }
 

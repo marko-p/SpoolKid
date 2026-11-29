@@ -105,21 +105,21 @@ struct WelcomeGuideView: View {
     /// Header for the backend step, named for whichever backend is selected.
     static func backendStepTitle(_ capabilities: BackendCapabilities) -> String {
         capabilities.isOnDeviceStorage
-            ? "Use This iPhone"
-            : "Connect to \(capabilities.displayName)"
+            ? String(localized: "Use This iPhone", comment: "Welcome guide backend step title when the on-device Library is selected.")
+            : String(localized: "Connect to \(capabilities.displayName)", comment: "Welcome guide backend step title when a server backend is selected. %@ is the backend name (Spoolman or FilaMan).")
     }
 
     static func backendStepSubtitle(_ capabilities: BackendCapabilities) -> String {
         capabilities.isOnDeviceStorage
-            ? "Keep your spools in SpoolKid's own library, right here on this iPhone. No server required."
-            : "Manage your filament library on your \(capabilities.displayName) server and write tags from the spools you already have."
+            ? String(localized: "Keep your spools in SpoolKid's own library, right here on this iPhone. No server required.", comment: "Welcome guide backend step subtitle when the on-device Library is selected. SpoolKid is the app name.")
+            : String(localized: "Manage your filament library on your \(capabilities.displayName) server and write tags from the spools you already have.", comment: "Welcome guide backend step subtitle when a server backend is selected. %@ is the backend name (Spoolman or FilaMan).")
     }
 
     /// One line under each card, describing what picking it means.
     static func backendCardHint(_ capabilities: BackendCapabilities) -> String {
         capabilities.isOnDeviceStorage
-            ? "Stored on this iPhone — nothing to set up"
-            : "Self-hosted \(capabilities.displayName) server on your network"
+            ? String(localized: "Stored on this iPhone — nothing to set up", comment: "Welcome guide backend card hint for the on-device Library.")
+            : String(localized: "Self-hosted \(capabilities.displayName) server on your network", comment: "Welcome guide backend card hint for a server backend. %@ is the backend name (Spoolman or FilaMan).")
     }
 
     /// The escape from an unconfigured server backend. Named for what it
@@ -127,7 +127,7 @@ struct WelcomeGuideView: View {
     /// a choice — rather than "Skip for Now", which described the step being
     /// left instead of the backend being picked (owner feedback, 2026-08-23).
     static var useLocalLibraryLabel: String {
-        "Use on-device \(BackendCapabilities.local.displayName)"
+        String(localized: "Use on-device \(BackendCapabilities.local.displayName)", comment: "Welcome guide skip summary button that keeps using the on-device storage. %@ is the on-device backend name (Library).")
     }
 
     /// Whether the backend step's Continue button is enabled.
@@ -147,8 +147,8 @@ struct WelcomeGuideView: View {
     nonisolated static func backendSummaryValue(
         capabilities: BackendCapabilities, connectionValid: Bool
     ) -> String {
-        guard !capabilities.isOnDeviceStorage else { return "On this iPhone" }
-        return connectionValid ? "Connected" : "Not configured"
+        guard !capabilities.isOnDeviceStorage else { return String(localized: "On this iPhone", comment: "Welcome guide completion step: backend row value when the on-device Library is used.") }
+        return connectionValid ? String(localized: "Connected", comment: "Welcome guide completion step: backend row value when the server connection works.") : String(localized: "Not configured", comment: "Welcome guide completion step: backend row value when no server is set up.")
     }
 
     /// Non-nil when the backend the user just picked is not the one this launch
@@ -165,7 +165,7 @@ struct WelcomeGuideView: View {
     /// is no longer necessary.
     nonisolated static func backendActivationNote(chosen: BackendKind, active: BackendKind) -> String? {
         guard chosen != active else { return nil }
-        return "\(BackendCapabilities.for(chosen).displayName) will be ready as soon as you finish here."
+        return String(localized: "\(BackendCapabilities.for(chosen).displayName) will be ready as soon as you finish here.", comment: "Welcome guide completion note when the chosen backend differs from the running one. %@ is the chosen backend name.")
     }
 
     // MARK: - Step Indicator
@@ -195,7 +195,7 @@ struct WelcomeGuideView: View {
                             .frame(width: 80, height: 80)
                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                             .padding(.bottom, 4)
-                        Text("Welcome to SpoolKid")
+                        Text("Welcome to SpoolKid", comment: "Welcome guide first step title. SpoolKid is the app name, do not translate it.")
                             .font(.largeTitle.bold())
                         Text("Your NFC filament tag companion. Choose the tag format that matches your printer.")
                             .font(.subheadline)
@@ -383,9 +383,9 @@ struct WelcomeGuideView: View {
     nonisolated static func printerStatusText(_ connection: PrinterConnection) -> String? {
         switch connection {
         case .notConfigured: nil
-        case .connecting: "Connecting…"
-        case .online: "Connected. The Printer tab is ready."
-        case .needsSignIn: "Your printer wants a sign-in. You can sign in on the Printer tab."
+        case .connecting: String(localized: "Connecting…", comment: "Welcome guide printer step: status while connecting to the printer.")
+        case .online: String(localized: "Connected. The Printer tab is ready.", comment: "Welcome guide printer step: status after the printer connected.")
+        case .needsSignIn: String(localized: "Your printer wants a sign-in. You can sign in on the Printer tab.", comment: "Welcome guide printer step: status when the printer asks for credentials.")
         case .offline(let reason): reason
         }
     }
@@ -436,7 +436,9 @@ struct WelcomeGuideView: View {
             Button {
                 withAnimation { currentStep = 3 }
             } label: {
-                Text(PrinterService.isConfigured(address: printerAddress) ? "Continue" : "Skip for Now")
+                Text(PrinterService.isConfigured(address: printerAddress)
+                    ? String(localized: "Continue", comment: "Button that moves to the next step of the Welcome guide (here: the printer step, shown once a printer address is entered); also closes the What's New sheet.")
+                    : String(localized: "Skip for Now", comment: "Welcome guide printer step button, shown while no printer address is entered."))
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
@@ -484,7 +486,7 @@ struct WelcomeGuideView: View {
                             summaryRow(
                                 icon: "printer",
                                 label: "Printer",
-                                value: PrinterService.isConfigured(address: printerAddress) ? "Snapmaker U1" : "Not set up"
+                                value: PrinterService.isConfigured(address: printerAddress) ? "Snapmaker U1" : String(localized: "Not set up", comment: "Welcome guide completion step: printer row value when no printer was set up.")
                             )
                         }
                         .padding(.horizontal, 32)
@@ -568,7 +570,7 @@ struct WelcomeGuideView: View {
 
     // MARK: - Helpers
 
-    private func summaryRow(icon: String, label: String, value: String) -> some View {
+    private func summaryRow(icon: String, label: LocalizedStringResource, value: String) -> some View {
         HStack {
             Image(systemName: icon)
                 .foregroundColor(.accentColor)
@@ -663,17 +665,17 @@ private struct FormatCard: View {
     private var printerHint: String {
         switch format {
         case .openSpool:
-            return "Snapmaker U1 with community firmware and other OpenSpool-compatible printers"
+            return String(localized: "Snapmaker U1 with community firmware and other OpenSpool-compatible printers", comment: "Welcome guide: which printers use the OpenSpool tag format. Snapmaker U1 and OpenSpool are product names, do not translate them.")
         case .openPrintTag:
-            return "Prusa printers and OpenPrintTag-compatible tools"
+            return String(localized: "Prusa printers and OpenPrintTag-compatible tools", comment: "Welcome guide: which printers use the OpenPrintTag tag format. Prusa and OpenPrintTag are product names, do not translate them.")
         case .openTag3D:
-            return "Community standard for 3D printing NFC tags"
+            return String(localized: "Community standard for 3D printing NFC tags", comment: "Welcome guide: description of the OpenTag3D tag format.")
         case .anycubicACE:
-            return "Anycubic ACE Pro spool holder"
+            return String(localized: "Anycubic ACE Pro spool holder", comment: "Welcome guide: which device uses the Anycubic ACE tag format. Anycubic ACE Pro is a product name, do not translate.")
         case .elegoo:
-            return "ELEGOO FDM 3D printers with RFID spool recognition"
+            return String(localized: "ELEGOO FDM 3D printers with RFID spool recognition", comment: "Welcome guide: which printers use the ELEGOO tag format. ELEGOO is a brand name, do not translate.")
         case .tigerTag:
-            return "eSun, Sunlu, Rosa3D and other TigerTag-compatible brands and readers"
+            return String(localized: "eSun, Sunlu, Rosa3D and other TigerTag-compatible brands and readers", comment: "Welcome guide: which brands use the TigerTag tag format. Brand names, do not translate them.")
         }
     }
 }

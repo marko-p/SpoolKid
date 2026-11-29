@@ -46,7 +46,7 @@ struct SupportLinksView: View {
         }
     }
 
-    private func button(title: String, symbol: String, tint: Color, url: URL) -> some View {
+    private func button(title: LocalizedStringResource, symbol: String, tint: Color, url: URL) -> some View {
         Button {
             // Open the URL BEFORE the notification: in `SupportChoiceSheet`,
             // `onOpen` also dismisses the sheet, and opening a URL from a view
@@ -57,7 +57,7 @@ struct SupportLinksView: View {
         } label: {
             HStack {
                 Spacer()
-                Label(title, systemImage: symbol)
+                Label { Text(title) } icon: { Image(systemName: symbol) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                 Spacer()

@@ -21,12 +21,12 @@ nonisolated enum DashboardCardKind: String, CaseIterable, Identifiable, Sendable
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .tagCoverage: "Tag coverage"
-        case .reorderSoon: "Reorder soon"
-        case .colors: "Colours"
-        case .materialStats: "Material statistics"
-        case .totalValue: "Total value"
-        case .locations: "Locations"
+        case .tagCoverage: String(localized: "Tag coverage", comment: "Name of a Home dashboard card, in the Customize Dashboard list and as the card title.")
+        case .reorderSoon: String(localized: "Reorder soon", comment: "Name of a Home dashboard card, in the Customize Dashboard list and as the card title.")
+        case .colors: String(localized: "Colors", comment: "Name of a Home dashboard card, in the Customize Dashboard list and as the card title.")
+        case .materialStats: String(localized: "Material statistics", comment: "Name of a Home dashboard card, in the Customize Dashboard list and as the card title.")
+        case .totalValue: String(localized: "Total value", comment: "Name of a Home dashboard card, in the Customize Dashboard list and as the card title.")
+        case .locations: String(localized: "Locations", comment: "Name of a Home dashboard card, in the Customize Dashboard list and as the card title.")
         }
     }
     /// Off by default: plenty of users never organize by shelf, and a card

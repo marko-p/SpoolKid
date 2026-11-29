@@ -42,13 +42,10 @@ nonisolated enum ServerResponseCheck {
     /// Spoolman. Spoolman has Basic Auth settings to point at; FilaMan has none,
     /// so its caller keeps `webPageMessage`.
     static func signInPageMessage(backendName: String, statusCode: Int) -> String {
-        "The server answered with a sign-in page (HTTP \(statusCode)). "
-            + "If a user name and password protect \(backendName), check them under Authentication."
+        String(localized: "The server answered with a sign-in page (HTTP \(statusCode)). If a user name and password protect \(backendName), check them under Authentication.", comment: "Backend connection error. First %lld is the HTTP status code (401 or 403); %@ is the backend's name, such as Spoolman. 'Authentication' is a section of the connection settings.")
     }
 
     static func webPageMessage(backendName: String) -> String {
-        "The server sent a web page instead of \(backendName) data. "
-            + "Check that the address is your \(backendName) server, not a page inside it, "
-            + "and that no sign-in page sits in front of its API."
+        String(localized: "The server sent a web page instead of \(backendName) data. Check that the address is your \(backendName) server, not a page inside it, and that no sign-in page sits in front of its API.", comment: "Backend connection error. Both %@ are the backend's name, such as Spoolman or FilaMan.")
     }
 }

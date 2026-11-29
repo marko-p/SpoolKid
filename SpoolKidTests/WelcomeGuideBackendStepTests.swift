@@ -155,16 +155,16 @@ struct WelcomeGuideBackendStepTests {
     // time, so switching from Library → Library Mode threw you out of Library.
 
     @Test func aRebuildReturnsToTheTabItLeft() {
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .spoolman, printerConfigured: true) == .spoolman)
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .home, printerConfigured: true) == .home)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .spoolman, printerConfigured: true, tagsVisible: true) == .spoolman)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: .home, printerConfigured: true, tagsVisible: true) == .home)
     }
 
     @Test func aColdLaunchStartsOnTags() {
-        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, printerConfigured: true) == .tags)
+        #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, printerConfigured: true, tagsVisible: true) == .tags)
     }
 
     @Test func theUITestLaunchArgumentStillWins() {
-        #expect(ContentView.startTab(uiStartOnSpoolman: true, restored: .home, printerConfigured: true) == .spoolman)
+        #expect(ContentView.startTab(uiStartOnSpoolman: true, restored: .home, printerConfigured: true, tagsVisible: true) == .spoolman)
     }
 
     @Test func thePrinterStepSaysNothingBeforeAConnectionIsTried() {

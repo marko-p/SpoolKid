@@ -28,8 +28,8 @@ nonisolated enum MoonrakerError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notConnected: "The printer is not connected."
-        case .timedOut: "The printer did not answer."
+        case .notConnected: String(localized: "The printer is not connected.", comment: "Printer error: no connection to the printer is open.")
+        case .timedOut: String(localized: "The printer did not answer.", comment: "Printer error: the printer did not reply in time.")
         case .rejected(let message), .unauthorized(let message): message
         }
     }
@@ -131,7 +131,7 @@ final class MoonrakerSocket: PrinterTransport {
         guard let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return }
         if let id = json["id"] as? Int {
             if let error = json["error"] as? [String: Any] {
-                let message = error["message"] as? String ?? "The printer refused this."
+                let message = error["message"] as? String ?? String(localized: "The printer refused this.", comment: "Printer error shown when the printer refused a request and gave no reason.")
                 let failure = error["code"] as? Int == 401
                     ? MoonrakerError.unauthorized(message) : .rejected(message)
                 finish(id, .failure(failure))

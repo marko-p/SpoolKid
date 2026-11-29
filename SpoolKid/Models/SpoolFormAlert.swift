@@ -32,13 +32,13 @@ nonisolated enum SpoolFormAlert: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .nfcError: "NFC Error"
-        case .invalidInput: "Invalid Input"
-        case .saveFailed: "Could Not Save Spool"
+        case .nfcError: String(localized: "NFC Error", comment: "Alert title in the spool form when an NFC operation failed.")
+        case .invalidInput: String(localized: "Invalid Input", comment: "Alert title in the spool form when a field holds a value that is not allowed.")
+        case .saveFailed: String(localized: "Could Not Save Spool", comment: "Alert title in the spool form when saving failed.")
         case .actionFailed(let title, _): title
-        case .limitReached: "Limit Reached"
-        case .batchIncomplete: "Saving Stopped Early"
-        case .shelfTag: "That's a Location Tag"
+        case .limitReached: String(localized: "Limit Reached", comment: "Alert title in the spool form when the on-device Library is full.")
+        case .batchIncomplete: String(localized: "Saving Stopped Early", comment: "Alert title in the Add Spools form when only some of the spools were created.")
+        case .shelfTag: String(localized: "That's a Location Tag", comment: "Alert title in the spool form when the scanned tag labels a storage location.")
         case .moveTag(let uid, let holder): TagHolderMove.confirmationToSpool(uid: uid, holder: holder).title
         }
     }
@@ -51,8 +51,8 @@ nonisolated enum SpoolFormAlert: Equatable, Sendable {
         case .actionFailed(_, let message):
             message
         case .shelfTag(_, let name):
-            "This tag labels \(name). Continuing clears the tag and links it to this spool — "
-                + "you will be asked to hold it against the phone once more."
+            String(localized: "This tag labels \(name). Continuing clears the tag and links it to this spool — you will be asked to hold it against the phone once more.",
+                   comment: "Alert message in the spool form when the scanned tag labels a storage location. %@ is the location name.")
         case .moveTag(let uid, let holder):
             TagHolderMove.confirmationToSpool(uid: uid, holder: holder).message
         }

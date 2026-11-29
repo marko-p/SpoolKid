@@ -1,4 +1,5 @@
 import Testing
+import Foundation
 @testable import SpoolKid
 
 @MainActor
@@ -121,5 +122,14 @@ struct OCRReviewRoutingTests {
         #expect(candidate.filamentName == nil)
         #expect(candidate.netWeightG == nil)
         #expect(candidate.isBedTempInferred == false)
+    }
+}
+
+struct OCRReviewWeightParsingTests {
+    /// Net weight shares the one weight parser: a comma is the decimal, a dot never groups.
+    @Test func netWeightParsesLikeEveryOtherWeight() {
+        #expect(OCRReviewView.normalizedWeight("1.000") == 1)
+        #expect(OCRReviewView.normalizedWeight("1,5") == 1.5)
+        #expect(OCRReviewView.normalizedWeight("") == nil)
     }
 }

@@ -236,7 +236,7 @@ struct DiagnosticsHubView: View {
             do {
                 shareURL = try await DiagnosticCaptureStore.packaged(capture)
             } catch {
-                shareError = "Could not package that scan: \(error.localizedDescription)"
+                shareError = String(localized: "Could not package that scan: \(error.localizedDescription)", comment: "Help Improve SpoolKid error when preparing a label scan to share. %@ is the system's explanation.")
                 packagingID = nil
             }
         }
@@ -247,11 +247,13 @@ struct DiagnosticsHubView: View {
     /// Stated first, before anything is offered. A screen that collects things
     /// has to answer "where does this go?" before it asks for anything, and
     /// the honest answer here is short: nowhere, unless the user sends it.
-    nonisolated static let assurance =
-        "Nothing here is sent automatically and nothing is uploaded. Each capture ends at a Share sheet you drive — you choose what leaves the phone, and when."
+    nonisolated static var assurance: String {
+        String(localized: "Nothing here is sent automatically and nothing is uploaded. Each capture ends at a Share sheet you drive — you choose what leaves the phone, and when.", comment: "Help Improve SpoolKid, first paragraph: the privacy assurance for test captures.")
+    }
 
-    nonisolated static let whereToSend =
-        "To send one: open an issue on the SpoolKid GitHub repository and attach the file the Share sheet gives you. Say what the scale or label actually read, and what SpoolKid made of it."
+    nonisolated static var whereToSend: String {
+        String(localized: "To send one: open an issue on the SpoolKid GitHub repository and attach the file the Share sheet gives you. Say what the scale or label actually read, and what SpoolKid made of it.", comment: "Help Improve SpoolKid, footer: how to send a capture. GitHub is a product name.")
+    }
 
     nonisolated static let issuesURL = URL(string: "https://github.com/marko-p/SpoolKid/issues/new")!
 }

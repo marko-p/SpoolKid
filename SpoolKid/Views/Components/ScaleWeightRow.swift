@@ -63,7 +63,11 @@ struct ScaleWeightRow: View {
             Button {
                 showingSetup = true
             } label: {
-                Label("Set Up a Bluetooth Scale", systemImage: "scalemass")
+                Label {
+                    Text("Set Up a Bluetooth Scale", comment: "Button in a weight row that opens Bluetooth scale setup.")
+                } icon: {
+                    Image(systemName: "scalemass")
+                }
             }
             // Without an explicit style the enclosing Form row swallows the tap:
             // a row holding a TextField and a Button becomes one target, and the
@@ -72,27 +76,27 @@ struct ScaleWeightRow: View {
             .buttonStyle(.borderless)
             Spacer()
             InfoButton(
-                title: "Bluetooth Scale",
-                lines: ["Set one up once and its weight lands here on its own. Also in Settings → Bluetooth Scale."]
+                title: String(localized: "Bluetooth Scale", comment: "Title of the info popover next to the Set Up a Bluetooth Scale button."),
+                lines: [String(localized: "Set one up once and its weight lands here on its own. Also in Settings → Bluetooth Scale.", comment: "Body of the Bluetooth Scale info popover.")]
             )
         }
     }
 
     private var waitingReason: String {
         if scale.hasOptOuts {
-            return "Some of this scale's services are switched off in Diagnostics, so no weight can arrive."
+            return String(localized: "Some of this scale's services are switched off in Diagnostics, so no weight can arrive.", comment: "Why no scale weight is arriving: the user switched off Bluetooth services in Diagnostics.")
         }
         if let message = scale.availability.message {
             return message
         }
         if scale.connected == nil {
-            return "Switch the scale on — SpoolKid reconnects on its own."
+            return String(localized: "Switch the scale on — SpoolKid reconnects on its own.", comment: "Why no scale weight is arriving: the paired scale is not connected.")
         }
         // The scale says nothing about a load that is not changing, so a
         // spool already on the pan when the link came up stays unreported.
         return scale.knowsZero
-            ? "Waiting for the scale. Put the spool on — if it is already on, nudge the pan."
-            : "Take everything off the pan — SpoolKid is learning what this scale calls zero."
+            ? String(localized: "Waiting for the scale. Put the spool on — if it is already on, nudge the pan.", comment: "Shown while the connected scale has not reported a weight yet.")
+            : String(localized: "Take everything off the pan — SpoolKid is learning what this scale calls zero.", comment: "Shown while the app is learning the scale's zero reading; the pan must be empty.")
     }
 
     /// What can be said about the number on the button.
@@ -122,18 +126,18 @@ struct ScaleWeightRow: View {
 
     private static func caption(for status: Status) -> String {
         switch status {
-        case .steady: return "Steady. This is the number on the scale's display."
-        case .moving: return "Still moving — wait for it to settle."
-        case .missed: return "The connection dropped before the scale confirmed this reading, so it may be off. Nudge the pan for a confirmed one."
-        case .emptyPan: return "Pan is empty."
-        case .unsteadyAtRest: return "The scale has not called this steady. If the pan is empty, zero it below."
+        case .steady: return String(localized: "Steady. This is the number on the scale's display.", comment: "Caption under a scale reading the scale reported as steady.")
+        case .moving: return String(localized: "Still moving — wait for it to settle.", comment: "Caption under a scale reading that is still changing.")
+        case .missed: return String(localized: "The connection dropped before the scale confirmed this reading, so it may be off. Nudge the pan for a confirmed one.", comment: "Caption under a scale reading that may be stale because the Bluetooth link dropped.")
+        case .emptyPan: return String(localized: "Pan is empty.", comment: "Caption under a scale reading of zero: nothing is on the pan.")
+        case .unsteadyAtRest: return String(localized: "The scale has not called this steady. If the pan is empty, zero it below.", comment: "Caption under a scale reading the scale never confirmed as steady; \"below\" is the Pan is empty — zero it button.")
         }
     }
 
     @ViewBuilder
     private var pairedRow: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(scale.paired?.name ?? "Scale", systemImage: "scalemass")
+            Label(scale.paired?.name ?? String(localized: "Scale", comment: "Fallback name of the paired Bluetooth scale when it has none."), systemImage: "scalemass")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -142,9 +146,9 @@ struct ScaleWeightRow: View {
                     onUse(reading.grams)
                 } label: {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Use")
+                        Text("Use", comment: "Button label in a weight row that takes the scale's current reading; the weight follows on the right.")
                         Spacer()
-                        Text("\(reading.grams) g")
+                        Text(SpoolWeightMath.formatGrams(Double(reading.grams)))
                             .font(.system(.title2, design: .rounded).weight(.semibold))
                             .monospacedDigit()
                     }
@@ -170,7 +174,11 @@ struct ScaleWeightRow: View {
             // The correction, not a calibration step: the zero is learned by
             // watching, and this is here for the one time that goes wrong.
             if scale.canSetZero {
-                Button("Pan is empty — zero it") { scale.setZeroToCurrentReading() }
+                Button {
+                    scale.setZeroToCurrentReading()
+                } label: {
+                    Text("Pan is empty — zero it", comment: "Button under a scale reading that tells the app the pan is empty, so it learns the scale's zero.")
+                }
                     .font(.subheadline)
                     .buttonStyle(.borderless)
             }

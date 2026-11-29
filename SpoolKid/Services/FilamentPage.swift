@@ -25,35 +25,30 @@ nonisolated struct FilamentSpecRow: Equatable, Sendable {
 /// `nonisolated`: the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`;
 /// these pure rules must stay usable from nonisolated contexts (tests included).
 nonisolated enum FilamentPage {
-    /// The one locale every number on the page is formatted in: a decimal point,
-    /// like the app's weight and diameter text, so the page reads the same on
-    /// every region.
-    private static let decimalPointLocale = Locale(identifier: "en_US_POSIX")
-
     /// The spec rows a filament shows, in the filament form's order. A row is
     /// left out when its field is not visible, or when its value is nil or blank
     /// after trimming. Material, color, density and diameter have no field gate.
-    /// Numbers use a decimal point, like the app's weight and diameter text.
+    /// Numbers use the current locale, like the app's weight and diameter text.
     static func specRows(for filament: Filament, visibleFieldIDs: Set<String>) -> [FilamentSpecRow] {
         let validColors = filament.colors.hexes.compactMap(FilamentColors.normalizedHex)
         let colorText = validColors.isEmpty ? nil : validColors.joined(separator: ", ")
         let rows: [(label: String, gate: String?, value: String?)] = [
-            ("Material", nil, filament.material.nonBlank),
-            ("Color", nil, colorText),
-            ("Density", nil, filament.density.map { "\($0.formatted(.number.locale(decimalPointLocale))) g/cm³" }),
-            ("Diameter", nil, filament.diameter.map { "\($0.formatted(.number.locale(decimalPointLocale))) mm" }),
-            ("TD", "td", filament.transmissionDistance.map(TransmissionDistance.displayText)),
-            ("Extruder Temp", "settings_extruder_temp",
-             filament.settingsExtruderTemp.map { "\($0.formatted(.number.locale(decimalPointLocale))) °C" }),
-            ("Bed Temp", "settings_bed_temp",
-             filament.settingsBedTemp.map { "\($0.formatted(.number.locale(decimalPointLocale))) °C" }),
-            ("Price", "price",
-             filament.price.map { $0.formatted(.number.precision(.fractionLength(2)).locale(decimalPointLocale)) }),
-            ("Net Weight", "weight", filament.weight.map(SpoolUsage.weightText)),
-            ("Default Spool Weight", "spool_weight", filament.spoolWeight.map(SpoolUsage.weightText)),
-            ("Article Number", "article_number", filament.articleNumber.nonBlank),
-            ("Comment", "comment", filament.comment.nonBlank),
-            ("External ID", "external_id", filament.externalId.nonBlank),
+            (String(localized: "Material", comment: "Label of a read-only row on the Filament page."), nil, filament.material.nonBlank),
+            (String(localized: "Color", comment: "Label of a read-only row on the Filament page: the filament's color hex codes."), nil, colorText),
+            (String(localized: "Density", comment: "Label of a read-only row on the Filament page."), nil, filament.density.map { String(localized: "\($0.formatted(.number)) g/cm³", comment: "A filament density. %@ is the number, for example 1.24.") }),
+            (String(localized: "Diameter", comment: "Label of a read-only row on the Filament page."), nil, filament.diameter.map { String(localized: "\($0.formatted(.number)) mm", comment: "A filament diameter in millimetres. %@ is the number, for example 1.75.") }),
+            (String(localized: "TD", comment: "Label of a read-only row on the Filament page. TD abbreviates transmission distance."), "td", filament.transmissionDistance.map(TransmissionDistance.displayText)),
+            (String(localized: "Extruder Temp", comment: "Label of a read-only row on the Filament page: the printing temperature."), "settings_extruder_temp",
+             filament.settingsExtruderTemp.map { String(localized: "\($0.formatted(.number)) °C", comment: "A temperature in degrees Celsius. %@ is the number, for example 215.") }),
+            (String(localized: "Bed Temp", comment: "Label of a read-only row on the Filament page: the heated bed temperature."), "settings_bed_temp",
+             filament.settingsBedTemp.map { String(localized: "\($0.formatted(.number)) °C", comment: "A temperature in degrees Celsius. %@ is the number, for example 215.") }),
+            (String(localized: "Price", comment: "Label of a read-only row on the Filament and Spool pages."), "price",
+             filament.price.map { $0.formatted(.number.precision(.fractionLength(2))) }),
+            (String(localized: "Net Weight", comment: "Label of a read-only row on the Filament page: the filament weight on a full spool."), "weight", filament.weight.map { SpoolUsage.weightText($0) }),
+            (String(localized: "Default Spool Weight", comment: "Label of a read-only row on the Filament page: the weight of the empty spool."), "spool_weight", filament.spoolWeight.map { SpoolUsage.weightText($0) }),
+            (String(localized: "Article Number", comment: "Label of a read-only row on the Filament page: the manufacturer's article number."), "article_number", filament.articleNumber.nonBlank),
+            (String(localized: "Comment", comment: "Label of a read-only row on the Filament, Manufacturer and Spool pages."), "comment", filament.comment.nonBlank),
+            (String(localized: "External ID", comment: "Label of a read-only row on the Manufacturer, Filament and Spool pages: an ID from another system."), "external_id", filament.externalId.nonBlank),
         ]
         var result: [FilamentSpecRow] = []
         for row in rows {
@@ -86,12 +81,12 @@ nonisolated enum FilamentPage {
     /// The Spools section's header: "Spools · 6 · 2.8 kg", without the weight
     /// when no spool states one, and "Spools" when the filament has none shown.
     static func spoolsHeader(_ group: SpoolGroup?) -> String {
-        guard let group else { return "Spools" }
-        var text = "Spools · \(group.spoolCount)"
-        if let remaining = group.remaining {
-            text += " · \(SpoolUsage.weightText(remaining))"
+        guard let group else { return String(localized: "Spools", comment: "Section header on the Filament page when the filament has no spools to show.") }
+        guard let remaining = group.remaining else {
+            return String(localized: "Spools · \(group.spoolCount)", comment: "Section header on the Filament page. %lld is how many spools the filament has.")
         }
-        return text
+        let weight = SpoolUsage.weightText(remaining)
+        return String(localized: "Spools · \(group.spoolCount) · \(weight)", comment: "Section header on the Filament page. %lld is how many spools the filament has, %@ is their remaining weight such as \"2.8 kg\".")
     }
 
     /// The brand, material and diameter, for example "AzureFilm · PETG · 1.75 mm".

@@ -114,7 +114,7 @@ struct VendorFormView: View {
                 saveErrorMessage = nil
             }
         } message: {
-            Text(saveErrorMessage ?? "Unknown error")
+            Text(saveErrorMessage ?? String(localized: "Unknown error", comment: "Alert message when saving failed and no reason is known."))
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -149,7 +149,7 @@ struct VendorFormView: View {
                             finish()
                         } else {
                             saveErrorMessage = SaveNote.failure(
-                                written, otherwise: store.errorMessage ?? "The manufacturer could not be saved."
+                                written, otherwise: store.errorMessage ?? String(localized: "The manufacturer could not be saved.", comment: "Error shown when saving a manufacturer failed and the backend gave no reason.")
                             )
                         }
                     }

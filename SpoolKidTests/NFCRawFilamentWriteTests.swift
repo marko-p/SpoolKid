@@ -90,9 +90,9 @@ struct NFCRawFilamentWriteTests {
         var data = sample()
         data.subtype = "PLA Matte"
 
-        #expect(NFCManager.writtenNote(for: data, format: .elegoo) == "\nCanvas filament: PLA Matte")
-        #expect(NFCManager.writtenNote(for: sample(), format: .elegoo) == "\nCanvas filament: PLA")
-        #expect(NFCManager.writtenNote(for: data, format: .tigerTag) == "")
+        #expect(NFCManager.writtenNote(for: data, format: .elegoo) == .canvas("PLA Matte"))
+        #expect(NFCManager.writtenNote(for: sample(), format: .elegoo) == .canvas("PLA"))
+        #expect(NFCManager.writtenNote(for: data, format: .tigerTag) == .none)
     }
 
     /// The NDEF formats and the ACE write by their own paths.

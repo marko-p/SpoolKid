@@ -45,6 +45,16 @@ struct SpoolUsageTests {
                       (999.6, "1 kg"), (1000, "1 kg"), (2000, "2 kg"), (2800, "2.8 kg"), (4950.4, "5 kg")])
     func weightTextFormats(grams: Double, expected: String) { #expect(SpoolUsage.weightText(grams) == expected) }
 
+    // Ties round half up on the printed binary value, as printf did.
+    @Test(arguments: [(1050.0, "1.1 kg"), (1950.0, "1.9 kg"), (2850.0, "2.9 kg")])
+    func weightTextRoundsTiesAsBefore(grams: Double, expected: String) {
+        #expect(SpoolUsage.weightText(grams, locale: en) == expected)
+    }
+
+    @Test func weightTextUsesTheLocalesDecimalSeparator() {
+        #expect(SpoolUsage.weightText(2800, locale: Locale(identifier: "de_DE")) == "2,8 kg")
+    }
+
     // spokenWeight: what VoiceOver reads, in words.
     @Test(arguments: [(244.2, "244 grams"), (1, "1 gram"), (0, "0 grams"), (-12, "0 grams"),
                       (999.6, "1 kilogram"), (1000, "1 kilogram"), (2000, "2 kilograms"),

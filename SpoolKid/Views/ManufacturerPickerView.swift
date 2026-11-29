@@ -40,7 +40,7 @@ struct ManufacturerPickerView: View {
         )
         List {
             if allowsNone && searchText.isEmpty {
-                row("None", for: .none)
+                row(String(localized: "None", comment: "Row in the manufacturer picker that clears the manufacturer."), for: .none)
                     .accessibilityIdentifier("manufacturerPicker.none")
             }
             if !sections.mine.isEmpty {
@@ -85,7 +85,7 @@ struct ManufacturerPickerView: View {
             text: $searchText,
             isPresented: $isSearchPresented,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Search or type a name"
+            prompt: String(localized: "Search or type a name", comment: "Placeholder of the search field in the manufacturer picker.")
         )
         .autocorrectionDisabled()
         .navigationTitle("Manufacturer")

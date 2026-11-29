@@ -74,9 +74,9 @@ struct SpoolStatusCard: View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    DashboardCardTitle(title: "Spool status", info: DashboardInfo.spoolStatus, introTip: introTip)
+                    DashboardCardTitle(title: String(localized: "Spool status", comment: "Title of the Spool Status card on Home."), info: DashboardInfo.spoolStatus, introTip: introTip)
                     Spacer()
-                    Text("\(total) spool\(total == 1 ? "" : "s")")
+                    Text(SpoolUsage.spoolCountText(total))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 GeometryReader { geo in
@@ -121,14 +121,14 @@ struct TagCoverageCard: View {
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 12) {
-                DashboardCardTitle(title: "Tag coverage", info: DashboardInfo.tagCoverage)
+                DashboardCardTitle(title: String(localized: "Tag coverage", comment: "Title of the Tag Coverage card on Home."), info: DashboardInfo.tagCoverage)
                 HStack(spacing: 4) {
                     NavigationLink(value: SpoolFilter.untagged) {
-                        column(coverage.untagged, "Untagged", coverage.untagged > 0 ? .orange : .secondary)
+                        column(coverage.untagged, String(localized: "Untagged", comment: "Tag Coverage card column label: spools with no NFC tag."), coverage.untagged > 0 ? .orange : .secondary)
                     }
                     .buttonStyle(.plain)
-                    column(coverage.single, "1 tag", .primary)
-                    column(coverage.multi, "2+ tags", .primary)
+                    column(coverage.single, String(localized: "1 tag", comment: "Tag Coverage card column label: spools with exactly one NFC tag."), .primary)
+                    column(coverage.multi, String(localized: "2+ tags", comment: "Tag Coverage card column label: spools with two or more NFC tags."), .primary)
                 }
             }
         }
@@ -150,7 +150,7 @@ struct ReorderSoonCard: View {
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 12) {
-                DashboardCardTitle(title: "Reorder soon", info: DashboardInfo.reorderSoon)
+                DashboardCardTitle(title: String(localized: "Reorder soon", comment: "Title of the Reorder Soon card on Home."), info: DashboardInfo.reorderSoon)
                 if items.isEmpty {
                     Text("Nothing to reorder soon.").font(.subheadline).foregroundStyle(.secondary)
                 } else {
@@ -169,7 +169,7 @@ struct ReorderSoonCard: View {
             FilamentSwatch(colors: item.colors, size: 24)
             Text(item.title).font(.subheadline).lineLimit(1)
             Spacer(minLength: 8)
-            Text(String(format: "%.0f g", item.remainingGrams)).font(.subheadline).foregroundStyle(.secondary)
+            Text(String(localized: "\(item.remainingGrams.formatted(.number.precision(.fractionLength(0)).grouping(.never))) g", comment: "A spool weight in grams. %@ is the whole number, for example 244.")).font(.subheadline).foregroundStyle(.secondary)
             if let days = item.daysOfStock {
                 Text(runwayChipText(days))
                     .font(.caption).padding(.horizontal, 7).padding(.vertical, 2)
@@ -180,40 +180,52 @@ struct ReorderSoonCard: View {
     }
 
     private func runwayChipText(_ days: Double) -> String {
-        days < 14 ? "~\(Int(days.rounded())) d" : "~\(Int((days / 7).rounded())) wk"
+        days < 14
+            ? String(localized: "~\(Int(days.rounded())) d", comment: "Reorder Soon chip: about this many days of stock left. %lld is the number; d abbreviates days.")
+            : String(localized: "~\(Int((days / 7).rounded())) wk", comment: "Reorder Soon chip: about this many weeks of stock left. %lld is the number; wk abbreviates weeks.")
     }
 }
 
-/// Colours — top colour swatches from the active spool inventory; display only.
+/// Colors — a color map with one dot per color in stock (Home links it to the
+/// spool list grouped by Color).
 struct ColorsCard: View {
-    let stats: [ColorStat]
-    let distinctCount: Int
-    private let maxSwatches = 8
+    let islands: [ColorFilterService.ColorIsland]
+    /// Regular width: the map stretches to the height its column gives it.
+    var fillsHeight = false
+    @AppStorage(AppConfig.colorMapIslandBaseDiameterKey) private var islandBaseDiameter: Double = 12
 
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    DashboardCardTitle(title: "Colours", info: DashboardInfo.colours)
+                    DashboardCardTitle(title: String(localized: "Colors", comment: "Title of the Colors card on Home."), info: DashboardInfo.colors)
                     Spacer()
-                    Text("\(distinctCount) in stock").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(islands.count) in stock", comment: "Colors card on Home: how many distinct colors are in stock. %lld is the count; the catalog has plural forms.").font(.subheadline).foregroundStyle(.secondary)
                 }
-                if stats.isEmpty {
-                    Text("No colours yet.").font(.subheadline).foregroundStyle(.secondary)
+                if islands.isEmpty {
+                    Text("No colors yet.").font(.subheadline).foregroundStyle(.secondary)
                 } else {
-                    HStack(spacing: 7) {
-                        ForEach(stats.prefix(maxSwatches)) { stat in
-                            Circle()
-                                .fill(Color(hex: stat.hex) ?? .swatchFallback)
-                                .frame(width: 26, height: 26)
-                                .overlay(Circle().stroke(Color.swatchBorder, lineWidth: 1))
-                        }
-                        if stats.count > maxSwatches {
-                            Text("+\(stats.count - maxSwatches)").font(.caption).foregroundStyle(.secondary)
-                        }
+                    VStack(spacing: 6) {
+                        ColorIslandMap(islands: islands, baseDiameter: islandBaseDiameter)
+                            .modifier(ColorMapSizing(fillsHeight: fillsHeight))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        ColorIslandStrip(islands: islands, baseDiameter: islandBaseDiameter, height: 16)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
+                    .accessibilityHidden(true)
                 }
             }
+        }
+    }
+}
+
+private struct ColorMapSizing: ViewModifier {
+    let fillsHeight: Bool
+    func body(content: Content) -> some View {
+        if fillsHeight {
+            content.frame(minHeight: 240, maxHeight: .infinity)
+        } else {
+            content.aspectRatio(2, contentMode: .fit)
         }
     }
 }
@@ -226,7 +238,7 @@ struct TotalValueCard: View {
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 8) {
-                DashboardCardTitle(title: "Total value", info: info)
+                DashboardCardTitle(title: String(localized: "Total value", comment: "Title of the Total Value card on Home."), info: info)
                 Text(value).font(.title.bold()).minimumScaleFactor(0.6).lineLimit(1)
             }
         }
@@ -244,12 +256,12 @@ struct LocationsCard: View {
                 Label("Locations", systemImage: "mappin.and.ellipse")
                     .font(.headline)
 
-                Text("\(summary.locationCount) \(summary.locationCount == 1 ? "location" : "locations")")
+                Text("\(summary.locationCount) locations")
                     .font(.title2.weight(.semibold))
 
                 Text(summary.unassignedSpoolCount == 0
-                     ? "Every spool has a location"
-                     : "\(summary.unassignedSpoolCount) \(summary.unassignedSpoolCount == 1 ? "spool has" : "spools have") no location")
+                     ? String(localized: "Every spool has a location", comment: "Locations card on Home: no spool is without a location.")
+                     : String(localized: "\(summary.unassignedSpoolCount) spools have no location", comment: "Locations card on Home. %lld is how many spools have no location; the catalog has plural forms (1 spool has no location)."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -269,7 +281,7 @@ struct MaterialStatisticsCard: View {
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 8) {
-                DashboardCardTitle(title: "Material Statistics", info: DashboardInfo.materialStatistics)
+                DashboardCardTitle(title: String(localized: "Material Statistics", comment: "Title of the Material Statistics card on Home."), info: DashboardInfo.materialStatistics)
                 HStack {
                     Text("MATERIAL").frame(maxWidth: .infinity, alignment: .leading)
                     Text("SPOOLS").frame(width: spoolsColumn, alignment: .trailing)
@@ -295,9 +307,9 @@ struct MaterialStatisticsCard: View {
 
     private func row(_ stat: MaterialStat) -> some View {
         HStack {
-            Text(stat.material).frame(maxWidth: .infinity, alignment: .leading)
+            Text(DashboardStatsService.materialDisplayName(stat.material)).frame(maxWidth: .infinity, alignment: .leading)
             Text("\(stat.spoolCount)").frame(width: spoolsColumn, alignment: .trailing)
-            Text(String(format: "%.1f kg", stat.remainingKilograms))
+            Text(String(localized: "\(stat.remainingKilograms.formatted(.number.precision(.fractionLength(1)).grouping(.never))) kg", comment: "A spool weight in kilograms. %@ is the number, for example 2.8."))
                 .frame(width: remainingColumn, alignment: .trailing)
         }
         .font(.body)

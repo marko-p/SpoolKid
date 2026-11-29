@@ -27,16 +27,22 @@ struct ToolheadMismatch: Equatable {
     var printerUsesNeither: Bool { !printerMatchesTag && printerMatchesLibrary != true }
 
     var title: String {
-        libraryMatchesTag == false ? "Tag and Library Don't Match" : "Printer Doesn't Match the Tag"
+        libraryMatchesTag == false
+            ? String(localized: "Tag and Library Don't Match", comment: "Toolhead sheet, header of the section comparing what the printer, the tag and the Library say about a toolhead's filament.")
+            : String(localized: "Printer Doesn't Match the Tag", comment: "Toolhead sheet, header of the section comparing what the printer and the tag say about a toolhead's filament.")
     }
 
     var message: String {
-        if printerMatchesTag { return "The printer is using the tag. The Library spool says otherwise." }
-        if printerMatchesLibrary == true { return "The printer is using the Library spool. The tag says otherwise." }
+        if printerMatchesTag {
+            return String(localized: "The printer is using the tag. The Library spool says otherwise.", comment: "Toolhead sheet, explanation under the mismatch section.")
+        }
+        if printerMatchesLibrary == true {
+            return String(localized: "The printer is using the Library spool. The tag says otherwise.", comment: "Toolhead sheet, explanation under the mismatch section.")
+        }
         switch libraryMatchesTag {
-        case nil: return "The printer isn't using the tag's data."
-        case true?: return "The printer isn't using the tag or the Library spool."
-        case false?: return "The tag, the Library and the printer all differ."
+        case nil: return String(localized: "The printer isn't using the tag's data.", comment: "Toolhead sheet, explanation under the mismatch section.")
+        case true?: return String(localized: "The printer isn't using the tag or the Library spool.", comment: "Toolhead sheet, explanation under the mismatch section.")
+        case false?: return String(localized: "The tag, the Library and the printer all differ.", comment: "Toolhead sheet, explanation under the mismatch section.")
         }
     }
 
@@ -80,11 +86,7 @@ struct FilamentCorrection: Equatable {
     var otherSpools: Int
 
     var note: String? {
-        switch otherSpools {
-        case 0: nil
-        case 1: "Also changes 1 other spool of this filament."
-        default: "Also changes \(otherSpools) other spools of this filament."
-        }
+        otherSpools == 0 ? nil : String(localized: "Also changes \(otherSpools) other spools of this filament.", comment: "Note on the filament form when updating a filament from a tag. %lld is how many other spools share the filament; the catalog has plural forms.")
     }
 
     static func from(tag: ToolheadTagData, spool: Spool, spools: [Spool]) -> FilamentCorrection {

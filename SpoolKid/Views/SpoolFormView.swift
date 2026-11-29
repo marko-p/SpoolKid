@@ -138,6 +138,7 @@ struct SpoolFormView: View {
     @State private var pendingTagWrites = 0
     /// Which reader scans and writes tags here. Never stored.
     @State private var tagReader: TagReader = .iPhone
+    @Environment(\.readerAvailability) private var readers
     /// The reader the scan or write in flight, or the last write, ran on.
     @State private var run = TagReaderRun()
 
@@ -154,6 +155,14 @@ struct SpoolFormView: View {
     enum WeightMode: String, CaseIterable {
         case remaining = "Remaining"
         case used = "Total Used"
+
+        /// The segment's name on screen; the raw value is an identifier.
+        var label: String {
+            switch self {
+            case .remaining: String(localized: "Remaining", comment: "Segment in the spool form's weight mode picker: state the filament still on the spool.")
+            case .used: String(localized: "Total Used", comment: "Segment in the spool form's weight mode picker: state the filament already used.")
+            }
+        }
     }
 
     @State private var weightMode: WeightMode = .remaining
@@ -478,12 +487,15 @@ struct SpoolFormView: View {
     /// frame. Reported 2026-08-24: a full spool weighed at 1238 g on a 238 g
     /// core was entered as Initial 1238 / Empty 238 and stored, faithfully, as
     /// 1238 g of filament.
-    static let initialWeightCaption =
-        "NET — the filament only, with no spool. A full 1 kg spool is 1000, "
-        + "whatever the scale says."
+    static var initialWeightCaption: String {
+        String(localized: "NET — the filament only, with no spool. A full 1 kg spool is 1000, whatever the scale says.",
+               comment: "Explanation of the Initial Filament Weight field in the spool form's info popover. NET means the filament alone, without the spool; keep the word NET, it is paired with GROSS elsewhere.")
+    }
 
-    static let spoolWeightCaption =
-        "The bare spool or cardboard core with no filament on it."
+    static var spoolWeightCaption: String {
+        String(localized: "The bare spool or cardboard core with no filament on it.",
+               comment: "Explanation of the Empty Spool Weight field in the spool form (info popover and Empty Spool editor).")
+    }
 
     /// What a new spool's Initial Filament Weight starts as, first that exists:
     /// the scanned tag's (it describes this physical spool), the chosen
@@ -512,8 +524,8 @@ struct SpoolFormView: View {
     /// "250 g", "1 kg": whole kilograms read as kilograms.
     nonisolated static func presetLabel(_ grams: Double) -> String {
         grams >= 1000 && grams.truncatingRemainder(dividingBy: 1000) == 0
-            ? "\(Int(grams / 1000)) kg"
-            : "\(formatWeight(grams)) g"
+            ? String(localized: "\(Int(grams / 1000)) kg", comment: "Initial weight preset chip in the spool form: whole kilograms. %lld is the number, for example 1.")
+            : String(localized: "\(formatWeight(grams)) g", comment: "A spool weight in grams. %@ is the whole number, for example 244.")
     }
 
     nonisolated static func isPresetSelected(_ grams: Double, field: String) -> Bool {
@@ -551,32 +563,40 @@ struct SpoolFormView: View {
 
     /// Why there is no Remaining/Used choice on this backend.
     nonisolated static func singleWeightModeNote(_ backendName: String) -> String {
-        "\(backendName) works out used weight from the other figures rather than "
-            + "storing it, so remaining weight is the only one to state here."
+        String(localized: "\(backendName) works out used weight from the other figures rather than storing it, so remaining weight is the only one to state here.",
+               comment: "Info popover of the spool form's Weight Status section for a backend that does not store used weight. %@ is the backend name, such as FilaMan.")
     }
 
-    static let measuredWeightCaption =
-        "GROSS — the whole spool on the scale, filament and spool together."
+    static var measuredWeightCaption: String {
+        String(localized: "GROSS — the whole spool on the scale, filament and spool together.",
+               comment: "Explanation of the Measured Weight field in the spool form's info popover. GROSS means spool and filament together; keep the word GROSS, it is paired with NET elsewhere.")
+    }
 
     static func weightModeCaption(_ mode: WeightMode) -> String {
         switch mode {
         case .remaining:
-            return "NET — filament still on the spool."
+            return String(localized: "NET — filament still on the spool.",
+                          comment: "Explanation of the Remaining weight mode in the spool form's info popover. Keep the word NET.")
         case .used:
-            return "NET — filament already printed. Initial Filament Weight minus what is left."
+            return String(localized: "NET — filament already printed. Initial Filament Weight minus what is left.",
+                          comment: "Explanation of the Used weight mode in the spool form's info popover. Keep the word NET; Initial Filament Weight is a field name in the same form.")
         }
     }
 
     /// The one line that stays under a weight field once the long captions
     /// moved into the (i): the frame is invisible in the number, and a full
     /// spool's 1238 g was once entered as filament weight (2026-08-24).
-    static let initialWeightFrame = "NET — filament only"
-    static let measuredWeightFrame = "GROSS — spool and filament"
+    static var initialWeightFrame: String {
+        String(localized: "NET — filament only", comment: "Short caption under the Initial Filament Weight field. Keep the word NET.")
+    }
+    static var measuredWeightFrame: String {
+        String(localized: "GROSS — spool and filament", comment: "Short caption under the Measured Weight field. Keep the word GROSS.")
+    }
 
     static func weightModeFrame(_ mode: WeightMode) -> String {
         switch mode {
-        case .remaining: return "NET — filament left on the spool"
-        case .used: return "NET — filament already printed"
+        case .remaining: return String(localized: "NET — filament left on the spool", comment: "Short caption under the Remaining weight field in the spool form. Keep the word NET.")
+        case .used: return String(localized: "NET — filament already printed", comment: "Short caption under the Used weight field in the spool form. Keep the word NET.")
         }
     }
 
@@ -713,13 +733,15 @@ struct SpoolFormView: View {
     ) -> String? {
         guard let netRemaining, let initial = parseWeight(initialWeight) else { return nil }
         guard netRemaining > initial else { return nil }
-        return "This spool holds more filament than its Initial Filament Weight, so nothing "
-            + "here counts as used. Check that Initial Filament Weight is the filament alone."
+        return String(localized: "This spool holds more filament than its Initial Filament Weight, so nothing here counts as used. Check that Initial Filament Weight is the filament alone.",
+                      comment: "Note shown in the spool form's Used field when the spool weighs more than its initial weight. Initial Filament Weight is a field name in the same form.")
     }
 
     // MARK: - Assigning a measurement's difference
 
-    static let assignDifferenceTitle = "Assign the Difference"
+    static var assignDifferenceTitle: String {
+        String(localized: "Assign the Difference", comment: "Heading above a suggestion in the spool form that turns a scale reading's difference into a field value.")
+    }
 
     /// Scroll target for the Weight Status section. Focusing a numeric field
     /// only guarantees the FIELD is above the keyboard; the suggestion renders
@@ -738,11 +760,13 @@ struct SpoolFormView: View {
         var prompt: String {
             switch self {
             case .setEmptySpoolWeight(let grams):
-                return "That is \(SpoolFormView.formatWeight(grams)) g more than the filament alone. "
-                    + "Use it as the Empty Spool Weight?"
+                let weight = SpoolFormView.formatWeight(grams)
+                return String(localized: "That is \(weight) g more than the filament alone. Use it as the Empty Spool Weight?",
+                              comment: "Suggestion in the spool form after a scale reading. %@ is a number of grams such as 238. Empty Spool Weight is a field name in the same form.")
             case .setUsedFilament(let grams):
-                return "That is \(SpoolFormView.formatWeight(grams)) g less than a full spool. "
-                    + "Record it as filament already used?"
+                let weight = SpoolFormView.formatWeight(grams)
+                return String(localized: "That is \(weight) g less than a full spool. Record it as filament already used?",
+                              comment: "Suggestion in the spool form after a scale reading. %@ is a number of grams such as 120.")
             }
         }
     }
@@ -857,7 +881,7 @@ struct SpoolFormView: View {
                 Spacer()
                 // The first (i) on the form carries the one-time tip.
                 InfoButton(
-                    title: "Properties",
+                    title: String(localized: "Properties", comment: "Title of the info popover next to the Properties section header in the spool form."),
                     lines: [Self.initialWeightCaption, Self.spoolWeightCaption],
                     introTip: hidesFirstRunTips ? nil : InfoButtonTip()
                 )
@@ -953,7 +977,7 @@ struct SpoolFormView: View {
             if availableModes.count > 1 {
                 Picker("Input Mode", selection: $weightMode) {
                     ForEach(availableModes, id: \.self) { mode in
-                        Text(mode.rawValue).tag(mode)
+                        Text(mode.label).tag(mode)
                     }
                 }
                 .pickerStyle(SegmentedPickerStyle())
@@ -961,7 +985,10 @@ struct SpoolFormView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("\(weightMode.rawValue) Weight (g)")
+                    switch weightMode {
+                    case .remaining: Text("Remaining Weight (g)")
+                    case .used: Text("Total Used Weight (g)")
+                    }
                     Spacer()
                     TextField("0", text: $weightInput)
                         .keyboardType(.decimalPad)
@@ -1042,7 +1069,7 @@ struct SpoolFormView: View {
                 // note itself now lives here, in the (i), rather than on
                 // screen.
                 InfoButton(
-                    title: "Weight Status",
+                    title: String(localized: "Weight Status", comment: "Title of the info popover next to the Weight Status section header in the spool form."),
                     lines: (availableModes.count > 1 ? [] : [Self.singleWeightModeNote(store.capabilities.displayName)])
                         + [Self.weightModeCaption(weightMode), Self.measuredWeightCaption]
                 )
@@ -1087,7 +1114,7 @@ struct SpoolFormView: View {
                     Text("Location")
                         .foregroundStyle(.primary)
                     Spacer()
-                    Text(location.isEmpty ? "None" : location)
+                    Text(location.isEmpty ? String(localized: "None", comment: "Spool form location row value when the spool has no location.") : location)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -1214,13 +1241,36 @@ struct SpoolFormView: View {
         }
     }
 
+    /// Whether some reader can scan a tag, or write one, now. A control that
+    /// needs a reader is shown only when one can serve it.
+    private var canScanTag: Bool {
+        TagReaderOption.canServe(purpose: .read, printer: printer, store: store,
+                                 deviceReadsNFC: readers.deviceReadsNFC)
+    }
+    /// Whether a reader can start a scan or a write right now: false on a device
+    /// without NFC while every printer reader is busy or gone. The buttons stay
+    /// (the picker says why) but are disabled and nothing starts.
+    private var scanReady: Bool {
+        TagReaderOption.canStart(selection: tagReader, purpose: .read, printer: printer, store: store,
+                                 deviceReadsNFC: readers.deviceReadsNFC)
+    }
+    private var writeReady: Bool {
+        TagReaderOption.canStart(selection: tagReader,
+                                 purpose: .write(format: TagFormatService.shared.currentFormat),
+                                 printer: printer, store: store, deviceReadsNFC: readers.deviceReadsNFC)
+    }
+    private var canWriteTag: Bool {
+        TagReaderOption.canServe(purpose: .write(format: TagFormatService.shared.currentFormat),
+                                 printer: printer, store: store, deviceReadsNFC: readers.deviceReadsNFC)
+    }
+
     /// Edit Spool's tag section, built from section 0.
     @ViewBuilder
     private var tagUIDSection: some View {
         Section {
             tagRows(section: 0)
 
-            if addsLinks {
+            if addsLinks && canScanTag {
                 TagReaderPicker(selection: $tagReader, purpose: .read)
                 Button {
                     activeTagSection = 0
@@ -1233,8 +1283,8 @@ struct SpoolFormView: View {
                 } label: {
                     Label(
                         isScanningForCardUID
-                            ? (run.progressText ?? "Scanning…")
-                            : "Scan tag to link",
+                            ? (run.progressText ?? String(localized: "Scanning…", comment: "Button title while an NFC scan is running."))
+                            : String(localized: "Scan tag to link", comment: "Button in the spool form's Linked Tags section that scans an NFC tag to link it to the spool."),
                         systemImage: isScanningForCardUID ? "antenna.radiowaves.left.and.right" : "wave.3.right"
                     )
                     .foregroundStyle(isScanningForCardUID ? .orange : .accentColor)
@@ -1243,17 +1293,17 @@ struct SpoolFormView: View {
                 .tagReplacePrompt($linkReplaceRequest) { request in
                     replaceLinkedTag(with: request, section: 0)
                 }
-                .disabled(nfcManager.isScanning || pendingTagWrites > 0)
+                .disabled(nfcManager.isScanning || pendingTagWrites > 0 || !scanReady)
             }
         } header: {
             HStack {
                 Text("Linked Tags")
                 Spacer()
                 // Only where the mode adds links: the footer says why not.
-                if addsLinks {
+                if addsLinks && canScanTag {
                     InfoButton(
-                        title: "Linked Tags",
-                        lines: ["Scan each physical tag to link it to this spool. SpoolKid then recognizes the spool from any of its tags."]
+                        title: String(localized: "Linked Tags", comment: "Title of the info popover next to the Linked Tags section header in the spool form."),
+                        lines: [String(localized: "Scan each physical tag to link it to this spool. SpoolKid then recognizes the spool from any of its tags.", comment: "Info popover of the Linked Tags section in the spool form.")]
                     )
                 }
             }
@@ -1297,19 +1347,22 @@ struct SpoolFormView: View {
     /// control the user taps names the spool it acts on.
     @ViewBuilder
     private var addTagSections: some View {
-        let sectionCount = isSaved ? savedSpools.count : count
+        // With no reader to serve either action the sections would only be empty.
+        let sectionCount = !(canWriteTag || canScanTag) ? 0 : isSaved ? savedSpools.count : count
         ForEach(Array(0..<sectionCount), id: \.self) { index in
             Section {
                 tagRows(section: index)
 
-                TagReaderPicker(selection: $tagReader, purpose: .write(format: TagFormatService.shared.currentFormat))
+                if canWriteTag {
+                    TagReaderPicker(selection: $tagReader, purpose: .write(format: TagFormatService.shared.currentFormat))
+                }
                 if activeTagSection == index, nfcManager.lastWriteSucceeded, pendingTagWrites == 0,
-                   run.offersOtherSide {
+                   run.offersOtherSide, readers.deviceReadsNFC {
                     WriteOtherSideButton { writeOtherSide(section: index) }
                         .disabled(nfcManager.isScanning)
                 }
 
-                ForEach(Self.tagSectionActions(writesLinks: addsLinks), id: \.self) { action in
+                ForEach(Self.tagSectionActions(writesLinks: addsLinks, canWrite: canWriteTag, canScan: canScanTag), id: \.self) { action in
                     tagButton(action, section: index)
                 }
             } header: {
@@ -1370,7 +1423,7 @@ struct SpoolFormView: View {
         .disabled(!Self.canStartTagAction(
             hasFilament: filamentId != nil, isSaving: isSaving,
             isScanning: nfcManager.isScanning, tagWritesPending: pendingTagWrites
-        ))
+        ) || !(action == .write ? writeReady : scanReady))
         .accessibilityLabel(Self.tagButtonAccessibilityLabel(
             action, position: index + 1, savedSpoolID: savedSpoolID(inSection: index),
             isScanning: isScanningHere
@@ -1379,7 +1432,7 @@ struct SpoolFormView: View {
 
     private func buttonTitle(_ action: TagAction, section: Int, isScanningHere: Bool) -> String {
         if isScanningHere {
-            return run.progressText ?? "Scanning…"
+            return run.progressText ?? String(localized: "Scanning…", comment: "Button title while an NFC scan is running.")
         }
         if action == .write, run.isWriting, activeTagSection == section, nfcManager.isScanning,
            let progress = run.progressText {
@@ -1390,7 +1443,12 @@ struct SpoolFormView: View {
 
     /// A link scan on the resolved reader.
     private func startScan() {
-        run = .start(tagReader, purpose: .read, printer: printer, store: store)
+        guard let started = TagReaderRun.starting(tagReader, purpose: .read, printer: printer, store: store,
+                                                  deviceReadsNFC: readers.deviceReadsNFC) else {
+            isScanningForCardUID = false
+            return
+        }
+        run = started
         nfcManager.startScanning(rejectingLocationTags: true, reader: run.reader)
     }
 
@@ -1410,7 +1468,11 @@ struct SpoolFormView: View {
     nonisolated enum TagAction: Hashable {
         case write, link
 
-        var title: String { self == .write ? "Write Tag" : "Link Tag" }
+        var title: String {
+            self == .write
+                ? String(localized: "Write Tag", comment: "Button in the spool form that writes an NFC tag for the spool.")
+                : String(localized: "Link Tag", comment: "Button in the spool form that links an existing NFC tag to the spool.")
+        }
         var systemImage: String { self == .write ? "wave.3.right" : "link" }
     }
 
@@ -1419,6 +1481,8 @@ struct SpoolFormView: View {
     /// a stopped one leaves the user an alert to read, which a write or scan
     /// starting underneath would bury, so they tap again.
     private func tagAction(_ action: TagAction, section: Int) async {
+        // Nothing can read or write now: not even the save starts.
+        guard action == .write ? writeReady : scanReady else { return }
         if !isSaved {
             guard await saveSpools(closesOnSuccess: false) == .complete else { return }
         }
@@ -1603,6 +1667,7 @@ struct SpoolFormView: View {
                     }
                 }
             }
+            .readableContentWidth()
             // The decimal pad has no return key, so this bar is the only way
             // out of it. `focusedNumericField` below is for scrolling, not for
             // dismissal — the bar answers to the keyboard itself.
@@ -1639,7 +1704,9 @@ struct SpoolFormView: View {
                         .disabled(isSaving || run.holdsScreen(isScanning: nfcManager.isScanning))
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaved ? "Saved" : "Save") {
+                    Button(isSaved
+                           ? String(localized: "Saved", comment: "Spool form save button after a successful save.")
+                           : String(localized: "Save", comment: "Spool form save button.")) {
                         Task { await saveSpools(closesOnSuccess: true) }
                     }
                     .disabled(filamentId == nil || isSaved || isSaving || holdsResave)
@@ -1951,11 +2018,14 @@ struct SpoolFormView: View {
     }
 
     private func writeTag(for spool: Spool, replacing: Bool = false, reader: TagReader? = nil) {
+        let write = SpoolTagWrite.spoolWrite(for: spool, store: store)
+        guard let started = reader.map({ TagReaderRun(reader: $0, isWriting: true) })
+            ?? TagReaderRun.starting(tagReader, purpose: .write(format: write.format), printer: printer,
+                                     store: store, deviceReadsNFC: readers.deviceReadsNFC)
+        else { return }
         replacesOnWriteLink = replacing
         writingSpool = spool
-        let write = SpoolTagWrite.spoolWrite(for: spool, store: store)
-        run = reader.map { TagReaderRun(reader: $0, isWriting: true) }
-            ?? .start(tagReader, purpose: .write(format: write.format), printer: printer, store: store)
+        run = started
         nfcManager.writeTag(data: write.data, format: write.format, reader: run.reader)
     }
 
@@ -2106,19 +2176,21 @@ struct SpoolFormView: View {
         let wInput = parseDouble(weightInput)
 
         if let p, p < 0 {
-            formAlert = .invalidInput("Price cannot be negative.")
+            formAlert = .invalidInput(String(localized: "Price cannot be negative.", comment: "Spool form validation alert."))
             return .none
         }
         if let initW, initW < 0 {
-            formAlert = .invalidInput("Initial weight cannot be negative.")
+            formAlert = .invalidInput(String(localized: "Initial weight cannot be negative.", comment: "Spool form validation alert."))
             return .none
         }
         if let spoolW, spoolW < 0 {
-            formAlert = .invalidInput("Empty spool weight cannot be negative.")
+            formAlert = .invalidInput(String(localized: "Empty spool weight cannot be negative.", comment: "Spool form validation alert."))
             return .none
         }
         if let wInput, wInput < 0 {
-            formAlert = .invalidInput("\(weightMode.rawValue) weight cannot be negative.")
+            formAlert = .invalidInput(weightMode == .remaining
+                ? String(localized: "Remaining weight cannot be negative.", comment: "Spool form validation alert for the Remaining weight field.")
+                : String(localized: "Total Used weight cannot be negative.", comment: "Spool form validation alert for the Total Used weight field."))
             return .none
         }
         if Self.refusesNegativeAdjustment(adjustmentPreview) {
@@ -2128,11 +2200,11 @@ struct SpoolFormView: View {
         let measuredW = Self.parseWeight(measuredInput)
         if let measuredW {
             if measuredW < 0 {
-                formAlert = .invalidInput("Measured weight cannot be negative.")
+                formAlert = .invalidInput(String(localized: "Measured weight cannot be negative.", comment: "Spool form validation alert for the scale reading field."))
                 return .none
             }
             if let sW = spoolW, measuredW - sW < 0 {
-                formAlert = .invalidInput("Measured weight cannot be lower than empty spool weight.")
+                formAlert = .invalidInput(String(localized: "Measured weight cannot be lower than empty spool weight.", comment: "Spool form validation alert: the scale reading is below the empty spool weight."))
                 return .none
             }
         }
@@ -2248,7 +2320,7 @@ struct SpoolFormView: View {
                     formAlert = .limitReached(quota.errorDescription ?? "")
                 } else {
                     formAlert = .saveFailed(SaveNote.failure(
-                        written, otherwise: batch?.outcome.failure ?? "The spool could not be saved."
+                        written, otherwise: batch?.outcome.failure ?? String(localized: "The spool could not be saved.", comment: "Error shown when saving a spool failed and the backend gave no reason.")
                     ))
                     holdsResave = SaveNote.holdsResave(after: written, isCreate: true)
                 }
@@ -2320,7 +2392,7 @@ struct SpoolFormView: View {
         let outcome = SaveOutcome.classify(
             didSave: didSave,
             message: store.errorMessage,
-            failureFallback: "The spool could not be saved."
+            failureFallback: String(localized: "The spool could not be saved.", comment: "Error shown when saving a spool failed and the backend gave no reason.")
         )
         if let caveat = outcome.caveat { store.postSaveNotice(caveat, record: recordLabel) }
         return outcome
@@ -2338,12 +2410,14 @@ struct SpoolFormView: View {
         if let spool = spoolToEdit {
             return Self.savedSpoolLabel(id: spool.id, filamentName: selected ?? spool.filament.name)
         }
-        return selected.map { "New spool · \($0)" } ?? "New spool"
+        return selected.map { String(localized: "New spool · \($0)", comment: "Name of a spool that is being added, as shown in a save notice. %@ is the filament name.") }
+            ?? String(localized: "New spool", comment: "Name of a spool that is being added, as shown in a save notice.")
     }
 
     /// What a banner calls a spool that exists: "Spool #12 · PLA Matte".
     nonisolated static func savedSpoolLabel(id: Int, filamentName: String?) -> String {
-        filamentName.map { "Spool #\(id) · \($0)" } ?? "Spool #\(id)"
+        filamentName.map { String(localized: "Spool #\(id) · \($0)", comment: "Name of a spool that exists, in a save notice. %lld is the spool ID, %@ is the filament name.") }
+            ?? String(localized: "Spool #\(id)", comment: "Name of a spool that exists. %lld is the spool ID.")
     }
 
     /// What a banner about one section's tags calls its spool. After an Add save
@@ -2371,18 +2445,19 @@ struct SpoolFormView: View {
             // A UID the shelf still holds is not this spool's to take: one
             // tag, one owner.
             guard store.locationRegistry?.detachTag(uid: uid) ?? true else {
-                store.postSaveNotice(
-                    "The tag was erased, but this iPhone could not release it from its location, so it was not added. Scan it again to retry."
-                        + (store.locationRegistry?.errorMessage.map { " \($0)" } ?? ""),
-                    record: sectionRecordLabel(activeTagSection)
-                )
+                let notice = store.locationRegistry?.errorMessage.map {
+                    String(localized: "The tag was erased, but this iPhone could not release it from its location, so it was not added. Scan it again to retry. \($0)",
+                           comment: "Save notice in the spool form. %@ is the reason the location registry gave.")
+                } ?? String(localized: "The tag was erased, but this iPhone could not release it from its location, so it was not added. Scan it again to retry.",
+                            comment: "Save notice in the spool form when a tag was erased but could not be released from its location.")
+                store.postSaveNotice(notice, record: sectionRecordLabel(activeTagSection))
                 return
             }
             addTag(uid, toSection: activeTagSection)
             saveLinkedTagsNow(section: activeTagSection)
         case .wrongTag:
             store.postSaveNotice(
-                "That was a different tag, so nothing was changed.", record: sectionRecordLabel(activeTagSection)
+                String(localized: "That was a different tag, so nothing was changed.", comment: "Save notice in the spool form after scanning a tag that was not the expected one."), record: sectionRecordLabel(activeTagSection)
             )
         case .failed(let reason):
             store.postSaveNotice(reason, record: sectionRecordLabel(activeTagSection))
@@ -2475,8 +2550,11 @@ struct SpoolFormView: View {
                 // payload before anything else — so the spool would claim a
                 // tag that still reads as a location. Erasing first means a
                 // cancelled or failed clear changes nothing at all.
+                guard let started = TagReaderRun.starting(
+                    tagReader, purpose: .write(format: nil), printer: printer, store: store,
+                    deviceReadsNFC: readers.deviceReadsNFC) else { return }
                 pendingUnlinkUID = uid
-                run = .start(tagReader, purpose: .write(format: nil), printer: printer, store: store)
+                run = started
                 nfcManager.clearTag(expectedUID: uid, reader: run.reader)
             }
             Button("Cancel", role: .cancel) {}
@@ -2520,7 +2598,8 @@ struct SpoolFormView: View {
         var notes = moves.notes
         if !linked {
             notes += moves.released.map {
-                "\($0.uid) was unlinked from \(TagHolderMove.holderPhrase($0.holder)), but could not be linked to this spool."
+                String(localized: "\($0.uid) was unlinked from \(TagHolderMove.holderPhrase($0.holder)), but could not be linked to this spool.",
+                       comment: "Save notice in the spool form. First %@ is a tag ID, second %@ is the former holder, such as a spool or a location.")
             }
         }
         guard let note = SaveOutcome.combinedNote(notes) else { return false }
@@ -2568,7 +2647,7 @@ struct SpoolFormView: View {
         let outcome = SaveOutcome.classify(
             didSave: didSave,
             message: store.errorMessage,
-            failureFallback: "The spool was saved, but its tag mapping was not."
+            failureFallback: String(localized: "The spool was saved, but its tag mapping was not.", comment: "Error shown when a spool was saved but linking its tags failed and the backend gave no reason.")
         )
         guard outcome.didWrite, let note else { return outcome }
         return .savedWithCaveat([outcome.caveat, note].compactMap { $0 }.joined(separator: " "))
@@ -2605,8 +2684,9 @@ struct SpoolFormView: View {
     static func undetachableRemovalNote(removed: [String], undetachable: [String]) -> String? {
         let stuck = removed.filter { undetachable.contains($0) }
         guard !stuck.isEmpty else { return nil }
-        return "The spool was saved, but \(stuck.joined(separator: ", ")) is still mapped to it through "
-            + "FilaMan's own tag binding, which SpoolKid cannot change."
+        let tags = stuck.joined(separator: ", ")
+        return String(localized: "The spool was saved, but \(tags) is still mapped to it through FilaMan's own tag binding, which SpoolKid cannot change.",
+                      comment: "Save notice when the user removed a tag that FilaMan keeps bound to the spool. %@ is one or more tag IDs. FilaMan and SpoolKid are product names.")
     }
 
     /// The `card_uids` list a save writes, or nil when there is nothing to
@@ -2639,8 +2719,11 @@ struct SpoolFormView: View {
     /// Why the section adds nothing, outside Tag Links; nil while it does.
     nonisolated static func linkedTagsFooter(identity: TagIdentityPolicy) -> String? {
         guard !identity.writesLinks else { return nil }
-        let how = identity.mode == .spoolID ? "the spool ID on the tag" : "neither a spool ID nor a tag link"
-        return "SpoolKid identifies spools by \(how), so it adds no tag links. You can still remove one."
+        return identity.mode == .spoolID
+            ? String(localized: "SpoolKid identifies spools by the spool ID on the tag, so it adds no tag links. You can still remove one.",
+                     comment: "Footer of the spool form's Linked Tags section in Spool ID mode.")
+            : String(localized: "SpoolKid identifies spools by neither a spool ID nor a tag link, so it adds no tag links. You can still remove one.",
+                     comment: "Footer of the spool form's Linked Tags section when tag identity is turned off.")
     }
 
     /// Folds a follow-up write's outcome into the primary one and returns the
@@ -2661,13 +2744,16 @@ struct SpoolFormView: View {
     /// "Spool 1" until the spool exists, "Spool #12" after: the number is what
     /// the user will find in the list.
     static func tagSectionTitle(position: Int, savedSpoolID: Int?) -> String {
-        savedSpoolID.map { "Spool #\($0)" } ?? "Spool \(position)"
+        savedSpoolID.map { String(localized: "Spool #\($0)", comment: "Name of a spool that exists. %lld is the spool ID.") }
+            ?? String(localized: "Spool \(position)", comment: "Section title for a spool not yet saved in the Add Spools form. %lld is its position, such as 1.")
     }
 
     /// Write Tag always; Link Tag only where the mode writes links. Outside Tag
     /// Links nothing is linked, so there is nothing for Link Tag to do.
-    nonisolated static func tagSectionActions(writesLinks: Bool) -> [TagAction] {
-        writesLinks ? [.write, .link] : [.write]
+    /// An action whose reader nothing can serve is left out.
+    nonisolated static func tagSectionActions(writesLinks: Bool, canWrite: Bool = true,
+                                              canScan: Bool = true) -> [TagAction] {
+        (canWrite ? [.write] : []) + (writesLinks && canScan ? [.link] : [])
     }
 
     /// The button's spoken name states its spool, so no tag is written or linked
@@ -2677,30 +2763,41 @@ struct SpoolFormView: View {
         _ action: TagAction, position: Int, savedSpoolID: Int?, isScanning: Bool
     ) -> String {
         let spool = tagSectionTitle(position: position, savedSpoolID: savedSpoolID)
-        return isScanning ? "Scanning for \(spool)" : "\(action.title) to \(spool)"
+        if isScanning {
+            return String(localized: "Scanning for \(spool)", comment: "VoiceOver label of a tag button while scanning. %@ is the spool's name, such as Spool #13.")
+        }
+        switch action {
+        case .write: return String(localized: "Write Tag to \(spool)", comment: "VoiceOver label of the Write Tag button. %@ is the spool's name, such as Spool #13.")
+        case .link: return String(localized: "Link Tag to \(spool)", comment: "VoiceOver label of the Link Tag button. %@ is the spool's name, such as Spool #13.")
+        }
     }
 
     /// Why the tag buttons are about to save: they are the first thing tapped.
     /// Outside Tag Links no Link Tag is shown, so the note does not mention linking.
     static func saveFirstNote(count: Int, writesLinks: Bool) -> String {
-        let what = writesLinks ? "Writing or linking a tag" : "Writing a tag"
-        let which = switch count {
-        case ...1: "the spool"
-        case 2: "both spools"
-        default: "all \(count) spools"
+        switch (writesLinks, count) {
+        case (true, ...1): return String(localized: "Writing or linking a tag saves the spool first.", comment: "Note in the Add Spool form: the tag buttons save the spool before they act.")
+        case (true, 2): return String(localized: "Writing or linking a tag saves both spools first.", comment: "Note in the Add Spools form with two spools: the tag buttons save both spools before they act.")
+        case (true, _): return String(localized: "Writing or linking a tag saves all \(count) spools first.", comment: "Note in the Add Spools form. %lld is the number of spools, three or more.")
+        case (false, ...1): return String(localized: "Writing a tag saves the spool first.", comment: "Note in the Add Spool form: the Write Tag button saves the spool before it acts.")
+        case (false, 2): return String(localized: "Writing a tag saves both spools first.", comment: "Note in the Add Spools form with two spools: the Write Tag button saves both spools first.")
+        case (false, _): return String(localized: "Writing a tag saves all \(count) spools first.", comment: "Note in the Add Spools form. %lld is the number of spools, three or more.")
         }
-        return "\(what) saves \(which) first."
     }
 
     /// Plural only for a batch: one spool keeps the title it always had.
     static func formTitle(isEditing: Bool, count: Int) -> String {
-        if isEditing { return "Edit Spool" }
-        return count > 1 ? "Add Spools" : "Add Spool"
+        if isEditing { return String(localized: "Edit Spool", comment: "Title of the spool form when editing an existing spool.") }
+        return count > 1
+            ? String(localized: "Add Spools", comment: "Title of the spool form when adding several spools at once.")
+            : String(localized: "Add Spool", comment: "Title of the spool form when adding one spool.")
     }
 
     /// Done once spools exist: backing out no longer undoes anything, so the
     /// button says so rather than promising to cancel a save that happened.
     static func cancelTitle(isSaved: Bool) -> String {
-        isSaved ? "Done" : "Cancel"
+        isSaved
+            ? String(localized: "Done", comment: "Spool form button after the spools were saved: closes the form.")
+            : String(localized: "Cancel", comment: "Spool form button before saving: closes the form without saving.")
     }
 }

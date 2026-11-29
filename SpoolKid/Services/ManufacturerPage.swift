@@ -41,21 +41,23 @@ nonisolated enum ManufacturerPage {
         let ownedIDs = Set(owned.map(\.id))
         let stocks = SpoolUsage.stock(of: spools.filter { ownedIDs.contains($0.filament.id) }).values
         let spoolCount = stocks.reduce(0) { $0 + $1.spoolCount }
-        var text = "\(filamentCountText(owned.count)) · \(SpoolUsage.spoolCountText(spoolCount))"
+        let filamentsText = filamentCountText(owned.count)
+        let spoolsText = SpoolUsage.spoolCountText(spoolCount)
         let known = stocks.compactMap(\.remaining)
-        if !known.isEmpty {
-            text += " · \(SpoolUsage.weightText(known.reduce(0, +))) left"
+        guard !known.isEmpty else {
+            return String(localized: "\(filamentsText) · \(spoolsText)", comment: "Manufacturer page header. First %@ is a filament count such as \"2 filaments\", second %@ is a spool count such as \"3 spools\".")
         }
-        return text
+        let weight = SpoolUsage.weightText(known.reduce(0, +))
+        return String(localized: "\(filamentsText) · \(spoolsText) · \(weight) left", comment: "Manufacturer page header. First %@ is a filament count such as \"2 filaments\", second %@ is a spool count such as \"3 spools\", third %@ is the remaining weight such as \"1 kg\".")
     }
 
     /// The vendor's spec rows, in the vendor form's order. A row is left out
     /// when its field is not visible, or when its value is nil or blank.
     static func fieldRows(for vendor: Vendor, visibleFieldIDs: Set<String>) -> [FilamentSpecRow] {
         let rows: [(label: String, gate: String, value: String?)] = [
-            ("Comment", "comment", vendor.comment.nonBlank),
-            ("Empty Spool Weight", "empty_spool_weight", vendor.emptySpoolWeight.map(SpoolUsage.weightText)),
-            ("External ID", "external_id", vendor.externalId.nonBlank),
+            (String(localized: "Comment", comment: "Label of a read-only row on the Manufacturer page."), "comment", vendor.comment.nonBlank),
+            (String(localized: "Empty Spool Weight", comment: "Label of a read-only row on the Manufacturer page: the weight of this brand's empty spool."), "empty_spool_weight", vendor.emptySpoolWeight.map { SpoolUsage.weightText($0) }),
+            (String(localized: "External ID", comment: "Label of a read-only row on the Manufacturer, Filament and Spool pages: an ID from another system."), "external_id", vendor.externalId.nonBlank),
         ]
         return rows.compactMap { row in
             guard visibleFieldIDs.contains(row.gate), let value = row.value else { return nil }
@@ -71,7 +73,7 @@ nonisolated enum ManufacturerPage {
 
     /// A filament row's title: its name, else its material, else "Filament".
     static func title(of filament: Filament) -> String {
-        filament.name.nonBlank ?? filament.material.nonBlank ?? "Filament"
+        filament.name.nonBlank ?? filament.material.nonBlank ?? String(localized: "Filament", comment: "Title of a filament row that has neither a name nor a material.")
     }
 
     /// The name a filament sorts by: its name, else its material, else "".
@@ -80,6 +82,6 @@ nonisolated enum ManufacturerPage {
     }
 
     private static func filamentCountText(_ count: Int) -> String {
-        count == 1 ? "1 filament" : "\(count) filaments"
+        String(localized: "\(count) filaments", comment: "Number of filaments. %lld is the count; the catalog has plural forms.")
     }
 }

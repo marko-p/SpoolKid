@@ -34,6 +34,7 @@ final class WeighInfoButtonAccessibilityUITests: XCTestCase {
             "-tag_identity_mode", "tagLinks",
             "-ui_start_spoolman_tab"
         ]
+        app.pinEnglish()
         app.launch()
 
         let weighRow = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Weigh Spools'")).firstMatch

@@ -37,6 +37,7 @@ struct TagsTabView: View {
 
     /// Which reader Scan Tag uses. Never stored.
     @State private var tagReader: TagReader = .iPhone
+    @Environment(\.readerAvailability) private var readers
     /// The reader the scan in flight runs on, fixed when it starts.
     @State private var scanRun = TagReaderRun()
 
@@ -132,7 +133,7 @@ struct TagsTabView: View {
             return .invalidQRCode
         case .ocr(let candidate):
             // Skip OCRReviewView and go directly to ScanResultHubView
-            let tagData = convertCandidateToTagData(candidate)
+            let tagData = ScanResolutionService.tagData(from: candidate)
             let scanResult = ScanResult(
                 cardUID: nil,
                 tagData: tagData,
@@ -148,21 +149,6 @@ struct TagsTabView: View {
         }
     }
     
-    private static func convertCandidateToTagData(_ candidate: OCRParsedCandidate) -> FilamentTagData {
-        return FilamentTagData(
-            name: candidate.filamentName,
-            material: candidate.material ?? "PLA",
-            subtype: candidate.subtype,
-            brand: candidate.brand ?? "Unknown",
-            colorHex: candidate.colorHex ?? "FFFFFF",
-            minNozzleTemp: candidate.minNozzleTemp ?? 200,
-            maxNozzleTemp: candidate.maxNozzleTemp ?? 220,
-            minBedTemp: candidate.minBedTemp ?? 60,
-            maxBedTemp: candidate.maxBedTemp ?? 60,
-            nominalNetWeight: candidate.netWeightG.map { Double($0) }
-        )
-    }
-
     static func smartScannerSelectionTraceEvent(for action: SmartScannerAction) -> SmartScannerTraceEvent {
         switch action {
         case .scanHub(let result):
@@ -278,7 +264,7 @@ struct TagsTabView: View {
                         Image(systemName: "gearshape")
                     }
                     .accessibilityLabel("Settings")
-                    .popoverTip(showsFirstRunTips ? tips.currentTip as? AboutTip : nil, arrowEdge: .top)
+                    .tipPopover(showsFirstRunTips ? tips.currentTip as? AboutTip : nil, arrowEdge: .top)
                 }
             }
             .navigationDestination(isPresented: $showDiagnostics) {
@@ -316,7 +302,7 @@ struct TagsTabView: View {
                                 scanResult = result
                                 navigateToScanHub = true
                             case .invalidQRCode:
-                                nfcManager.alertMessage = "Invalid QR Code format"
+                                nfcManager.alertMessage = String(localized: "Invalid QR Code format", comment: "Alert message on the Tags tab when a scanned QR code is neither a backend label nor a web address.")
                             }
                         },
                         onCancel: {
@@ -388,6 +374,7 @@ struct TagsTabView: View {
                     }
                 }
             }
+            .onChange(of: canWriteTag, initial: true) { retireUnservedTips() }
             .onChange(of: navigateToScanHub) { _, isNavigating in
                 if !isNavigating {
                     WorkflowTraceStore.log(path: "tags", step: "scan-hub.dismissed")
@@ -414,6 +401,7 @@ struct TagsTabView: View {
     @ViewBuilder
     private var contentView: some View {
         List {
+            if canWriteTag {
             Section {
                 // One row, named by whichever backend is active. The two
                 // branches this replaces both pushed SpoolSelectionView and
@@ -434,10 +422,11 @@ struct TagsTabView: View {
                     // Full width, so the popover has no room beside the header
                     // and opens below it, as `arrowEdge: .top` asks.
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .popoverTip(showsFirstRunTips ? tips.currentTip as? WriteTagTip : nil, arrowEdge: .top)
+                    .tipPopover(showsFirstRunTips ? tips.currentTip as? WriteTagTip : nil, arrowEdge: .top)
+            }
             }
 
-            if !recentTagManager.recentTags.isEmpty {
+            if canWriteTag && !recentTagManager.recentTags.isEmpty {
                 Section("Recent Tags") {
                     ForEach(recentTagManager.recentTags) { recent in
                         NavigationLink(destination: WriteTagView(initialData: recent.data, initialFormat: recent.format)) {
@@ -462,7 +451,7 @@ struct TagsTabView: View {
                                     }
                                     HStack {
                                         Text(recent.data.brand)
-                                        Text("•")
+                                        Text(verbatim: "•")
                                         Text(recent.data.material)
                                     }
                                     .font(.caption)
@@ -493,6 +482,7 @@ struct TagsTabView: View {
                 }
             }
         }
+        .readableContentWidth()
         .listStyle(InsetGroupedListStyle())
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: recentTagManager.recentTags.count)
         .floatingBottomBar(alignedToTabBar: false) { scanButtonsView }
@@ -503,7 +493,9 @@ struct TagsTabView: View {
     /// 2026-10-29; large and centred 2026-11-04).
     private var scanButtonsView: some View {
         VStack(spacing: 4) {
-            TagReaderPicker(selection: $tagReader, purpose: .read, floating: true)
+            if canScanTag {
+                TagReaderPicker(selection: $tagReader, purpose: .read, floating: true)
+            }
             if nfcManager.isScanning, let progress = scanRun.progressText {
                 Text(progress).font(.caption).foregroundStyle(.secondary)
             }
@@ -516,22 +508,29 @@ struct TagsTabView: View {
         // 26.5 and none on the owner's device, so the spacing alone keeps
         // them apart; four large ones still fit a 390-pt-wide iPhone 17e.
         HStack(spacing: 8) {
-            BottomBarButton(title: "Scan Label", systemImage: "camera.viewfinder", large: true) {
+            BottomBarButton(title: String(localized: "Scan Label", comment: "Tags tab bottom bar icon button: scan a spool label with the camera."), systemImage: "camera.viewfinder", large: true) {
                 ScanLabelTip().invalidate(reason: .actionPerformed)
                 cameraSheetRoute = .smartScanner
             }
-            .popoverTip(showsFirstRunTips ? tips.currentTip as? ScanLabelTip : nil, arrowEdge: .bottom)
+            .tipPopover(showsFirstRunTips ? tips.currentTip as? ScanLabelTip : nil, arrowEdge: .bottom)
 
             // A plain button since 2026-09-27. Its long-press menu offered
             // "Scan ACE Tag", which opened this same session (audit T3).
-            BottomBarButton(title: "Scan Tag", systemImage: "wave.3.right", prominent: true, large: true) {
+            if canScanTag {
+            BottomBarButton(title: String(localized: "Scan Tag", comment: "Tags tab bottom bar icon button: read an NFC tag."), systemImage: "wave.3.right", prominent: true, large: true) {
                 // Using the feature retires its tip; a tap outside the
                 // popover only hides it, so it came back after every scan.
                 ScanTagTip().invalidate(reason: .actionPerformed)
-                scanRun = .start(tagReader, purpose: .read, printer: printer, store: store)
+                // No usable reader (a device without NFC, printer busy): start nothing.
+                guard let started = TagReaderRun.starting(
+                    tagReader, purpose: .read, printer: printer, store: store,
+                    deviceReadsNFC: readers.deviceReadsNFC) else { return }
+                scanRun = started
                 nfcManager.startScanning(queryingChipDetails: true, reader: scanRun.reader)
             }
-            .disabled(nfcManager.isScanning)
+            .disabled(nfcManager.isScanning || !TagReaderOption.canStart(
+                selection: tagReader, purpose: .read, printer: printer, store: store,
+                deviceReadsNFC: readers.deviceReadsNFC))
             // On the circle, at the top: the name under it makes the button
             // taller than wide.
             .overlay(alignment: .top) {
@@ -544,15 +543,37 @@ struct TagsTabView: View {
             }
             // On a transparent stand-in: anchored on the prominent glass
             // button itself, the popover opened beside it, not above. Hit
-            // testing goes off outside popoverTip: inside it, the tip's
+            // testing goes off outside tipPopover: inside it, the tip's
             // anchor still caught every tap meant for the button.
             .overlay {
                 Color.clear
-                    .popoverTip(showsFirstRunTips ? tips.currentTip as? ScanTagTip : nil, arrowEdge: .bottom)
+                    .tipPopover(showsFirstRunTips ? tips.currentTip as? ScanTagTip : nil, arrowEdge: .bottom)
                     .allowsHitTesting(false)
             }
+            }
         }
-        .padding(.vertical)
+    }
+
+    /// The tips are an ordered group, so one whose control is not on screen
+    /// would hold back every tip after it. On a device without NFC the Scan Tag
+    /// tip ("Hold your iPhone…") never applies. The Write Tag tip is never
+    /// retired here: it only waits while no reader can write, and a printer
+    /// that is still offline at launch must not retire it for good.
+    private func retireUnservedTips() {
+        guard !readers.deviceReadsNFC else { return }
+        ScanTagTip().invalidate(reason: .actionPerformed)
+    }
+
+    /// Scan Tag needs a reader: the device's NFC, or a printer reader on offer.
+    private var canScanTag: Bool {
+        TagReaderOption.canServe(purpose: .read, printer: printer, store: store,
+                                 deviceReadsNFC: readers.deviceReadsNFC)
+    }
+
+    /// The Write Tag section and Recent Tags open the write form, which needs a reader to write with.
+    private var canWriteTag: Bool {
+        TagReaderOption.canServe(purpose: .write(format: nil), printer: printer, store: store,
+                                 deviceReadsNFC: readers.deviceReadsNFC)
     }
     
     // MARK: - Scan pulse animation

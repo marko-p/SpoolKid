@@ -88,7 +88,7 @@ extension SpoolmanDBFilament {
         let parts = [manufacturer, name]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        return parts.isEmpty ? "Unknown" : parts.joined(separator: " ")
+        return parts.isEmpty ? String(localized: "Unknown", comment: "Row title for a catalog filament that has neither a manufacturer nor a name.") : parts.joined(separator: " ")
     }
 
     /// The single detail row beneath the title: material, variant, diameter,
@@ -99,15 +99,15 @@ extension SpoolmanDBFilament {
             parts.append(material)
         }
         parts.append(SubtypeOptionService.derive(from: name))
-        parts.append(String(format: "%.2f mm", diameter))
+        parts.append(String(localized: "\(diameter.formatted(.number.precision(.fractionLength(2)))) mm", comment: "Catalog filament row: diameter. %@ is the number, such as 1.75; mm is millimetres."))
         if let density {
-            parts.append(String(format: "%.2f g/cm³", density))
+            parts.append(String(localized: "\(density.formatted(.number.precision(.fractionLength(2)))) g/cm³", comment: "Catalog filament row: density. %@ is the number, such as 1.24; g/cm³ is grams per cubic centimetre."))
         }
         if let weight {
-            parts.append(String(format: "%.0f g", weight))
+            parts.append(String(localized: "\(weight.formatted(.number.precision(.fractionLength(0)).grouping(.never))) g", comment: "Catalog filament row: net weight. %@ is the number, such as 1000; g is grams."))
         }
         if let spoolWeight {
-            parts.append(String(format: "%.0f g spool", spoolWeight))
+            parts.append(String(localized: "\(spoolWeight.formatted(.number.precision(.fractionLength(0)).grouping(.never))) g spool", comment: "Catalog filament row: the empty spool's weight. %@ is the number, such as 250; g is grams."))
         }
         if let spoolType, !spoolType.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             parts.append(spoolType)
@@ -180,7 +180,7 @@ class SpoolmanDBService: ObservableObject {
         } catch {
             // A closed screen cancels its load: not a failure to show.
             if !error.isCancellation {
-                errorMessage = "Failed to fetch SpoolmanDB filaments: \(error.localizedDescription)"
+                errorMessage = String(localized: "Failed to fetch SpoolmanDB filaments: \(error.localizedDescription)", comment: "Error when loading the SpoolmanDB filament catalog. %@ is the system's explanation. SpoolmanDB is a product name.")
                 logger.error("Error fetching SpoolmanDB: \(error.localizedDescription, privacy: .public)")
             }
         }

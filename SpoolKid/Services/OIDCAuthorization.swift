@@ -82,7 +82,7 @@ nonisolated struct OIDCDiscovery: Decodable, Equatable, Sendable {
         do {
             discovery = try JSONDecoder().decode(OIDCDiscovery.self, from: data)
         } catch {
-            throw .providerError("the discovery document could not be read")
+            throw .providerError(String(localized: "the discovery document could not be read", comment: "Reason shown after 'Sign-in failed:' for Spoolman OIDC sign-in. The discovery document is the provider's configuration file."))
         }
         guard discovery.issuer == config.issuer else {
             throw .issuerMismatch(expected: config.issuer, found: discovery.issuer)
@@ -170,19 +170,19 @@ nonisolated enum OIDCError: Error, Equatable, Sendable {
     var message: String {
         switch self {
         case .invalidConfiguration:
-            return "Enter a valid issuer URL and client ID."
+            return String(localized: "Enter a valid issuer URL and client ID.", comment: "Spoolman sign-in (OpenID Connect) error under the connection form.")
         case let .issuerMismatch(expected, found):
-            return "The provider says its issuer is \(found), not \(expected). Copy the issuer URL exactly, including any trailing slash."
+            return String(localized: "The provider says its issuer is \(found), not \(expected). Copy the issuer URL exactly, including any trailing slash.", comment: "Spoolman sign-in (OpenID Connect) error. First %@ is the issuer the provider reported; second is the one the user typed.")
         case let .providerError(text):
-            return "Sign-in failed: \(text)"
+            return String(localized: "Sign-in failed: \(text)", comment: "Spoolman sign-in (OpenID Connect) error. %@ is the provider's own explanation, shown as it came.")
         case .stateMismatch:
-            return "Sign-in failed: the reply did not match this sign-in. Try again."
+            return String(localized: "Sign-in failed: the reply did not match this sign-in. Try again.", comment: "Spoolman sign-in (OpenID Connect) error.")
         case .missingCode:
-            return "Sign-in failed: the provider sent no authorization code."
+            return String(localized: "Sign-in failed: the provider sent no authorization code.", comment: "Spoolman sign-in (OpenID Connect) error.")
         case .invalidTokenResponse:
-            return "Sign-in failed: the provider's token reply could not be read."
+            return String(localized: "Sign-in failed: the provider's token reply could not be read.", comment: "Spoolman sign-in (OpenID Connect) error.")
         case let .claimRejected(claim):
-            return "Sign-in failed: the provider's ID token has an unexpected \(claim)."
+            return String(localized: "Sign-in failed: the provider's ID token has an unexpected \(claim).", comment: "Spoolman sign-in (OpenID Connect) error. %@ is the name of the token field that was wrong, such as nonce; keep it as it is.")
         case .cancelled:
             return ""
         case let .transient(text):

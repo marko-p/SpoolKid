@@ -17,7 +17,7 @@
 
 import Foundation
 
-struct FilamentTagData: Codable, Identifiable, Sendable {
+nonisolated struct FilamentTagData: Codable, Identifiable, Sendable {
     var id: UUID? = UUID() // Local ID for list identification, not encoded to tag
     var name: String? // Filament Name
     var material: String
@@ -170,13 +170,13 @@ struct FilamentTagData: Codable, Identifiable, Sendable {
         
         var errorDescription: String? {
             switch self {
-            case .emptyMaterial:        return "Material type is required."
-            case .emptyBrand:           return "Brand name is required."
-            case .invalidColorHex:      return "Color hex must be a valid 6-character hex code (e.g. FF0000)."
-            case .nozzleTempInverted:   return "Min nozzle temp cannot be higher than max nozzle temp."
-            case .bedTempInverted:      return "Min bed temp cannot be higher than max bed temp."
-            case .nozzleTempOutOfRange: return "Nozzle temperatures must be between 0 and 500°C."
-            case .bedTempOutOfRange:    return "Bed temperatures must be between 0 and 200°C."
+            case .emptyMaterial:        return String(localized: "Material type is required.", comment: "Write Tag validation error.")
+            case .emptyBrand:           return String(localized: "Brand name is required.", comment: "Write Tag validation error.")
+            case .invalidColorHex:      return String(localized: "Color hex must be a valid 6-character hex code (e.g. FF0000).", comment: "Write Tag validation error. Hex is the color's hexadecimal code.")
+            case .nozzleTempInverted:   return String(localized: "Min nozzle temp cannot be higher than max nozzle temp.", comment: "Write Tag validation error.")
+            case .bedTempInverted:      return String(localized: "Min bed temp cannot be higher than max bed temp.", comment: "Write Tag validation error.")
+            case .nozzleTempOutOfRange: return String(localized: "Nozzle temperatures must be between 0 and 500°C.", comment: "Write Tag validation error. The range is in degrees Celsius.")
+            case .bedTempOutOfRange:    return String(localized: "Bed temperatures must be between 0 and 200°C.", comment: "Write Tag validation error. The range is in degrees Celsius.")
             }
         }
     }
@@ -311,6 +311,20 @@ struct FilamentTagData: Codable, Identifiable, Sendable {
         if copy.minBedTemp > copy.maxBedTemp {
             swap(&copy.minBedTemp, &copy.maxBedTemp)
         }
+        // A measurement no spool can have (a CBOR float of +inf or 1e30) is
+        // unstated: kept, it trapped the integer conversions of every
+        // encoder when the scan was written to a tag or its size estimated.
+        func plausible(_ value: Double?) -> Double? {
+            guard let value, value.isFinite, abs(value) < 1e9 else { return nil }
+            return value
+        }
+        copy.density = plausible(copy.density)
+        copy.diameter = plausible(copy.diameter)
+        copy.transmissionDistance = plausible(copy.transmissionDistance)
+        copy.nominalNetWeight = plausible(copy.nominalNetWeight)
+        copy.actualNetWeight = plausible(copy.actualNetWeight)
+        copy.emptyContainerWeight = plausible(copy.emptyContainerWeight)
+        copy.consumedWeight = plausible(copy.consumedWeight)
         return copy
     }
 }

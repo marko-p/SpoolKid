@@ -20,7 +20,9 @@ nonisolated enum FieldInputType: Sendable, Hashable {
 nonisolated struct FieldDefinition: Sendable, Hashable, Identifiable {
     let id: String
     let apiKey: String?
-    let label: String
+    /// Display label, translated when read. The init takes a literal so the String Catalog extracts it.
+    let labelResource: LocalizedStringResource
+    var label: String { String(localized: labelResource) }
     let section: String
     let inputType: FieldInputType
     let isEssential: Bool
@@ -29,7 +31,7 @@ nonisolated struct FieldDefinition: Sendable, Hashable, Identifiable {
     init(
         id: String,
         apiKey: String?,
-        label: String,
+        label: LocalizedStringResource,
         section: String,
         inputType: FieldInputType,
         isEssential: Bool,
@@ -37,11 +39,23 @@ nonisolated struct FieldDefinition: Sendable, Hashable, Identifiable {
     ) {
         self.id = id
         self.apiKey = apiKey
-        self.label = label
+        self.labelResource = label
         self.section = section
         self.inputType = inputType
         self.isEssential = isEssential
         self.defaultVisible = isEssential ? true : defaultVisible
+    }
+
+    // `LocalizedStringResource` is not Hashable, so identity is by value of the rest plus the translated label.
+    static func == (lhs: FieldDefinition, rhs: FieldDefinition) -> Bool {
+        lhs.id == rhs.id && lhs.apiKey == rhs.apiKey && lhs.label == rhs.label && lhs.section == rhs.section
+            && lhs.inputType == rhs.inputType && lhs.isEssential == rhs.isEssential
+            && lhs.defaultVisible == rhs.defaultVisible
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(section)
     }
 }
 

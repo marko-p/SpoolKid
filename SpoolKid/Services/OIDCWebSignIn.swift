@@ -14,40 +14,24 @@
 //
 
 import AuthenticationServices
-import UIKit
+import SwiftUI
 
 @MainActor
 enum OIDCWebSignIn {
-    /// Shows `url` and returns the URL the provider redirected to.
-    static func present(_ url: URL) async throws(OIDCError) -> URL {
-        let anchor = PresentationAnchor()
-        // The session must stay referenced until it completes; a session
-        // nobody holds can be torn down without ever calling back.
-        let holder = SessionHolder()
-        let result: Result<URL, OIDCError> = await withCheckedContinuation { continuation in
-            let session = ASWebAuthenticationSession(
-                url: url,
-                callback: .customScheme(OIDCConfiguration.callbackScheme)
-            ) { callbackURL, error in
-                if let callbackURL {
-                    continuation.resume(returning: .success(callbackURL))
-                } else {
-                    continuation.resume(returning: .failure(mapError(error ?? OIDCError.cancelled)))
-                }
-            }
-            session.prefersEphemeralWebBrowserSession = false
-            session.presentationContextProvider = anchor
-            holder.session = session
-            if !session.start() {
-                continuation.resume(returning: .failure(.providerError("The sign-in page could not be shown.")))
-            }
+    /// Shows `url` from the calling view's own window and returns the URL
+    /// the provider redirected to. `session` is the view's
+    /// `@Environment(\.webAuthenticationSession)`.
+    static func present(_ url: URL, using session: WebAuthenticationSession) async throws(OIDCError) -> URL {
+        do {
+            return try await session.authenticate(
+                using: url,
+                callback: .customScheme(OIDCConfiguration.callbackScheme),
+                preferredBrowserSession: .shared,
+                additionalHeaderFields: [:]
+            )
+        } catch {
+            throw mapError(error)
         }
-        withExtendedLifetime((anchor, holder)) {}
-        return try result.get()
-    }
-
-    private final class SessionHolder {
-        var session: ASWebAuthenticationSession?
     }
 
     nonisolated static func mapError(_ error: Error) -> OIDCError {
@@ -55,13 +39,14 @@ enum OIDCWebSignIn {
         if let web = error as? ASWebAuthenticationSessionError, web.code == .canceledLogin {
             return .cancelled
         }
-        return .providerError(error.localizedDescription)
-    }
-
-    private final class PresentationAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
-        func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor()
+        // The same cancel can arrive as a bare NSError, or as the task's own
+        // cancellation, depending on which layer reports it.
+        let ns = error as NSError
+        if ns.domain == ASWebAuthenticationSessionErrorDomain,
+           ns.code == ASWebAuthenticationSessionError.canceledLogin.rawValue {
+            return .cancelled
         }
+        if error is CancellationError { return .cancelled }
+        return .providerError(error.localizedDescription)
     }
 }

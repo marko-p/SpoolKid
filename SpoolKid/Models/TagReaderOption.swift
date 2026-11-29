@@ -27,13 +27,27 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
     let disabledReason: String?
     var id: TagReader { reader }
 
-    static let busyNote = "The printer is busy. Tags can be read and written when the print ends."
-    static let iso15693Reason = "This format needs a tag the printer can't write. Use the iPhone."
-    static let snapmakerReason = "Snapmaker tags can't be rewritten."
-    static let unwritableReason = "This tag type can't be written by the printer."
-    static let goneReason = "The RFID reader is no longer available."
-    static let noReportDetail = "No tag read yet"
-    static let reportedByPrinterNote = "Reported by the printer. This tag can't be read through U1 RFID reader."
+    static var busyNote: String {
+        String(localized: "The printer is busy. Tags can be read and written when the print ends.", comment: "Note in the tag reader picker while the printer is printing. The picker chooses the iPhone or a U1 RFID reader.")
+    }
+    static var iso15693Reason: String {
+        String(localized: "This format needs a tag the printer can't write. Use the iPhone.", comment: "Reason an RFID reader cannot write an OpenPrintTag in the tag reader picker. The picker chooses the iPhone or a U1 RFID reader.")
+    }
+    static var snapmakerReason: String {
+        String(localized: "Snapmaker tags can't be rewritten.", comment: "Reason an RFID reader cannot write a Snapmaker tag in the tag reader picker. Snapmaker stays as is.")
+    }
+    static var unwritableReason: String {
+        String(localized: "This tag type can't be written by the printer.", comment: "Reason an RFID reader cannot write this kind of tag in the tag reader picker.")
+    }
+    static var goneReason: String {
+        String(localized: "The RFID reader is no longer available.", comment: "Reason shown when the chosen RFID reader disappeared from the printer.")
+    }
+    static var noReportDetail: String {
+        String(localized: "No tag read yet", comment: "Detail line of an RFID reader in the tag reader picker when the printer has not reported a tag.")
+    }
+    static var reportedByPrinterNote: String {
+        String(localized: "Reported by the printer. This tag can't be read through U1 RFID reader.", comment: "Footer note on the Scan Result screen: the printer reported this tag, it was not read by the phone or a reader. U1 stays as is.")
+    }
 
     /// A tag UID of 4 bytes (8 hex characters) is MIFARE Classic, which the
     /// printer cannot write. `isOfficial` alone never decides it.
@@ -43,12 +57,13 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
     static func options(
         plugin: PrinterTagPlugin, isConnected: Bool, isPrinterBusy: Bool,
         toolheads: [ToolheadState], spoolName: (ToolheadState) -> String?,
-        purpose: TagReaderPurpose
+        purpose: TagReaderPurpose, deviceReadsNFC: Bool
     ) -> [TagReaderOption] {
         guard plugin.isUsable, isConnected else { return [] }
         let iPhone = TagReaderOption(reader: .iPhone, title: "iPhone", detail: nil, disabledReason: nil)
         // Readers count 1 to 4 here; the spool-holder layout belongs to the Printer tab alone.
-        return [iPhone] + toolheads.sorted { $0.index < $1.index }.map {
+        // A device without NFC has no iPhone reader to offer.
+        return (deviceReadsNFC ? [iPhone] : []) + toolheads.sorted { $0.index < $1.index }.map {
             toolheadOption($0, isPrinterBusy: isPrinterBusy, spoolName: spoolName($0), purpose: purpose)
         }
     }
@@ -57,7 +72,7 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
         _ toolhead: ToolheadState, isPrinterBusy: Bool, spoolName: String?, purpose: TagReaderPurpose
     ) -> TagReaderOption {
         let reader = TagReader.toolhead(toolhead.index)
-        let title = "RFID reader \(toolhead.index + 1)"
+        let title = String(localized: "RFID reader \(toolhead.index + 1)", comment: "Name of a U1 RFID reader in the tag reader picker. %lld is the reader number, 1 to 4.")
         // The printer reads a tag when filament is loaded, not when a tag is swapped or
         // stuck on a loaded spool, so "nothing reported" does not mean "no tag": the
         // reader stays selectable and the plugin's own read decides.
@@ -69,13 +84,13 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
         } else if let spoolName {
             detail = spoolName
         } else if unwritable && toolhead.isOfficial {
-            detail = "Snapmaker tag"
+            detail = String(localized: "Snapmaker tag", comment: "Detail line of an RFID reader in the tag reader picker: a genuine Snapmaker spool tag. Snapmaker stays as is.")
         } else if let described = described(toolhead) {
             detail = described
         } else if toolhead.hasData || toolhead.tag != nil {
-            detail = "Tag not in Library"
+            detail = String(localized: "Tag not in Library", comment: "Detail line of an RFID reader in the tag reader picker: the tag is not linked to any spool in the Library.")
         } else {
-            detail = "Blank or unknown tag"
+            detail = String(localized: "Blank or unknown tag", comment: "Detail line of an RFID reader in the tag reader picker: the tag is empty or not recognised.")
         }
         var reason: String?
         if isPrinterBusy {
@@ -114,7 +129,7 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
         }
         switch plugin {
         case .notInstalled, .needsAppUpdate: return true
-        case .notReady(let reason) where reason == PrinterTagPlugin.waitingReason: return false
+        case .waiting: return false
         default: return !toolheads.isEmpty
         }
     }
@@ -131,14 +146,30 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
     }
 
     /// An online printer that never reports toolheads keeps the selection, but
-    /// this routes it to the iPhone: accepted.
+    /// this routes it to the iPhone: accepted (only where the device has NFC).
     /// What an operation must use: the selection only while it is on offer and
     /// selectable, else the iPhone. Covers the loading window, where the
     /// selection is kept but the toolhead is not yet known to be usable.
-    static func reader(for selection: TagReader, in options: [TagReaderOption]) -> TagReader {
+    /// A device without NFC has no iPhone reader to fall back to: nil means no
+    /// reader can run the operation now (every printer reader busy or gone),
+    /// and the caller must not start anything. With NFC it is never nil.
+    static func reader(for selection: TagReader, in options: [TagReaderOption],
+                       deviceReadsNFC: Bool = true) -> TagReader? {
         guard let option = options.first(where: { $0.reader == selection }),
-              option.disabledReason == nil else { return .iPhone }
+              option.disabledReason == nil else {
+            guard !deviceReadsNFC else { return .iPhone }
+            // Only the untouched iPhone default moves to a printer reader; a chosen
+            // reader that went away never lands on another one by surprise.
+            return selection == .iPhone ? defaultReader(in: options, deviceReadsNFC: false) : nil
+        }
         return selection
+    }
+
+    /// Where a device without NFC starts: the first reader it can use, since
+    /// the iPhone default is not one. Nil with NFC, or with no usable reader.
+    static func defaultReader(in options: [TagReaderOption], deviceReadsNFC: Bool) -> TagReader? {
+        guard !deviceReadsNFC else { return nil }
+        return options.first { $0.disabledReason == nil }?.reader
     }
 
     /// Whether the note about a dropped reader no longer applies.
@@ -153,24 +184,48 @@ extension TagReaderOption {
     /// operation read them through here, so they cannot disagree.
     @MainActor
     static func options(printer: PrinterService, store: SpoolDataStore,
-                        purpose: TagReaderPurpose) -> [TagReaderOption] {
+                        purpose: TagReaderPurpose, deviceReadsNFC: Bool = true) -> [TagReaderOption] {
         options(
             plugin: printer.tagPlugin, isConnected: printer.connection == .online,
             isPrinterBusy: printer.activity.blocksWrites,
             toolheads: printer.toolheads,
             spoolName: { ToolheadSpoolMatch.spool(for: $0, printer: printer, store: store)?.listTitle },
-            purpose: purpose)
+            purpose: purpose, deviceReadsNFC: deviceReadsNFC)
+    }
+
+    /// Whether an action of this kind can start now: a reader is usable, so the
+    /// control that starts it is enabled. Always true on a device with NFC.
+    @MainActor
+    static func canStart(selection: TagReader, purpose: TagReaderPurpose, printer: PrinterService,
+                         store: SpoolDataStore, deviceReadsNFC: Bool) -> Bool {
+        reader(for: selection, purpose: purpose, printer: printer, store: store,
+               deviceReadsNFC: deviceReadsNFC) != nil
+    }
+
+    /// Whether some reader can serve an action of this kind now: the device's
+    /// own NFC, or a printer reader on offer. A control that needs a reader is
+    /// shown only when this holds.
+    @MainActor
+    static func canServe(purpose: TagReaderPurpose, printer: PrinterService,
+                         store: SpoolDataStore, deviceReadsNFC: Bool) -> Bool {
+        deviceReadsNFC
+            || !options(printer: printer, store: store, purpose: purpose, deviceReadsNFC: false).isEmpty
     }
 
     /// What an operation must use: the screen's selection only while that
-    /// toolhead is on offer and selectable now, else the iPhone. Every call
+    /// toolhead is on offer and selectable now, else the iPhone (nil on a
+    /// device without NFC when no reader is usable). Every call
     /// that reads or writes a tag passes its selection through here, so
     /// nothing reaches a toolhead by surprise.
     @MainActor
     static func reader(for selection: TagReader, purpose: TagReaderPurpose,
-                       printer: PrinterService, store: SpoolDataStore) -> TagReader {
-        guard selection != .iPhone else { return .iPhone }
-        return reader(for: selection, in: options(printer: printer, store: store, purpose: purpose))
+                       printer: PrinterService, store: SpoolDataStore,
+                       deviceReadsNFC: Bool = true) -> TagReader? {
+        guard selection != .iPhone || !deviceReadsNFC else { return .iPhone }
+        return reader(for: selection,
+                      in: options(printer: printer, store: store, purpose: purpose,
+                                  deviceReadsNFC: deviceReadsNFC),
+                      deviceReadsNFC: deviceReadsNFC)
     }
 }
 
@@ -179,7 +234,9 @@ extension TagReaderOption {
     /// whose own system sheet shows progress.
     nonisolated static func progressText(for reader: TagReader, writing: Bool) -> String? {
         guard case .toolhead(let index) = reader else { return nil }
-        return writing ? "Writing with RFID reader \(index + 1)…" : "Reading from RFID reader \(index + 1)…"
+        return writing
+            ? String(localized: "Writing with RFID reader \(index + 1)…", comment: "Button text while a U1 RFID reader writes a tag. %lld is the reader number, 1 to 4.")
+            : String(localized: "Reading from RFID reader \(index + 1)…", comment: "Button text while a U1 RFID reader reads a tag. %lld is the reader number, 1 to 4.")
     }
 
     /// Whether a finished write may offer the other side: only a filament write
@@ -212,15 +269,18 @@ nonisolated struct TagReaderRun: Equatable, Sendable {
     /// A finished toolhead filament write offers the other side.
     var offersOtherSide: Bool { isWriting && TagReaderOption.offersOtherSide(afterWritingWith: reader) }
 
-    /// The run for an operation on `selection`, resolved against the printer now.
+    /// The run for an operation on `selection`, resolved against the printer
+    /// now; nil when no reader can run it (a device without NFC whose printer
+    /// readers are all busy or gone). The caller starts nothing then.
     @MainActor
-    static func start(_ selection: TagReader, purpose: TagReaderPurpose,
-                      printer: PrinterService, store: SpoolDataStore) -> TagReaderRun {
+    static func starting(_ selection: TagReader, purpose: TagReaderPurpose,
+                         printer: PrinterService, store: SpoolDataStore,
+                         deviceReadsNFC: Bool) -> TagReaderRun? {
         let isWriting: Bool
         if case .write = purpose { isWriting = true } else { isWriting = false }
-        return TagReaderRun(
-            reader: TagReaderOption.reader(for: selection, purpose: purpose, printer: printer, store: store),
-            isWriting: isWriting)
+        return TagReaderOption.reader(for: selection, purpose: purpose, printer: printer, store: store,
+                                      deviceReadsNFC: deviceReadsNFC)
+            .map { TagReaderRun(reader: $0, isWriting: isWriting) }
     }
 
     /// An operation that only the iPhone can do (a location tag).

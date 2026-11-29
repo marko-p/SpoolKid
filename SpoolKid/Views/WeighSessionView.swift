@@ -25,8 +25,10 @@ import TipKit
 
 struct WeighSessionView: View {
     @EnvironmentObject private var store: SpoolDataStore
-    @Environment(\.dismiss) private var dismiss
+    private let leave = PageExit()
     @Environment(\.hidesFirstRunTips) private var hidesFirstRunTips
+    /// Scan is the device's own NFC: without it the button, its tip and its copy are left out.
+    @Environment(\.readerAvailability) private var readers
 
     /// The (i) first, then the bar's icons left to right, one at a time.
     @State private var tips = TipGroup(.ordered) {
@@ -126,14 +128,14 @@ struct WeighSessionView: View {
                     Button {
                         showingScaleSetup = true
                     } label: {
-                        Label("Set Up a Bluetooth Scale", systemImage: "scalemass")
+                        Label(LocalizedStringResource("Set Up a Bluetooth Scale", comment: "Button on Weigh Spools that opens Bluetooth scale setup, shown while no scale is paired."), systemImage: "scalemass")
                     }
                     .buttonStyle(.borderless)
                     Spacer()
                     scaleInfoButton
                 }
             } else {
-                infoToggle("Weigh with a Bluetooth Scale", isOn: $weighWithScale, info: scaleInfoButton)
+                infoToggle(String(localized: "Weigh with a Bluetooth Scale", comment: "Toggle on Weigh Spools: readings come from the paired Bluetooth scale instead of being typed."), isOn: $weighWithScale, info: scaleInfoButton)
             }
         }
     }
@@ -142,7 +144,7 @@ struct WeighSessionView: View {
     /// — which also carries the one-time tip (audit W1).
     private var scaleInfoButton: some View {
         InfoButton(
-            title: "Bluetooth Scale",
+            title: String(localized: "Bluetooth Scale", comment: "Title of the info popover next to the scale row on Weigh Spools."),
             lines: [scaleModeFooter],
             introTip: showsTips ? tips.currentTip as? InfoButtonTip : nil
         )
@@ -150,11 +152,12 @@ struct WeighSessionView: View {
 
     private var scaleModeFooter: String {
         if scale.paired == nil {
-            return "Set a scale up once — here or in Settings → Bluetooth Scale — and its readings fill the weight field on their own."
+            return String(localized: "Set a scale up once — here or in Settings → Bluetooth Scale — and its readings fill the weight field on their own.", comment: "Body of the Bluetooth scale info popover on Weigh Spools when no scale is paired.")
         }
+        let name = scale.paired?.name ?? String(localized: "your scale", comment: "Stands in for the Bluetooth scale's name in a sentence when the scale has no name.")
         return weighWithScale
-            ? "Settled readings from \(scale.paired?.name ?? "your scale") fill the weight field. Save is still yours."
-            : "Weights are typed. Switch this on to take them off \(scale.paired?.name ?? "your scale") instead."
+            ? String(localized: "Settled readings from \(name) fill the weight field. Save is still yours.", comment: "Body of the Bluetooth scale info popover on Weigh Spools while scale mode is on. %@ is the scale's name.")
+            : String(localized: "Weights are typed. Switch this on to take them off \(name) instead.", comment: "Body of the Bluetooth scale info popover on Weigh Spools while scale mode is off. %@ is the scale's name.")
     }
 
     /// Fill the pending weight from a settled reading, in scale mode only.
@@ -183,8 +186,9 @@ struct WeighSessionView: View {
             ? .weight : nil
     }
 
-    static let emptyWeightHint =
-        "typical cores — plastic ≈ 180–250 g, cardboard ≈ 110–160 g; check yours if unsure"
+    static var emptyWeightHint: String {
+        String(localized: "typical cores — plastic ≈ 180–250 g, cardboard ≈ 110–160 g; check yours if unsure", comment: "Hint under the empty spool weight field on Weigh Spools: typical empty-spool weights by material.")
+    }
 
     var body: some View {
         List {
@@ -194,6 +198,9 @@ struct WeighSessionView: View {
             if !session.log.isEmpty { logSection }
             historySection
         }
+        .readableContentWidth()
+        // The wide Library's sidebar would drop an unsaved reading or a failed row.
+        .holdsLibraryDetail(session.pending.map { !$0.weightInput.isEmpty } == true || session.log.contains { !$0.didWrite })
         .onChange(of: scale.reading) { _, new in takeScaleReading(new) }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Weigh Spools")
@@ -206,7 +213,7 @@ struct WeighSessionView: View {
                 Button {
                     finish()
                 } label: {
-                    Label("Back", systemImage: "chevron.backward")
+                    Label(LocalizedStringResource("Back", comment: "Weigh Spools toolbar button that leaves the screen, asking first if a reading is unsaved."), systemImage: "chevron.backward")
                 }
                 .disabled(isSaving)
             }
@@ -253,14 +260,14 @@ struct WeighSessionView: View {
             resolveScannedTag()
         }
         .confirmationDialog(
-            "This reading isn't saved yet",
+            Text("This reading isn't saved yet", comment: "Title of the dialog shown when moving to another spool with auto-save off and a reading on screen."),
             isPresented: Binding(
                 get: { unsavedAdvance != nil },
                 set: { if !$0 { unsavedAdvance = nil } }
             ),
             presenting: unsavedAdvance
         ) { item in
-            Button("Save \(SpoolWeightMath.formatWeight(item.gross)) g and continue") {
+            Button(String(localized: "Save \(SpoolWeightMath.formatGrams(item.gross)) and continue", comment: "Button in the unsaved-reading dialog that saves the reading, then moves on. %@ is the weight such as 1238 g.")) {
                 commitUnsaved(item)
             }
             Button("Discard and continue", role: .destructive) {
@@ -269,10 +276,10 @@ struct WeighSessionView: View {
             }
             Button("Keep weighing", role: .cancel) { focusedField = returnFocus }
         } message: { item in
-            Text("\(item.spoolName) is still on the scale. Saving is off, so moving on now would lose this reading.")
+            Text("\(item.spoolName) is still on the scale. Saving is off, so moving on now would lose this reading.", comment: "Message of the unsaved-reading dialog. %@ is the spool name.")
         }
         .alert(
-            "Unsaved work",
+            Text("Unsaved work", comment: "Title of the alert shown when leaving Weigh Spools would lose unsaved readings."),
             isPresented: Binding(
                 get: { discardPrompt != nil },
                 set: { if !$0 { discardPrompt = nil } }
@@ -284,7 +291,7 @@ struct WeighSessionView: View {
             }
             Button("Discard and close", role: .destructive) {
                 if prompt.clearsPending { session.clearPending() }
-                dismiss()
+                leave()
             }
         } message: { prompt in
             Text(prompt.message)
@@ -296,7 +303,7 @@ struct WeighSessionView: View {
     @ViewBuilder
     private var pendingSection: some View {
         if let pending = session.pending {
-            Section("On the scale") {
+            Section {
                 HStack(spacing: 12) {
                     colorSwatch(colors: pending.colors)
                     VStack(alignment: .leading, spacing: 2) {
@@ -310,7 +317,7 @@ struct WeighSessionView: View {
                         // has drifted the wrong way is obvious while the spool
                         // is still on the scale.
                         if let last = pendingHistory.first {
-                            Text("Last weighed \(Self.lastWeighedSummary(last))")
+                            Text("Last weighed \(Self.lastWeighedSummary(last))", comment: "Line under the spool on Weigh Spools. %@ is the date and weight of its last weighing, such as 12 Nov 2026, 14:03 — 1238 g on the scale.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -318,7 +325,7 @@ struct WeighSessionView: View {
                 }
 
                 HStack {
-                    Text("Weight")
+                    Text("Weight", comment: "Label of the field where the gross weight is typed on Weigh Spools.")
                     Spacer()
                     TextField("0", text: Binding(
                         get: { session.pending?.weightInput ?? "" },
@@ -327,9 +334,9 @@ struct WeighSessionView: View {
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .focused($focusedField, equals: .weight)
-                    Text("g").foregroundStyle(.secondary)
+                    Text(verbatim: "g").foregroundStyle(.secondary)
                 }
-                Text("GROSS — the whole spool on the scale, filament and spool together.")
+                Text("GROSS — the whole spool on the scale, filament and spool together.", comment: "Caption under the weight field on Weigh Spools. Keep the word GROSS.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
@@ -347,10 +354,14 @@ struct WeighSessionView: View {
                 }
 
                 if pending.emptySpoolWeight == nil { emptyWeightPrompt }
+            } header: {
+                Text("On the scale", comment: "Section header on Weigh Spools for the spool currently being weighed.")
             }
         } else {
             Section {
-                Text("Scan a tag or choose a spool to begin.")
+                Text(readers.deviceReadsNFC
+                     ? String(localized: "Scan a tag or choose a spool to begin.", comment: "Placeholder on Weigh Spools while no spool is loaded.")
+                     : String(localized: "Choose a spool to begin.", comment: "Placeholder on Weigh Spools while no spool is loaded, on a device with no NFC reader."))
                     .foregroundStyle(.secondary)
             }
         }
@@ -359,9 +370,9 @@ struct WeighSessionView: View {
     private var autoSaveSection: some View {
         Section {
             infoToggle(
-                "Save automatically",
+                String(localized: "Save automatically", comment: "Toggle on Weigh Spools: save the reading when moving to the next spool."),
                 isOn: $autoSaveOnAdvance,
-                info: InfoButton(title: "Save automatically", lines: [autoSaveExplanation])
+                info: InfoButton(title: String(localized: "Save automatically", comment: "Toggle on Weigh Spools: save the reading when moving to the next spool."), lines: [autoSaveExplanation])
             )
             .disabled(isSaving)
         }
@@ -384,9 +395,14 @@ struct WeighSessionView: View {
     }
 
     private var autoSaveExplanation: String {
-        autoSaveOnAdvance
-            ? "Scan and Choose save the reading on screen before moving to the next spool."
-            : "Readings are saved only when you tap Save. Scan and Choose will ask first."
+        if !readers.deviceReadsNFC {
+            return autoSaveOnAdvance
+                ? String(localized: "Choose saves the reading on screen before moving to the next spool.", comment: "Body of the Save automatically info popover while it is on, on a device with no NFC reader. Choose is a button name.")
+                : String(localized: "Readings are saved only when you tap Save. Choose will ask first.", comment: "Body of the Save automatically info popover while it is off, on a device with no NFC reader. Save and Choose are button names.")
+        }
+        return autoSaveOnAdvance
+            ? String(localized: "Scan and Choose save the reading on screen before moving to the next spool.", comment: "Body of the Save automatically info popover while it is on. Scan and Choose are button names.")
+            : String(localized: "Readings are saved only when you tap Save. Scan and Choose will ask first.", comment: "Body of the Save automatically info popover while it is off. Save, Scan and Choose are button names.")
     }
 
     /// Shown only when the pending spool has no core weight. The hint is never
@@ -398,14 +414,14 @@ struct WeighSessionView: View {
     @ViewBuilder
     private var emptyWeightPrompt: some View {
         HStack {
-            Text("Empty spool weight")
+            Text("Empty spool weight", comment: "Label of the field where a spool's empty weight is typed on Weigh Spools.")
             Spacer()
             TextField("0", text: $emptyWeightInput)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .focused($focusedField, equals: .emptyWeight)
                 .onSubmit { applyEmptyWeight() }
-            Text("g").foregroundStyle(.secondary)
+            Text(verbatim: "g").foregroundStyle(.secondary)
             EmptySpoolPickerButton(
                 accessibilityID: "weigh.emptySpoolPicker",
                 manufacturer: session.pending?.manufacturer
@@ -416,12 +432,12 @@ struct WeighSessionView: View {
         Text(Self.emptyWeightHint)
             .font(.subheadline)
             .foregroundStyle(.secondary)
-        Button("Use this empty weight") { applyEmptyWeight() }
+        Button(LocalizedStringResource("Use this empty weight", comment: "Button on Weigh Spools that applies the typed empty spool weight.")) { applyEmptyWeight() }
             .disabled(SpoolWeightMath.parseWeight(emptyWeightInput) == nil)
     }
 
     private var logSection: some View {
-        Section("Weighed this session") {
+        Section {
             ForEach(session.log) { entry in
                 Button {
                     reopen(entry)
@@ -445,6 +461,8 @@ struct WeighSessionView: View {
                 // mid-write would have its `load` wiped by that same clear.
                 .disabled(isSaving)
             }
+        } header: {
+            Text("Weighed this session", comment: "Section header on Weigh Spools for spools weighed since the screen opened.")
         }
     }
 
@@ -457,7 +475,7 @@ struct WeighSessionView: View {
         let groups = MeasurementRecord.grouped(recentHistory)
         if !groups.isEmpty {
             ForEach(groups, id: \.age) { group in
-                Section(group.age.rawValue) {
+                Section {
                     ForEach(group.records) { record in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -472,6 +490,8 @@ struct WeighSessionView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                } header: {
+                    Text(group.age.title)
                 }
             }
         }
@@ -496,16 +516,18 @@ struct WeighSessionView: View {
     /// carries no net weight (the tara at the time is not recorded), so
     /// leading with a net weight would print a blank for half the rows.
     private static func historyDetail(_ record: MeasurementRecord) -> String {
-        var text = "\(SpoolWeightMath.formatWeight(record.grossWeight)) g on the scale"
-        if let net = record.netWeight {
-            text += " · \(SpoolWeightMath.formatWeight(net)) g remaining"
+        let gross = SpoolWeightMath.formatGrams(record.grossWeight)
+        guard let net = record.netWeight else {
+            return String(localized: "\(gross) on the scale", comment: "Weigh history row detail. %@ is the gross weight read from the scale, such as 1238 g.")
         }
-        return text
+        let remaining = SpoolWeightMath.formatGrams(net)
+        return String(localized: "\(gross) on the scale · \(remaining) remaining", comment: "Weigh history row detail. First %@ is the gross weight read from the scale, second %@ the net filament remaining, such as 1238 g on the scale · 800 g remaining.")
     }
 
     private static func lastWeighedSummary(_ record: MeasurementRecord) -> String {
-        "\(dayFormatter.string(from: record.recordedAt)) — "
-            + "\(SpoolWeightMath.formatWeight(record.grossWeight)) g on the scale"
+        let day = dayFormatter.string(from: record.recordedAt)
+        let gross = SpoolWeightMath.formatGrams(record.grossWeight)
+        return String(localized: "\(day) — \(gross) on the scale", comment: "Date and gross weight of a spool's last weighing. First %@ is a date and time, second %@ the weight such as 1238 g.")
     }
 
     /// A history row can name a spool this session never touched, and one the
@@ -513,7 +535,7 @@ struct WeighSessionView: View {
     private func spoolLabel(_ spoolID: Int) -> String {
         guard let spool = store.spools.first(where: { $0.id == spoolID }),
               let name = spool.filament.name else {
-            return "Spool #\(spoolID)"
+            return String(localized: "Spool #\(spoolID)", comment: "Fallback name of a spool in the weigh history when it has no filament name. %lld is the spool ID.")
         }
         return name
     }
@@ -529,11 +551,11 @@ struct WeighSessionView: View {
     /// the obvious response to a red row here is to tap it and write again,
     /// which on FilaMan files a second measurement for the same reading.
     private static func caption(for entry: WeighSessionState.Entry) -> String {
-        let remaining = "\(SpoolWeightMath.formatWeight(entry.netWeight)) g remaining"
+        let remaining = SpoolWeightMath.formatGrams(entry.netWeight)
         switch entry.outcome {
-        case .saved: return remaining
-        case .savedWithCaveat: return "\(remaining) — saved, with a warning"
-        case .notSaved: return "\(remaining) — not saved"
+        case .saved: return String(localized: "\(remaining) remaining", comment: "Row under a spool weighed this session. %@ is the net weight such as 800 g.")
+        case .savedWithCaveat: return String(localized: "\(remaining) remaining — saved, with a warning", comment: "Row under a spool weighed this session whose save came back with a warning. %@ is the net weight such as 800 g.")
+        case .notSaved: return String(localized: "\(remaining) remaining — not saved", comment: "Row under a spool weighed this session whose save failed. %@ is the net weight such as 800 g.")
         }
     }
 
@@ -551,11 +573,11 @@ struct WeighSessionView: View {
         case .saved:
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
         case .savedWithCaveat:
-            Label("Saved with a warning", systemImage: "exclamationmark.triangle.fill")
+            Label(LocalizedStringResource("Saved with a warning", comment: "VoiceOver label of the icon on a weighed spool whose save came back with a warning."), systemImage: "exclamationmark.triangle.fill")
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.orange)
         case .notSaved:
-            Label("Failed", systemImage: "exclamationmark.triangle.fill")
+            Label(LocalizedStringResource("Failed", comment: "VoiceOver label of the icon on a weighed spool whose save failed."), systemImage: "exclamationmark.triangle.fill")
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.red)
         }
@@ -584,7 +606,7 @@ struct WeighSessionView: View {
             if isSaving {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("Saving…")
+                    Text("Saving…", comment: "Shown on Weigh Spools while a reading is being saved.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -601,37 +623,40 @@ struct WeighSessionView: View {
                     finish()
                 }
                 .disabled(isSaving)
-                .popoverTip(showsTips ? tips.currentTip as? WeighFinishTip : nil, arrowEdge: .bottom)
+                .tipPopover(showsTips ? tips.currentTip as? WeighFinishTip : nil, arrowEdge: .bottom)
                 Spacer(minLength: 0)
                 if !autoSaveOnAdvance {
-                    BottomBarButton(title: "Save", systemImage: "square.and.arrow.down") {
+                    BottomBarButton(title: String(localized: "Save", comment: "Weigh Spools bottom bar icon button (VoiceOver and caption): save the current reading."), systemImage: "square.and.arrow.down") {
                         saveNow()
                     }
                     .disabled(isSaving || !hasReading)
                     .needsServer()
                 }
-                BottomBarButton(title: "Choose", systemImage: "list.bullet") {
+                BottomBarButton(title: String(localized: "Choose", comment: "Weigh Spools bottom bar icon button: pick the next spool from the list."), systemImage: "list.bullet") {
                     WeighChooseTip().invalidate(reason: .actionPerformed)
                     advance(to: .picker)
                 }
                 .disabled(isSaving)
-                .popoverTip(showsTips ? tips.currentTip as? WeighChooseTip : nil, arrowEdge: .bottom)
-                BottomBarButton(title: "Scan", systemImage: "wave.3.right") {
-                    WeighScanTip().invalidate(reason: .actionPerformed)
-                    advance(to: .scan)
+                .tipPopover(showsTips ? tips.currentTip as? WeighChooseTip : nil, arrowEdge: .bottom)
+                if readers.deviceReadsNFC {
+                    BottomBarButton(title: String(localized: "Scan", comment: "Weigh Spools bottom bar icon button: scan the next spool's tag."), systemImage: "wave.3.right") {
+                        WeighScanTip().invalidate(reason: .actionPerformed)
+                        advance(to: .scan)
+                    }
+                    .disabled(isSaving)
+                    .tipPopover(showsTips ? tips.currentTip as? WeighScanTip : nil, arrowEdge: .bottom)
                 }
-                .disabled(isSaving)
-                .popoverTip(showsTips ? tips.currentTip as? WeighScanTip : nil, arrowEdge: .bottom)
             }
         }
-        .padding(.vertical)
     }
 
     /// Names what Finish will actually do. "Done" alone read as "abandon" at
     /// the bench, so the label says when it saves (bench pass 2026-09-04); the
     /// rest is plain "Finish" (owner, 2026-10-30).
     private var finishLabel: String {
-        hasReading ? "Save & Finish" : "Finish"
+        hasReading
+            ? String(localized: "Save & Finish", comment: "Weigh Spools bottom bar icon button when a reading is on screen: saves it and ends the session.")
+            : String(localized: "Finish", comment: "Weigh Spools bottom bar icon button when nothing is on screen: ends the session.")
     }
 
     private var hasReading: Bool {
@@ -686,7 +711,7 @@ struct WeighSessionView: View {
     }
 
     private func spoolName(_ spool: Spool) -> String {
-        spool.filament.name ?? "Spool #\(spool.id)"
+        spool.filament.name ?? String(localized: "Spool #\(spool.id)", comment: "Fallback name of a spool on Weigh Spools when its filament has no name. %lld is the spool ID.")
     }
 
     /// Material · vendor · id — enough to tell two spools of the same filament
@@ -695,7 +720,7 @@ struct WeighSessionView: View {
         var parts: [String] = []
         if let material = spool.filament.material, !material.isEmpty { parts.append(material) }
         if let vendor = spool.filament.vendor?.name, !vendor.isEmpty { parts.append(vendor) }
-        parts.append("Spool #\(spool.id)")
+        parts.append(String(localized: "Spool #\(spool.id)", comment: "Fallback name of a spool on Weigh Spools when its filament has no name. %lld is the spool ID."))
         return parts.joined(separator: " · ")
     }
 
@@ -736,7 +761,7 @@ struct WeighSessionView: View {
         case .blockedNeedsEmptySpoolWeight:
             // Never let a primary button do nothing visible. The prompt is
             // already on screen, but a tap that silently no-ops reads as a bug.
-            unresolvedTagMessage = "Enter this spool's empty weight before moving on."
+            unresolvedTagMessage = String(localized: "Enter this spool's empty weight before moving on.", comment: "Red message on Weigh Spools when moving on is blocked because the spool's empty weight is missing.")
             focusedField = nil
         case .advance:
             unresolvedTagMessage = nil
@@ -813,7 +838,7 @@ struct WeighSessionView: View {
         case .nothingToSave:
             break
         case .blockedNeedsEmptySpoolWeight:
-            unresolvedTagMessage = "Enter this spool's empty weight before moving on."
+            unresolvedTagMessage = String(localized: "Enter this spool's empty weight before moving on.", comment: "Red message on Weigh Spools when moving on is blocked because the spool's empty weight is missing.")
             focusedField = nil
         case .ready(let spoolID, let gross, let net):
             guard let pending = session.pending else { return }
@@ -866,7 +891,7 @@ struct WeighSessionView: View {
         let outcome = SaveOutcome.classify(
             didSave: didWrite,
             message: store.errorMessage,
-            failureFallback: "The spool's weight could not be saved."
+            failureFallback: String(localized: "The spool's weight could not be saved.", comment: "Error shown when saving an adjusted spool weight failed and the backend gave no reason.")
         )
         if let caveat = outcome.caveat {
             store.postSaveNotice(caveat, record: recordLabel(spoolID))
@@ -896,7 +921,7 @@ struct WeighSessionView: View {
             // immediately — this banner is what the user actually sees (R5).
             // A caveat needs no banner of its own: `postSaveNotice` above put
             // it on the ROOT banner, which outlives this screen.
-            unresolvedTagMessage = "Could not save \(spoolName)'s weight — it's marked \"not saved\" below."
+            unresolvedTagMessage = String(localized: "Could not save \(spoolName)'s weight — it's marked \"not saved\" below.", comment: "Red message on Weigh Spools after a save failed. %@ is the spool name; \"not saved\" is the caption on its row below.")
         }
         return outcome.didWrite
     }
@@ -910,9 +935,9 @@ struct WeighSessionView: View {
     /// `SpoolFormView.recordLabel`.
     private func recordLabel(_ spoolID: Int) -> String {
         guard let name = store.spools.first(where: { $0.id == spoolID })?.filament.name else {
-            return "Spool #\(spoolID)"
+            return String(localized: "Spool #\(spoolID)", comment: "Fallback name of a spool on Weigh Spools when its filament has no name. %lld is the spool ID.")
         }
-        return "Spool #\(spoolID) · \(name)"
+        return String(localized: "Spool #\(spoolID) · \(name)", comment: "Record name in a save notice: the spool's ID, then its filament name. %lld is the spool ID, %@ the filament name.")
     }
 
     /// The same resolver every other scan surface uses. Both of its collaborators
@@ -982,9 +1007,9 @@ struct WeighSessionView: View {
                 load(spool)
             case .filamentTag(let filament):
                 // Spec 4: the tag names a filament type, not one spool.
-                unresolvedTagMessage = "That tag identifies the filament \(filament.listTitle), not a spool. Choose a spool from the list instead."
+                unresolvedTagMessage = String(localized: "That tag identifies the filament \(filament.listTitle), not a spool. Choose a spool from the list instead.", comment: "Red message on Weigh Spools after scanning a filament tag. %@ is the filament name.")
             case .matchResults, .unknownTag, .noMatch, .needsWebChallenge, .parsedWebData, .spoolIDMismatch, .backendLabelProblem:
-                unresolvedTagMessage = "That tag is not mapped to a spool. Choose it from the list instead."
+                unresolvedTagMessage = String(localized: "That tag is not mapped to a spool. Choose it from the list instead.", comment: "Red message on Weigh Spools after scanning a tag that belongs to no spool.")
             }
         }
     }
@@ -1047,17 +1072,15 @@ struct WeighSessionView: View {
         var reasons: [String] = []
         if pendingIsUnsaveable {
             reasons.append(
-                "This spool has no empty spool weight yet, so its reading cannot be saved."
+                String(localized: "This spool has no empty spool weight yet, so its reading cannot be saved.", comment: "Part of the Unsaved work alert on Weigh Spools.")
             )
         }
         let failed = session.log.filter { !$0.didWrite }.count
-        if failed == 1 {
-            reasons.append("One weighed spool could not be saved. Closing loses that record.")
-        } else if failed > 1 {
-            reasons.append("\(failed) weighed spools could not be saved. Closing loses those records.")
+        if failed > 0 {
+            reasons.append(String(localized: "\(failed) weighed spools could not be saved. Closing loses those records.", comment: "Part of the Unsaved work alert on Weigh Spools. %lld is how many weighed spools failed to save; the catalog has plural forms."))
         }
         guard !reasons.isEmpty else {
-            dismiss()
+            leave()
             return
         }
         discardPrompt = DiscardPrompt(

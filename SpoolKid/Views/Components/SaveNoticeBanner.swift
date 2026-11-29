@@ -34,7 +34,9 @@ struct SaveNoticeBanner: View {
     let onDismiss: () -> Void
 
     private var headline: String {
-        notice.entries.count == 1 ? "Saved without one change" : "Saved without some changes"
+        notice.entries.count == 1
+            ? String(localized: "Saved without one change", comment: "Banner headline when a save succeeded but one of its changes was not applied. The reasons are listed below it.")
+            : String(localized: "Saved without some changes", comment: "Banner headline when a save succeeded but several of its changes were not applied. The reasons are listed below it.")
     }
 
     var body: some View {

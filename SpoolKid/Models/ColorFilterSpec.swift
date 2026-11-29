@@ -30,15 +30,15 @@ nonisolated enum ColorHarmony: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .single: return "Single"
-        case .analogous: return "Analogous"
-        case .complementary: return "Complementary"
-        case .splitComplementary: return "Split Complementary"
-        case .triad: return "Triad"
-        case .square: return "Square"
-        case .compound: return "Compound"
-        case .shades: return "Shades"
-        case .monochromatic: return "Monochromatic"
+        case .single: return String(localized: "Single", comment: "Color harmony mode name in the color filter (one color).")
+        case .analogous: return String(localized: "Analogous", comment: "Color harmony mode name in the color filter (neighboring colors).")
+        case .complementary: return String(localized: "Complementary", comment: "Color harmony mode name in the color filter (the opposite color).")
+        case .splitComplementary: return String(localized: "Split Complementary", comment: "Color harmony mode name in the color filter (two colors beside the opposite).")
+        case .triad: return String(localized: "Triad", comment: "Color harmony mode name in the color filter (three evenly spaced colors).")
+        case .square: return String(localized: "Square", comment: "Color harmony mode name in the color filter (four evenly spaced colors).")
+        case .compound: return String(localized: "Compound", comment: "Color harmony mode name in the color filter (a color, its complement and two neighbors).")
+        case .shades: return String(localized: "Shades", comment: "Color harmony mode name in the color filter (darker and lighter of one hue).")
+        case .monochromatic: return String(localized: "Monochromatic", comment: "Color harmony mode name in the color filter (one hue in all lightnesses).")
         }
     }
 

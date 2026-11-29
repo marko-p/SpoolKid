@@ -38,7 +38,11 @@ struct NewSpoolFilamentSelectionView: View {
     }
 
     var body: some View {
-        HarmonizedSearchList(title: "Choose Filament", searchText: $searchText, prompt: "Search filaments") {
+        HarmonizedSearchList(
+            title: String(localized: "Choose Filament", comment: "Title of the picker for the filament of a new spool."),
+            searchText: $searchText,
+            prompt: String(localized: "Search filaments", comment: "Placeholder of the search field in the new-spool filament picker.")
+        ) {
             Section("Filament Candidates") {
                 catalogueStatusRow
                 ForEach(filteredCandidates) { candidate in
@@ -145,9 +149,9 @@ struct NewSpoolFilamentSelectionView: View {
     private func sourceLabel(for candidate: ScanResolutionService.NewSpoolSource) -> String {
         switch candidate {
         case .local:
-            return "From My Filaments"
+            return String(localized: "From My Filaments", comment: "Source label of a filament choice that is already in the user's library, in the new-spool filament picker.")
         case .spoolmanDB:
-            return "From \(catalogName) (will import first)"
+            return String(localized: "From \(catalogName) (will import first)", comment: "Source label of a catalogue filament in the new-spool filament picker. %@ is the catalogue name, such as SpoolmanDB; the filament is added to the library when chosen.")
         }
     }
 

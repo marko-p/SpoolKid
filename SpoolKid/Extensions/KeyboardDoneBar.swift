@@ -38,39 +38,76 @@ extension View {
     /// that track focus for their own reasons (`SpoolFormView` scrolls to the
     /// weight section) still do — the two concerns are simply not the same one.
     ///
-    /// **Built as a `safeAreaInset`, NOT `ToolbarItemGroup(placement: .keyboard)`.**
-    /// The toolbar form is the documented one and was tried first; it was
-    /// verified on the simulator to render nothing at all in `SpoolFormView` —
-    /// inside a `NavigationStack`, inside a sheet, which is exactly where it is
-    /// supposed to work. SwiftUI insets the bottom safe area for the keyboard,
-    /// so an inset bar rides above it wherever the view is presented, with no
-    /// toolbar host to depend on.
+    /// **NOT `ToolbarItemGroup(placement: .keyboard)`.** The toolbar form is
+    /// the documented one and was tried first; it was verified on the
+    /// simulator to render nothing at all in `SpoolFormView` — inside a
+    /// `NavigationStack`, inside a sheet, which is exactly where it is
+    /// supposed to work.
+    ///
+    /// **Placed from the keyboard's own frame, NOT from the keyboard safe
+    /// area** (issue #27). A screen that comes back while the keyboard is
+    /// reappearing — focus the Library search, open a filament, go back — is
+    /// never given the keyboard safe area by SwiftUI, so a bar inset there sat
+    /// at the bottom of the screen, behind the keyboard (logged at y 745 of
+    /// 874, against 493 before the push). The keyboard notification's end
+    /// frame is right in either case.
     func keyboardDoneBar() -> some View {
         modifier(KeyboardDoneBarModifier())
     }
 }
 
 private struct KeyboardDoneBarModifier: ViewModifier {
-    @State private var isKeyboardVisible = false
+    /// The keyboard's top edge in window coordinates, while one is on screen.
+    @State private var keyboardTop: CGFloat?
 
     func body(content: Content) -> some View {
         content
+            // An invisible copy reserves the bar's height, so the screen's
+            // last rows can still scroll clear of it.
             .safeAreaInset(edge: .bottom) {
-                if isKeyboardVisible {
-                    KeyboardDoneBar().transition(.opacity)
+                if keyboardTop != nil {
+                    KeyboardDoneBar().hidden().accessibilityHidden(true)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: isKeyboardVisible)
+            // The overlay ignores the keyboard safe area, so its bottom is the
+            // same whether SwiftUI avoided the keyboard or not, and the bar
+            // rises by exactly the part of it the keyboard covers.
+            .overlay {
+                GeometryReader { proxy in
+                    if let keyboardTop {
+                        KeyboardDoneBar()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .padding(.bottom, max(0, proxy.frame(in: .global).maxY - keyboardTop))
+                            .transition(.opacity)
+                    }
+                }
+                .ignoresSafeArea(.keyboard)
+            }
+            .animation(.easeInOut(duration: 0.2), value: keyboardTop)
             .onReceive(
-                NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
-            ) { _ in
-                isKeyboardVisible = true
+                NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
+            ) { note in
+                keyboardTop = Self.keyboardTop(in: note)
             }
             .onReceive(
                 NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)
             ) { _ in
-                isKeyboardVisible = false
+                keyboardTop = nil
             }
+    }
+
+    /// The keyboard's end frame is in screen coordinates; `.global` is the
+    /// window's, which differ in an iPad window that does not fill the screen.
+    /// The key window is the one holding the field the keyboard serves.
+    private static func keyboardTop(in note: Notification) -> CGFloat? {
+        guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let window = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .flatMap(\.windows)
+                .first(where: \.isKeyWindow)
+        else { return nil }
+        let top = window.convert(end, from: window.screen.coordinateSpace).minY
+        return top < window.bounds.maxY ? top : nil
     }
 }
 

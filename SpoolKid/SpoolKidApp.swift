@@ -22,6 +22,11 @@ private let logger = Logger(subsystem: "com.spoolkid", category: "SpoolKidApp")
 
 @main
 struct SpoolKidApp: App {
+    #if DEBUG
+    /// UI tests start with every TipKit tip unseen (`IPadLibraryUITests`).
+    private static let uiFreshTipsArgument = "-ui_fresh_tips"
+    #endif
+
     private let modelContainer: ModelContainer
 
     init() {
@@ -102,6 +107,13 @@ struct SpoolKidApp: App {
         // once the active backend's tag stores are known.
         TagIdentityMigration.persistFreshInstallIfNeeded()
 
+        // UI tests: every tip unseen, whatever earlier runs closed. Before
+        // `configure`, which TipKit requires of a reset. Debug builds only.
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(Self.uiFreshTipsArgument) {
+            try? Tips.resetDatastore()
+        }
+        #endif
         try? Tips.configure([
             .displayFrequency(.immediate)
         ])

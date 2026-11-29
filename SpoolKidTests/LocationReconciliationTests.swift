@@ -59,13 +59,13 @@ struct LocationReconciliationTests {
 
     @Test func inSyncHasNothingToSay() {
         #expect(LocationReconciliation.banner(
-            state: .inSync, locationName: "Shelf A", storageNoun: "Spoolman"
+            state: .inSync, locationName: "Shelf A", storage: .server("Spoolman")
         ) == nil)
     }
 
     @Test func pendingExplainsWhereTheLocationLives() {
         let banner = LocationReconciliation.banner(
-            state: .pendingOnDevice, locationName: "Shelf D", storageNoun: "Spoolman"
+            state: .pendingOnDevice, locationName: "Shelf D", storage: .server("Spoolman")
         )
 
         #expect(banner?.title == "Saved on this device")
@@ -74,7 +74,7 @@ struct LocationReconciliationTests {
 
     @Test func missingNamesTheHazardWithoutClaimingADeletion() {
         let banner = LocationReconciliation.banner(
-            state: .missingFromBackend, locationName: "Shelf A", storageNoun: "Spoolman"
+            state: .missingFromBackend, locationName: "Shelf A", storage: .server("Spoolman")
         )
 
         #expect(banner?.title == "No spools are in Shelf A")
@@ -86,7 +86,7 @@ struct LocationReconciliationTests {
 
     @Test func missingReadsCorrectlyForTheOnDeviceLibrary() {
         let banner = LocationReconciliation.banner(
-            state: .missingFromBackend, locationName: "Shelf A", storageNoun: "your library"
+            state: .missingFromBackend, locationName: "Shelf A", storage: .onDevice
         )
 
         #expect(banner?.message.contains("isn't listed in your library.") == true)

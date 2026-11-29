@@ -38,6 +38,8 @@ nonisolated struct MigrationLocalSpool {
     let localId: Int
     let filamentLocalId: Int
     let filamentKey: FilamentMatchKey
+    /// What the review list shows: the filament's own names and sizes. Nil falls back to the key's text.
+    var displayLabel: String? = nil
 }
 
 /// Normalized comparison key for filaments. Strings are trimmed + lowercased;
@@ -217,7 +219,7 @@ enum MigrationPlanner {
             let candidates = servers.filter { FilamentMatchKey($0.filament) == local.filamentKey }
             return MigrationItem(
                 localId: local.localId,
-                label: local.filamentKey.label,
+                label: local.displayLabel ?? local.filamentKey.label,
                 candidates: candidates,
                 resolution: candidates.isEmpty ? .create : .reuse(serverId: candidates[0].id)
             )
@@ -231,16 +233,28 @@ enum MigrationPlanner {
         let manufacturer = local.vendorLocalId.flatMap { id in
             localVendors.first { $0.localId == id }?.name
         }
+        return displayLabel(
+            manufacturer: manufacturer, name: local.name, material: local.material,
+            diameter: local.diameter, weight: local.weight, fallbackID: local.localId
+        )
+    }
+
+    /// The review list's label for a filament: original-case names and locale-formatted sizes.
+    /// The match key keeps its own lowercased, POSIX buckets.
+    static func displayLabel(
+        manufacturer: String?, name: String?, material: String?,
+        diameter: Double?, weight: Double?, fallbackID: Int? = nil
+    ) -> String {
         let parts: [String] = [
             manufacturer,
-            local.name,
-            local.material,
-            local.diameter.map { String(format: "%.2f mm", $0) },
-            local.weight.map { String(format: "%.0f g", $0) }
+            name,
+            material,
+            diameter.map { String(localized: "\($0.formatted(.number.precision(.fractionLength(2)))) mm", comment: "Migration list: a filament's diameter. %@ is the number, such as 1.75. mm is the unit millimetres.") },
+            weight.map { String(localized: "\($0.formatted(.number.precision(.fractionLength(0)).grouping(.never))) g", comment: "Migration list: a filament's net weight. %@ is the number, such as 1000. g is the unit grams.") }
         ].compactMap { value in
             guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
             return value
         }
-        return parts.isEmpty ? "Filament #\(local.localId)" : parts.joined(separator: " · ")
+        return parts.isEmpty ? String(localized: "Filament #\(fallbackID ?? 0)", comment: "Migration list: name for a filament that has no name, material or sizes. %lld is its number on this iPhone.") : parts.joined(separator: " · ")
     }
 }

@@ -63,7 +63,7 @@ extension PrinterTagSession {
         case .success(let read):
             let memory = memory(of: read)
             let pages = TagDump.hexPages(from: memory)
-            guard !pages.isEmpty else { return .failure(.badRequest("Nothing could be read from this tag.")) }
+            guard !pages.isEmpty else { return .failure(.badRequest(String(localized: "Nothing could be read from this tag.", comment: "Message when reading every page of a tag through a U1 RFID reader returned nothing."))) }
             return .success(TagDump(
                 capturedAt: Date(),
                 uid: hardwareUID(of: read),
@@ -119,7 +119,7 @@ extension PrinterTagSession {
                     let result = finish(ScanResult(cardUID: uid, tagData: nil, format: nil,
                                                    locationTag: location, tagSnapshot: snapshot))
                     return rejectingLocationTags
-                        ? .refused(message: "This tag labels \(location.name).", result: result)
+                        ? .refused(message: String(localized: "This tag labels \(location.name).", comment: "Message when a location tag was read where a spool tag was expected. %@ is the location's name."), result: result)
                         : .result(result)
                 }
             }

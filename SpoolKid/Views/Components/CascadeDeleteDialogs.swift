@@ -32,7 +32,7 @@ struct CascadeDeleteDialogs: ViewModifier {
     let confirmActionTitle: String
     /// "Manufacturer Has Filaments" / "Filament Has Spools".
     let dependentsTitle: String
-    let storageNoun: String
+    let storage: StoragePlace
     let confirmBeforeDelete: Bool
     /// Runs the delete. `cascade` is true when the dependents go too.
     let perform: (_ cascade: Bool) -> Void
@@ -47,7 +47,7 @@ struct CascadeDeleteDialogs: ViewModifier {
                 Button(confirmActionTitle, role: .destructive) { advance() }
                 Button("Cancel", role: .cancel) { step = nil }
             } message: {
-                Text("\(subject) will be permanently deleted from \(storageNoun).")
+                Text(Self.plainConfirmMessage(subject: subject, storage: storage))
             }
             .confirmationDialog(
                 dependentsTitle,
@@ -70,7 +70,7 @@ struct CascadeDeleteDialogs: ViewModifier {
                 Button("Cancel", role: .cancel) { step = nil }
             } message: {
                 if case .finalWarning(let impact) = step {
-                    Text(Self.finalWarningMessage(subject: subject, impact: impact, storageNoun: storageNoun))
+                    Text(Self.finalWarningMessage(subject: subject, impact: impact, storage: storage))
                 }
             }
     }
@@ -78,18 +78,39 @@ struct CascadeDeleteDialogs: ViewModifier {
     // MARK: - Copy
 
     static func dependentsMessage(subject: String, isPlural: Bool, impact: DeletionImpact) -> String {
-        "\(subject) \(isPlural ? "are" : "is") used by \(impact.dependentsPhrase). "
-            + "Deleting \(isPlural ? "them" : "it") deletes them too."
+        let used = impact.dependentsPhrase
+        if isPlural {
+            return String(localized: "\(subject) are used by \(used). Deleting them deletes them too.", comment: "Delete confirmation when several items are selected and others depend on them. First %@ is the selected items (for example \"3 filaments\"), second %@ is what depends on them (for example \"5 spools\").")
+        }
+        return String(localized: "\(subject) is used by \(used). Deleting it deletes them too.", comment: "Delete confirmation when one item is selected and others depend on it. First %@ is the selected item (for example \"This filament\"), second %@ is what depends on it (for example \"5 spools\").")
     }
 
     static func finalWarningTitle(impact: DeletionImpact, selectedCount: Int) -> String {
-        "Permanently Delete \(impact.totalItemCount(selected: selectedCount)) Items?"
+        let total = impact.totalItemCount(selected: selectedCount)
+        return String(localized: "Permanently Delete \(total) Items?", comment: "Title of the final delete confirmation dialog. %lld is the total number of items that will be deleted, including dependents.")
     }
 
-    static func finalWarningMessage(subject: String, impact: DeletionImpact, storageNoun: String) -> String {
-        let tags = impact.spoolIDs.isEmpty ? "" : "Tags mapped to those spools will no longer find them. "
-        return "\(subject), along with \(impact.dependentsPhrase), will be permanently deleted from \(storageNoun). "
-            + tags + "This cannot be undone."
+    static func plainConfirmMessage(subject: String, storage: StoragePlace) -> String {
+        switch storage {
+        case .onDevice:
+            return String(localized: "\(subject) will be permanently deleted from your library.", comment: "Delete confirmation message when the on-device Library is the backend. %@ is the item being deleted.")
+        case .server(let name):
+            return String(localized: "\(subject) will be permanently deleted from \(name).", comment: "Delete confirmation message for a server backend. First %@ is the item being deleted, second %@ is the backend name, such as Spoolman.")
+        }
+    }
+
+    static func finalWarningMessage(subject: String, impact: DeletionImpact, storage: StoragePlace) -> String {
+        let dependents = impact.dependentsPhrase
+        switch (storage, impact.spoolIDs.isEmpty) {
+        case (.onDevice, true):
+            return String(localized: "\(subject), along with \(dependents), will be permanently deleted from your library. This cannot be undone.", comment: "Final delete confirmation message for the on-device Library. First %@ is the selected items, second %@ is what depends on them (for example \"5 spools\").")
+        case (.onDevice, false):
+            return String(localized: "\(subject), along with \(dependents), will be permanently deleted from your library. Tags mapped to those spools will no longer find them. This cannot be undone.", comment: "Final delete confirmation message for the on-device Library when spools are among the deleted items. First %@ is the selected items, second %@ is what depends on them (for example \"5 spools\").")
+        case (.server(let name), true):
+            return String(localized: "\(subject), along with \(dependents), will be permanently deleted from \(name). This cannot be undone.", comment: "Final delete confirmation message. First %@ is the selected items, second %@ is what depends on them (for example \"5 spools\"), third %@ is the server backend name, such as Spoolman.")
+        case (.server(let name), false):
+            return String(localized: "\(subject), along with \(dependents), will be permanently deleted from \(name). Tags mapped to those spools will no longer find them. This cannot be undone.", comment: "Final delete confirmation message when spools are among the deleted items. First %@ is the selected items, second %@ is what depends on them (for example \"5 spools\"), third %@ is the server backend name, such as Spoolman.")
+        }
     }
 
     /// The title is read before the dialog's own body runs, so it falls back to
@@ -134,7 +155,7 @@ extension View {
         confirmTitle: String,
         confirmActionTitle: String,
         dependentsTitle: String,
-        storageNoun: String,
+        storage: StoragePlace,
         confirmBeforeDelete: Bool,
         perform: @escaping (_ cascade: Bool) -> Void
     ) -> some View {
@@ -146,7 +167,7 @@ extension View {
             confirmTitle: confirmTitle,
             confirmActionTitle: confirmActionTitle,
             dependentsTitle: dependentsTitle,
-            storageNoun: storageNoun,
+            storage: storage,
             confirmBeforeDelete: confirmBeforeDelete,
             perform: perform
         ))

@@ -53,43 +53,57 @@ nonisolated enum SpoolUsage {
     /// under a minute old, or in the future (clock skew between phone and
     /// server), reads "just now" rather than a negative or zero-second figure.
     static func text(for spool: Spool, now: Date = Date(), locale: Locale = .current) -> String {
-        guard let lastUsed = spool.lastUsed else { return isUnused(spool) ? "unused" : "used" }
-        if now.timeIntervalSince(lastUsed) < 60 { return "used just now" }
+        guard let lastUsed = spool.lastUsed else {
+            return isUnused(spool)
+                ? String(localized: "unused", comment: "Spool usage state in a spool row: the spool has never been used.")
+                : String(localized: "used", comment: "Spool usage state in a spool row: the spool has been used, but no date is known.")
+        }
+        if now.timeIntervalSince(lastUsed) < 60 {
+            return String(localized: "used just now", comment: "Spool usage state in a spool row: the spool was used less than a minute ago.")
+        }
         let formatter = RelativeDateTimeFormatter()
         formatter.dateTimeStyle = .named
         formatter.unitsStyle = .short
         formatter.locale = locale
-        return "used " + formatter.localizedString(for: lastUsed, relativeTo: now)
+        let ago = formatter.localizedString(for: lastUsed, relativeTo: now)
+        return String(localized: "used \(ago)", comment: "Spool usage state in a spool row. %@ is a relative time such as \"2 days ago\" or \"yesterday\".")
     }
 
     /// Whole grams under 1000 ("244 g"), otherwise kilograms to one decimal
     /// with a trailing ".0" dropped ("2.8 kg", "2 kg"). Negative input reads
     /// "0 g".
-    static func weightText(_ grams: Double) -> String {
-        let (number, isKilograms) = weightParts(grams)
-        return number + (isKilograms ? " kg" : " g")
+    static func weightText(_ grams: Double, locale: Locale = .current) -> String {
+        let (number, isKilograms) = weightParts(grams, locale: locale)
+        return isKilograms
+            ? String(localized: "\(number) kg", comment: "A spool weight in kilograms. %@ is the number, for example 2.8.")
+            : String(localized: "\(number) g", comment: "A spool weight in grams. %@ is the whole number, for example 244.")
     }
 
     /// `weightText` in words, for VoiceOver: "244 grams", "1 kilogram",
     /// "2.8 kilograms". Same rounding as `weightText`; only a figure of exactly 1
     /// is singular.
-    static func spokenWeight(_ grams: Double) -> String {
-        let (number, isKilograms) = weightParts(grams)
-        let unit = isKilograms ? "kilogram" : "gram"
-        return number + " " + unit + (number == "1" ? "" : "s")
+    static func spokenWeight(_ grams: Double, locale: Locale = .current) -> String {
+        let (number, isKilograms) = weightParts(grams, locale: locale)
+        switch (isKilograms, number == "1") {
+        case (true, true): return String(localized: "1 kilogram", comment: "Spoken weight for VoiceOver: exactly one kilogram.")
+        case (true, false): return String(localized: "\(number) kilograms", comment: "Spoken weight for VoiceOver in kilograms. %@ is the number, for example 2.8.")
+        case (false, true): return String(localized: "1 gram", comment: "Spoken weight for VoiceOver: exactly one gram.")
+        case (false, false): return String(localized: "\(number) grams", comment: "Spoken weight for VoiceOver in grams. %@ is the whole number, for example 244.")
+        }
     }
 
     /// The figure and unit both renderings share, so they cannot round apart.
-    private static func weightParts(_ grams: Double) -> (number: String, isKilograms: Bool) {
+    private static func weightParts(_ grams: Double, locale: Locale) -> (number: String, isKilograms: Bool) {
         let whole = max(0, grams).rounded()
-        guard whole >= 1000 else { return ("\(Int(whole))", false) }
-        var kilograms = String(format: "%.1f", whole / 1000)
-        if kilograms.hasSuffix(".0") { kilograms.removeLast(2) }
-        return (kilograms, true)
+        guard whole >= 1000 else { return (Int(whole).formatted(.number.grouping(.never).locale(locale)), false) }
+        // Rounded to one decimal the way printf always did (1050 g is 1.1 kg,
+        // 1950 g is 1.9 kg); only the display of the result follows the locale.
+        let kilograms = Double(String(format: "%.1f", whole / 1000)) ?? whole / 1000
+        return (kilograms.formatted(.number.precision(.fractionLength(0...1)).grouping(.never).locale(locale)), true)
     }
 
     static func spoolCountText(_ count: Int) -> String {
-        count == 1 ? "1 spool" : "\(count) spools"
+        String(localized: "\(count) spools", comment: "Number of spools. %lld is the count; the catalog has plural forms.")
     }
 
     /// What a filament's stock reads as: "918 g · 1 spool", or "2 spools" when no
@@ -97,10 +111,12 @@ nonisolated enum SpoolUsage {
     static func stockText(_ stock: FilamentStock?) -> String {
         guard let stock, stock.spoolCount > 0 else { return noSpoolsText }
         guard let remaining = stock.remaining else { return spoolCountText(stock.spoolCount) }
-        return "\(weightText(remaining)) · \(spoolCountText(stock.spoolCount))"
+        let weight = weightText(remaining)
+        let count = spoolCountText(stock.spoolCount)
+        return String(localized: "\(weight) · \(count)", comment: "A filament's stock: remaining weight, then spool count. First %@ is a weight such as 918 g, second %@ is a spool count such as 1 spool.")
     }
 
-    static let noSpoolsText = "No spools"
+    static var noSpoolsText: String { String(localized: "No spools", comment: "Stock text when a filament or manufacturer has no active spools.") }
 
     /// Stock per filament id. `spoolCount` and `remaining` count only
     /// non-archived spools.

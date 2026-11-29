@@ -31,6 +31,7 @@ final class LibraryBottomToolbarUITests: XCTestCase {
             "-backend_kind", "local",
             "-ui_start_spoolman_tab"
         ]
+        app.pinEnglish()
         app.launch()
         let close = app.popovers.buttons["Close"]
         // The Library shows five tips in a row, each after the last closes.

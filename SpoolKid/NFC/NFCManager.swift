@@ -229,12 +229,12 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// first page cannot say whether that page landed, so it keeps its cause.
     nonisolated static func rawCloneFailureMessage(pagesWritten: Int, totalPages: Int, refused: Bool, cause: String) -> String {
         if pagesWritten > 0 {
-            return "The copy was cut short after \(pagesWritten) of \(totalPages) pages, so the tag is only partly written. Clone it again."
+            return String(localized: "The copy was cut short after \(pagesWritten) of \(totalPages) pages, so the tag is only partly written. Clone it again.", comment: "Alert when cloning a tag stopped part way. First %lld is the pages written, second %lld is the total pages.")
         }
         if refused {
-            return "The tag refused the copy before anything was written. It may be too small or protected — use a blank NTAG213 or larger."
+            return String(localized: "The tag refused the copy before anything was written. It may be too small or protected — use a blank NTAG213 or larger.", comment: "Alert when a tag refused a clone before anything was written. NTAG213 stays as is.")
         }
-        return "The tag was lost before the copy could be confirmed (\(cause)). Hold it still and clone again."
+        return String(localized: "The tag was lost before the copy could be confirmed (\(cause)). Hold it still and clone again.", comment: "Alert when the tag moved away while cloning. %@ is the technical cause.")
     }
 
     /// What a stopped raw-page write (ACE, TigerTag, ELEGOO) tells the user. Any page landed means the tag
@@ -243,19 +243,33 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// on the first page, which cannot say whether that page landed.
     nonisolated static func rawWriteFailureMessage(pagesWritten: Int, totalPages: Int, cause: String) -> String {
         guard pagesWritten > 0 else { return cause }
-        return "The write was cut short after \(pagesWritten) of \(totalPages) pages, so the tag is only partly written. Write it again."
+        return String(localized: "The write was cut short after \(pagesWritten) of \(totalPages) pages, so the tag is only partly written. Write it again.", comment: "Alert when writing a tag stopped part way. First %lld is the pages written, second %lld is the total pages.")
     }
 
     /// Messages shared by the iPhone handlers and the printer session.
-    nonisolated static let aceWritePasswordMessage = "This tag is password-protected, as factory Anycubic tags are. SpoolKid can read it but cannot write it — use a blank NTAG213 or NTAG215."
-    nonisolated static let clearLockedMessage = "This tag is locked or read-only, so it cannot be emptied."
-    nonisolated static let clearPasswordMessage = "This tag is password-protected, as factory Anycubic tags are. SpoolKid can read it but cannot write it."
-    nonisolated static let cloneLockedMessage = "This tag is locked or read-only, so it cannot hold a copy. Use a blank NTAG213 or NTAG215."
-    nonisolated static let cloneTooSmallMessage = "This tag is too small to hold the copy. Use an NTAG213 or larger."
-    nonisolated static let clonePasswordMessage = "This tag is password-protected, so it cannot hold a copy. Use a blank NTAG213 or NTAG215."
-    nonisolated static let noErasablePagesMessage = "This tag has no erasable pages."
+    nonisolated static var aceWritePasswordMessage: String {
+        String(localized: "This tag is password-protected, as factory Anycubic tags are. SpoolKid can read it but cannot write it — use a blank NTAG213 or NTAG215.", comment: "Alert when writing to a factory Anycubic tag that is password-protected. SpoolKid, Anycubic, NTAG213 and NTAG215 stay as is.")
+    }
+    nonisolated static var clearLockedMessage: String {
+        String(localized: "This tag is locked or read-only, so it cannot be emptied.", comment: "Alert when emptying a tag that is locked or read-only.")
+    }
+    nonisolated static var clearPasswordMessage: String {
+        String(localized: "This tag is password-protected, as factory Anycubic tags are. SpoolKid can read it but cannot write it.", comment: "Alert when emptying a factory Anycubic tag that is password-protected. SpoolKid and Anycubic stay as is.")
+    }
+    nonisolated static var cloneLockedMessage: String {
+        String(localized: "This tag is locked or read-only, so it cannot hold a copy. Use a blank NTAG213 or NTAG215.", comment: "Alert when cloning onto a tag that is locked or read-only. NTAG213 and NTAG215 stay as is.")
+    }
+    nonisolated static var cloneTooSmallMessage: String {
+        String(localized: "This tag is too small to hold the copy. Use an NTAG213 or larger.", comment: "Alert when cloning onto a tag that is too small. NTAG213 stays as is.")
+    }
+    nonisolated static var clonePasswordMessage: String {
+        String(localized: "This tag is password-protected, so it cannot hold a copy. Use a blank NTAG213 or NTAG215.", comment: "Alert when cloning onto a tag that is password-protected. NTAG213 and NTAG215 stay as is.")
+    }
+    nonisolated static var noErasablePagesMessage: String {
+        String(localized: "This tag has no erasable pages.", comment: "Alert when emptying a tag that has no pages that can be erased.")
+    }
     nonisolated static func pageLimitMessage(_ page: Int) -> String {
-        "Internal error: page number \(page) exceeds tag limit."
+        String(localized: "Internal error: page number \(page) exceeds tag limit.", comment: "Alert for an internal error while writing a tag. %lld is the page number.")
     }
 
     /// Why a raw filament write (TigerTag, ELEGOO) stopped before a page landed.
@@ -265,13 +279,13 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     nonisolated static func rawWriteRefusalMessage(_ refusal: RawWriteRefusal, formatName: String) -> String {
         switch refusal {
         case .encodeFailed:
-            return "Failed to encode data for \(formatName)."
+            return String(localized: "Failed to encode data for \(formatName).", comment: "Alert when the data could not be encoded for a tag format. %@ is the format name, such as TigerTag.")
         case .tooSmall:
-            return "This tag is too small for \(formatName) (needs NTAG213 or larger)."
+            return String(localized: "This tag is too small for \(formatName) (needs NTAG213 or larger).", comment: "Alert when a tag is too small for a format. %@ is the format name. NTAG213 stays as is.")
         case .locked:
-            return "This tag is locked or read-only, so SpoolKid cannot write it. Use a blank NTAG213 or NTAG215."
+            return String(localized: "This tag is locked or read-only, so SpoolKid cannot write it. Use a blank NTAG213 or NTAG215.", comment: "Alert when writing to a tag that is locked or read-only. SpoolKid, NTAG213 and NTAG215 stay as is.")
         case .passwordProtected:
-            return "This tag is password-protected, so SpoolKid cannot write it."
+            return String(localized: "This tag is password-protected, so SpoolKid cannot write it.", comment: "Alert when writing to a tag that is password-protected. SpoolKid stays as is.")
         }
     }
 
@@ -282,18 +296,26 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         guard let pages = rawFilamentWritePages(for: data, format: format), pages.isEmpty else { return nil }
         if format == .elegoo,
            ElegooCanvasCatalog.entry(forTagMaterial: data.material, subtype: data.subtype) == nil {
-            return "\(data.material) has no Canvas filament, so it cannot be written as an ELEGOO tag. Choose a Canvas filament in Write Tag, or write another format."
+            return String(localized: "\(data.material) has no Canvas filament, so it cannot be written as an ELEGOO tag. Choose a Canvas filament in Write Tag, or write another format.", comment: "Alert before writing an ELEGOO tag when the material has no ELEGOO Canvas filament. %@ is the material, such as PLA. ELEGOO and Canvas stay as is; Write Tag is the screen name.")
         }
         return rawWriteRefusalMessage(.encodeFailed, formatName: format.displayName)
     }
 
     /// The line a finished write adds to its success message. ELEGOO names the
     /// Canvas filament, which the spool form's Write Tag chooses without showing it.
-    static func writtenNote(for data: FilamentTagData, format: TagFormat) -> String {
+    static func writtenNote(for data: FilamentTagData, format: TagFormat) -> WriteNote {
         guard format == .elegoo,
               let entry = ElegooCanvasCatalog.entry(forTagMaterial: data.material, subtype: data.subtype)
-        else { return "" }
-        return "\nCanvas filament: \(entry.name)"
+        else { return .none }
+        return .canvas(entry.name)
+    }
+
+    /// What a finished write adds to its success message. Each case is one
+    /// complete message, so no sentence is assembled from parts.
+    nonisolated enum WriteNote: Equatable {
+        case none
+        case countdownDropped
+        case canvas(String)
     }
 
     /// The pages a raw filament write sends, nil for a format written another
@@ -316,9 +338,9 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// SpoolKid formatted during this tap was changed, so "not writable" would
     /// be false: it is set up, and iOS sees the new container on the next tap.
     nonisolated static func ndefStatusRefusal(_ status: NFCNDEFStatus, preparedBlankTag: Bool) -> String {
-        if status == .readOnly { return "Tag is read-only (write-protected)." }
-        if preparedBlankTag { return "This blank tag is now set up. Hold it near again to write." }
-        return "Tag is not writable."
+        if status == .readOnly { return String(localized: "Tag is read-only (write-protected).", comment: "Alert when writing to a tag that is write-protected.") }
+        if preparedBlankTag { return String(localized: "This blank tag is now set up. Hold it near again to write.", comment: "Alert after SpoolKid formatted a blank tag during this tap: the user must hold it near again.") }
+        return String(localized: "Tag is not writable.", comment: "Alert when a tag cannot be written.")
     }
 
     /// Backward-compatible convenience accessor. Returns the decoded filament data from `scanResult`.
@@ -460,7 +482,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             return
         }
         guard NFCNDEFReaderSession.readingAvailable else {
-            alertMessage = "NFC is not available on this device."
+            alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             WorkflowTraceStore.log(path: "nfc", step: "scan.unavailable")
             return
         }
@@ -474,7 +496,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             "rejectsLocationTags": String(rejectingLocationTags),
             "queriesChipDetails": String(queryingChipDetails)
         ])
-        startTagSession(message: "Hold your iPhone near the NFC tag to read.")
+        startTagSession(message: String(localized: "Hold your iPhone near the NFC tag to read.", comment: "Instruction in the system NFC sheet when scanning a tag."))
     }
 
     /// Reads a tag's whole user memory for the Diagnostics explorer.
@@ -484,7 +506,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             return
         }
         guard NFCNDEFReaderSession.readingAvailable else {
-            alertMessage = "NFC is not available on this device."
+            alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             WorkflowTraceStore.log(path: "nfc", step: "scan.unavailable")
             return
         }
@@ -497,7 +519,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             self.tagDumpResult = nil
             self.tagDumpError = nil
         }
-        startTagSession(message: "Hold your iPhone near the tag to read all of it.")
+        startTagSession(message: String(localized: "Hold your iPhone near the tag to read all of it.", comment: "Instruction in the system NFC sheet when reading every page of a tag."))
     }
 
     func writeTag(data: FilamentTagData, reader: TagReader = .iPhone) {
@@ -514,7 +536,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             return
         }
         guard NFCNDEFReaderSession.readingAvailable else {
-            alertMessage = "NFC is not available on this device."
+            alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             return
         }
 
@@ -522,7 +544,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         // encoder returns nil for a read-only format and the user learns that
         // only after being told to hold their phone against the tag.
         guard format.canWrite else {
-            alertMessage = "SpoolKid can read \(format.displayName) tags but cannot write them."
+            alertMessage = String(localized: "SpoolKid can read \(format.displayName) tags but cannot write them.", comment: "Alert when asked to write a tag format that is read-only. %@ is the format name, such as OpenPrintTag.")
             WorkflowTraceStore.log(path: "nfc", step: "write.format-unwritable", details: [
                 "format": format.rawValue
             ])
@@ -547,8 +569,8 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         // access; the NDEF formats need it to learn the tag's UID, which an
         // NFCNDEFReaderSession never reports.
         let message = format == .anycubicACE
-            ? "Hold your iPhone near the NFC tag to write (ACE format)."
-            : "Hold your iPhone near the NFC tag to write."
+            ? String(localized: "Hold your iPhone near the NFC tag to write (ACE format).", comment: "Instruction in the system NFC sheet when writing an Anycubic ACE tag. ACE stays as is.")
+            : String(localized: "Hold your iPhone near the NFC tag to write.", comment: "Instruction in the system NFC sheet when writing a tag.")
         startTagSession(message: message)
     }
 
@@ -560,7 +582,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// leave the spool claiming a tag that is no longer its own.
     func writeLocationTag(_ payload: LocationTagPayload, blockedUIDs: Set<String>) {
         guard NFCNDEFReaderSession.readingAvailable else {
-            alertMessage = "NFC is not available on this device."
+            alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             return
         }
 
@@ -571,7 +593,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             self.lastWriteSucceeded = false
             self.lastLocationWrite = nil
         }
-        startTagSession(message: "Hold your iPhone near the tag to make it a location tag.")
+        startTagSession(message: String(localized: "Hold your iPhone near the tag to make it a location tag.", comment: "Instruction in the system NFC sheet when writing a location tag."))
     }
 
     /// Erases a tag, leaving it blank.
@@ -589,7 +611,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             return
         }
         guard NFCNDEFReaderSession.readingAvailable else {
-            alertMessage = "NFC is not available on this device."
+            alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             return
         }
 
@@ -599,7 +621,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             self.lastWriteSucceeded = false
             self.lastTagClear = nil
         }
-        startTagSession(message: "Hold your iPhone near the same tag to clear it.")
+        startTagSession(message: String(localized: "Hold your iPhone near the same tag to clear it.", comment: "Instruction in the system NFC sheet when emptying a tag."))
     }
 
     /// Writes what a scan read onto the next tag presented.
@@ -617,7 +639,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     ) {
         if case .toolhead(let index) = reader {
             guard snapshot.isCopyable else {
-                alertMessage = "There is nothing on the scanned tag to copy."
+                alertMessage = String(localized: "There is nothing on the scanned tag to copy.", comment: "Alert when cloning but the scanned tag had no content.")
                 return
             }
             startPrinterWrite(.clone(snapshot, sourceUID: sourceUID, blockedUIDs: blockedUIDs, allowedUID: allowedUID),
@@ -625,11 +647,11 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             return
         }
         guard NFCNDEFReaderSession.readingAvailable else {
-            alertMessage = "NFC is not available on this device."
+            alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             return
         }
         guard snapshot.isCopyable else {
-            alertMessage = "There is nothing on the scanned tag to copy."
+            alertMessage = String(localized: "There is nothing on the scanned tag to copy.", comment: "Alert when cloning but the scanned tag had no content.")
             return
         }
 
@@ -643,7 +665,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             "sourceUID": sourceUID ?? "",
             "allowedUID": allowedUID ?? ""
         ])
-        startTagSession(message: "Hold a blank tag near your iPhone to copy onto it.")
+        startTagSession(message: String(localized: "Hold a blank tag near your iPhone to copy onto it.", comment: "Instruction in the system NFC sheet when cloning a tag."))
     }
 
     // MARK: - Session Management
@@ -670,7 +692,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             if let readerError = error as? NFCReaderError {
                 if readerError.code != .readerSessionInvalidationErrorFirstNDEFTagRead &&
                    readerError.code != .readerSessionInvalidationErrorUserCanceled {
-                    self.alertMessage = "Session invalidated: \(error.localizedDescription)"
+                    self.alertMessage = String(localized: "Session invalidated: \(error.localizedDescription)", comment: "Alert when the system NFC session ended with an error. %@ is the system's description.")
                 }
             }
         }
@@ -696,7 +718,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                     "tagType": self.tagTypeName(tag),
                     "uid": self.normalizedUID(from: tag) ?? ""
                 ])
-                session.invalidate(errorMessage: "Connection failed: \(error.localizedDescription)")
+                session.invalidate(errorMessage: String(localized: "Connection failed: \(error.localizedDescription)", comment: "Message in the system NFC sheet when connecting to the tag failed. %@ is the system's description."))
                 return
             }
 
@@ -714,7 +736,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 guard let uid = self.normalizedUID(from: tag), !uid.isEmpty else {
                     self.failDump(
                         session: session,
-                        message: "This tag did not give a serial number, so its pages could not be told apart from another tag's."
+                        message: String(localized: "This tag did not give a serial number, so its pages could not be told apart from another tag's.", comment: "Message when reading every page of a tag: the tag reported no UID.")
                     )
                     return
                 }
@@ -730,7 +752,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 default:
                     self.failDump(
                         session: session,
-                        message: "SpoolKid can read NTAG and Ultralight tags page by page, and ISO 15693 tags block by block. This tag is neither."
+                        message: String(localized: "SpoolKid can read NTAG and Ultralight tags page by page, and ISO 15693 tags block by block. This tag is neither.", comment: "Message when reading every page of a tag: the tag type is not supported. SpoolKid, NTAG, Ultralight and ISO 15693 stay as is.")
                     )
                 }
                 return
@@ -741,7 +763,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 if case .miFare(let miFareTag) = tag {
                     self.handleACEWrite(session: session, tag: miFareTag)
                 } else {
-                    session.invalidate(errorMessage: "Tag type is not supported for writing.")
+                    session.invalidate(errorMessage: String(localized: "Tag type is not supported for writing.", comment: "Message in the system NFC sheet when the tag type cannot be written."))
                 }
             case .filament(_, .tigerTag, _):
                 if case .miFare(let miFareTag) = tag {
@@ -750,7 +772,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                         minChipPageCount: TigerTagPayload.minChipPageCount
                     )
                 } else {
-                    session.invalidate(errorMessage: "Tag type is not supported for writing.")
+                    session.invalidate(errorMessage: String(localized: "Tag type is not supported for writing.", comment: "Message in the system NFC sheet when the tag type cannot be written."))
                 }
             case .filament(_, .elegoo, _):
                 if case .miFare(let miFareTag) = tag {
@@ -759,7 +781,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                         minChipPageCount: ElegooPayload.minChipPageCount
                     )
                 } else {
-                    session.invalidate(errorMessage: "Tag type is not supported for writing.")
+                    session.invalidate(errorMessage: String(localized: "Tag type is not supported for writing.", comment: "Message in the system NFC sheet when the tag type cannot be written."))
                 }
             case .filament:
                 self.handleNDEFWrite(session: session, tag: tag)
@@ -906,9 +928,9 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                             // The result is still published: the caller needs
                             // the name and UID to offer "Unlink and Continue".
                             self.publish(result, session: session, tag: tag,
-                                         errorMessage: "This tag labels \(location.name).")
+                                         errorMessage: String(localized: "This tag labels \(location.name).", comment: "Message in the system NFC sheet when a location tag was scanned where a spool tag was expected. %@ is the location's name."))
                         } else {
-                            self.publish(result, session: session, tag: tag, alertMessage: "Location tag read!")
+                            self.publish(result, session: session, tag: tag, alertMessage: String(localized: "Location tag read!", comment: "Message in the system NFC sheet after reading a location tag."))
                         }
                         return
                     }
@@ -944,7 +966,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                             format: detectedFormat,
                             tagSnapshot: snapshot
                         )
-                        self.publish(result, session: session, tag: tag, alertMessage: "Tag read successfully!")
+                        self.publish(result, session: session, tag: tag, alertMessage: String(localized: "Tag read successfully!", comment: "Message in the system NFC sheet after reading a tag."))
                         return
                     }
                 }
@@ -974,7 +996,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                             // unread; copying only its link would not be a clone.
                             tagSnapshot: rawPagesRead == false ? nil : snapshot
                         )
-                        self.publish(result, session: session, tag: tag, alertMessage: "Web link found!")
+                        self.publish(result, session: session, tag: tag, alertMessage: String(localized: "Web link found!", comment: "Message in the system NFC sheet after reading a tag that holds a web address."))
                     }
 
                     // Only MIFARE-family tags take NTAG READ commands; anything else accepts the link.
@@ -1032,7 +1054,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 self.emitUIDOnlyResult(
                     session: session,
                     tag: tag,
-                    alertMessage: isBlank ? "Empty tag. UID captured." : "Unknown tag format. UID captured.",
+                    alertMessage: isBlank ? String(localized: "Empty tag. UID captured.", comment: "Message in the system NFC sheet after scanning an empty tag. UID stays as is.") : String(localized: "Unknown tag format. UID captured.", comment: "Message in the system NFC sheet after scanning a tag whose format is not recognised. UID stays as is."),
                     rawPageLogBytes: self.trimmedRawPageLogBytes(from: Data(bytes)),
                     isBlankTag: isBlank
                 )
@@ -1046,7 +1068,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             self.emitUIDOnlyResult(
                 session: session,
                 tag: tag,
-                alertMessage: "Unknown tag format. UID captured.",
+                alertMessage: String(localized: "Unknown tag format. UID captured.", comment: "Message in the system NFC sheet after scanning a tag whose format is not recognised. UID stays as is."),
                 rawPageLogBytes: nil
             )
         }
@@ -1081,7 +1103,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 self.emitUIDOnlyResult(
                     session: session,
                     tag: .miFare(tag),
-                    alertMessage: "Unknown tag format. UID captured.",
+                    alertMessage: String(localized: "Unknown tag format. UID captured.", comment: "Message in the system NFC sheet after scanning a tag whose format is not recognised. UID stays as is."),
                     rawPageLogBytes: rawBytes
                 )
             }
@@ -1095,7 +1117,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     ) {
         let aceReadPages = AnycubicACEPayload.readPages
         guard let aceBuffer = NSMutableData(length: AnycubicACEPayload.totalBytes) else {
-            emitUIDOnlyResult(session: session, tag: .miFare(tag), alertMessage: "Tag detected. UID captured.")
+            emitUIDOnlyResult(session: session, tag: .miFare(tag), alertMessage: String(localized: "Tag detected. UID captured.", comment: "Message in the system NFC sheet after scanning a tag that carries no data SpoolKid can read. UID stays as is."))
             return
         }
 
@@ -1137,7 +1159,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 )
                 self.inspection?.rawMemory = TagInspection.RawMemory(snapshot: aceSnapshot)
                 self.publish(result, session: session, tag: .miFare(tag),
-                             alertMessage: "Tag read successfully! (Anycubic ACE)")
+                             alertMessage: String(localized: "Tag read successfully! (Anycubic ACE)", comment: "Message in the system NFC sheet after reading an Anycubic ACE tag. Anycubic ACE stays as is."))
                 return
             }
 
@@ -1198,7 +1220,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 self.emitUIDOnlyResult(
                     session: session,
                     tag: .miFare(tag),
-                    alertMessage: "TigerTag Init (blank tag). UID captured.",
+                    alertMessage: String(localized: "TigerTag Init (blank tag). UID captured.", comment: "Message in the system NFC sheet after scanning a blank TigerTag. TigerTag Init and UID stay as is."),
                     rawPageLogBytes: nil
                 )
                 completion(true, nil)
@@ -1229,7 +1251,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 )
                 self.inspection?.rawMemory = tigerMemory
                 self.publish(result, session: session, tag: .miFare(tag),
-                             alertMessage: "Tag read successfully! (TigerTag)")
+                             alertMessage: String(localized: "Tag read successfully! (TigerTag)", comment: "Message in the system NFC sheet after reading a TigerTag. TigerTag stays as is."))
                 completion(true, nil)
                 return
             }
@@ -1283,7 +1305,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 )
                 self.inspection?.rawMemory = TagInspection.RawMemory(snapshot: elegooSnapshot)
                 self.publish(result, session: session, tag: .miFare(tag),
-                             alertMessage: "Tag read successfully! (ELEGOO)")
+                             alertMessage: String(localized: "Tag read successfully! (ELEGOO)", comment: "Message in the system NFC sheet after reading an ELEGOO tag. ELEGOO stays as is."))
                 completion(true, nil)
                 return
             }
@@ -1318,7 +1340,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         emitUIDOnlyResult(
             session: session,
             tag: .miFare(tag),
-            alertMessage: isBlank ? "Empty tag. UID captured." : "Unknown tag format. UID captured.",
+            alertMessage: isBlank ? String(localized: "Empty tag. UID captured.", comment: "Message in the system NFC sheet after scanning an empty tag. UID stays as is.") : String(localized: "Unknown tag format. UID captured.", comment: "Message in the system NFC sheet after scanning a tag whose format is not recognised. UID stays as is."),
             rawPageLogBytes: tigerBuffer.flatMap { trimmedRawPageLogBytes(from: $0) } ?? fallbackRawBytes,
             isBlankTag: isBlank
         )
@@ -1505,12 +1527,12 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// just written the tag and still did not know which tag it was.
     private func handleNDEFWrite(session: NFCTagReaderSession, tag: NFCTag) {
         guard let dataToWrite = tagDataToWrite else {
-            session.invalidate(errorMessage: "No data to write.")
+            session.invalidate(errorMessage: String(localized: "No data to write.", comment: "Message in the system NFC sheet when there is nothing to write."))
             return
         }
 
         guard let ndefTag = getNDEFTag(from: tag) else {
-            session.invalidate(errorMessage: "Tag type is not supported for writing.")
+            session.invalidate(errorMessage: String(localized: "Tag type is not supported for writing.", comment: "Message in the system NFC sheet when the tag type cannot be written."))
             return
         }
 
@@ -1521,13 +1543,13 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         let format = writeFormatToUse ?? TagFormatService.shared.currentFormat
 
         guard let payloadData = TagFormatService.shared.encode(data: dataToWrite, format: format) else {
-            session.invalidate(errorMessage: "Failed to encode data for \(format.displayName).")
+            session.invalidate(errorMessage: String(localized: "Failed to encode data for \(format.displayName).", comment: "Message in the system NFC sheet when the data could not be encoded. %@ is the format name."))
             return
         }
 
         // Create NDEF Payload with the correct MIME type for the format
         guard let mimeType = format.mimeType else {
-            session.invalidate(errorMessage: "\(format.displayName) does not use NDEF.")
+            session.invalidate(errorMessage: String(localized: "\(format.displayName) does not use NDEF.", comment: "Message in the system NFC sheet when a tag format cannot be written as NDEF. %@ is the format name. NDEF stays as is."))
             return
         }
 
@@ -1542,7 +1564,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 WorkflowTraceStore.log(path: "nfc", step: "session.ndef-query-status-failed", details: [
                     "error": error.localizedDescription
                 ])
-                session.invalidate(errorMessage: "Fail to query status: \(error.localizedDescription)")
+                session.invalidate(errorMessage: String(localized: "Fail to query status: \(error.localizedDescription)", comment: "Message in the system NFC sheet when the tag status could not be read. %@ is the system's description."))
                 return
             }
 
@@ -1564,7 +1586,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                     for: dataToWrite, urlString: urlString, capacity: capacity, isSLIX2: isSLIX2
                 ) else {
                     let room = OpenPrintTagLayout.messageCeiling(capacity: capacity, isSLIX2: isSLIX2)
-                    session.invalidate(errorMessage: "Tag is too small. Needs \(unpaddedMessage.length) bytes but tag only has \(room) bytes available.")
+                    session.invalidate(errorMessage: String(localized: "Tag is too small. Needs \(unpaddedMessage.length) bytes but tag only has \(room) bytes available.", comment: "Message in the system NFC sheet when the data does not fit the tag. First %lld is the bytes needed, second %lld the bytes available."))
                     return
                 }
                 WorkflowTraceStore.log(path: "nfc", step: "write.opt-layout", details: [
@@ -1592,17 +1614,17 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             // Check tag capacity before writing
             let messageLength = message.length
             if capacity > 0 && messageLength > capacity {
-                session.invalidate(errorMessage: "Tag is too small. Needs \(messageLength) bytes but tag only has \(capacity) bytes available.")
+                session.invalidate(errorMessage: String(localized: "Tag is too small. Needs \(messageLength) bytes but tag only has \(capacity) bytes available.", comment: "Message in the system NFC sheet when the data does not fit the tag. First %lld is the bytes needed, second %lld the bytes available."))
                 return
             }
 
             ndefTag.writeNDEF(message) { (error: Error?) in
                 if let error = error {
-                    session.invalidate(errorMessage: "Write failed: \(error.localizedDescription)")
+                    session.invalidate(errorMessage: String(localized: "Write failed: \(error.localizedDescription)", comment: "Message when writing to a tag failed. %@ is the system's description."))
                 } else {
                     self.finishFilamentWrite(
                         session: session, uid: uid, data: dataToWrite, format: format,
-                        note: countdownDropped ? " — no room on this tag for the printer countdown." : "")
+                        note: countdownDropped ? .countdownDropped : .none)
                 }
             }
         }
@@ -1725,14 +1747,21 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         uid: String?,
         data: FilamentTagData,
         format: TagFormat,
-        note: String = ""
+        note: WriteNote = .none
     ) {
         DispatchQueue.main.async {
             self.lastWrittenTagUID = uid
             self.lastWriteSucceeded = true
         }
         recordLedgerAfterWrite(uid: uid, data: data)
-        session.alertMessage = "Tag written successfully! (\(format.displayName))" + note
+        switch note {
+        case .none:
+            session.alertMessage = String(localized: "Tag written successfully! (\(format.displayName))", comment: "Message in the system NFC sheet after writing a tag. %@ is the format name, such as OpenSpool.")
+        case .countdownDropped:
+            session.alertMessage = String(localized: "Tag written successfully! (\(format.displayName)) — no room on this tag for the printer countdown.", comment: "Message in the system NFC sheet after writing an OpenPrintTag that had no room for the printer countdown fields. %@ is the format name.")
+        case .canvas(let name):
+            session.alertMessage = String(localized: "Tag written successfully! (\(format.displayName))\nCanvas filament: \(name)", comment: "Message in the system NFC sheet after writing an ELEGOO tag, on two lines. First %@ is the format name, second %@ is the Canvas filament name. Canvas stays as is.")
+        }
         session.invalidate()
     }
 
@@ -1740,7 +1769,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
 
     private func handleACEWrite(session: NFCTagReaderSession, tag: NFCMiFareTag) {
         guard let dataToWrite = tagDataToWrite else {
-            session.invalidate(errorMessage: "No data to write.")
+            session.invalidate(errorMessage: String(localized: "No data to write.", comment: "Message in the system NFC sheet when there is nothing to write."))
             return
         }
 
@@ -1749,7 +1778,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         // page 31 before pages 16 and 17 land in CFG0 and CFG1.
         let pages = Self.rawWriteOrder(AnycubicACEPayload.encodePages(from: dataToWrite))
         guard !pages.isEmpty else {
-            session.invalidate(errorMessage: "Failed to encode data for Anycubic ACE.")
+            session.invalidate(errorMessage: String(localized: "Failed to encode data for Anycubic ACE.", comment: "Message in the system NFC sheet when the data could not be encoded for an Anycubic ACE tag. Anycubic ACE stays as is."))
             return
         }
 
@@ -1853,7 +1882,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         minChipPageCount: Int
     ) {
         guard let dataToWrite = tagDataToWrite else {
-            session.invalidate(errorMessage: "No data to write.")
+            session.invalidate(errorMessage: String(localized: "No data to write.", comment: "Message in the system NFC sheet when there is nothing to write."))
             return
         }
 
@@ -1945,11 +1974,11 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
 
         tag.sendMiFareCommand(commandPacket: writeCommand) { pageData, error in
             if let error = error {
-                completion("Write failed at page \(page.page): \(error.localizedDescription)", index, false)
+                completion(String(localized: "Write failed at page \(page.page): \(error.localizedDescription)", comment: "Message when writing a page of a tag failed. %lld is the page number, %@ is the system's description."), index, false)
                 return
             }
             guard Self.isAcknowledgedWriteResponse(pageData) else {
-                completion("The tag refused page \(page.page), so it was not fully written.", index, true)
+                completion(String(localized: "The tag refused page \(page.page), so it was not fully written.", comment: "Message when the tag refused a page. %lld is the page number."), index, true)
                 return
             }
             self.writePages(tag: tag, pages: pages, index: index + 1, completion: completion)
@@ -1962,7 +1991,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// written; the snapshot's kind decides which write path runs.
     private func handleCloneWrite(session: NFCTagReaderSession, tag: NFCTag) {
         guard case .clone(let snapshot, let sourceUID, let blockedUIDs, let allowedUID) = pendingWrite else {
-            failClone(session: session, reason: "Nothing to copy.")
+            failClone(session: session, reason: String(localized: "Nothing to copy.", comment: "Message when cloning without a source tag."))
             return
         }
 
@@ -1974,11 +2003,11 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         case .sameTag:
             WorkflowTraceStore.log(path: "nfc", step: "clone.same-tag", details: ["uid": uid ?? ""])
             finishClone(session: session, result: .sameTag,
-                        errorMessage: "That's the tag you scanned. Tap Clone Tag again and hold a blank tag.")
+                        errorMessage: String(localized: "That's the tag you scanned. Tap Clone Tag again and hold a blank tag.", comment: "Message in the system NFC sheet when the clone target is the source tag itself. Clone Tag is a menu item name."))
         case .blocked(let blockedUID):
             WorkflowTraceStore.log(path: "nfc", step: "clone.blocked", details: ["uid": blockedUID])
             finishClone(session: session, result: .blocked(uid: blockedUID),
-                        errorMessage: "This tag belongs to something else.")
+                        errorMessage: String(localized: "This tag belongs to something else.", comment: "Message in the system NFC sheet when the tag is linked to a spool, filament or location."))
         case .proceed:
             switch snapshot {
             case .ndef:
@@ -1986,7 +2015,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             case .rawPages:
                 // Raw pages are NTAG pages; nothing else takes a WRITE (0xA2).
                 guard case .miFare(let miFareTag) = tag else {
-                    failClone(session: session, reason: "This copy needs an NTAG213 or larger tag.")
+                    failClone(session: session, reason: String(localized: "This copy needs an NTAG213 or larger tag.", comment: "Message when the clone target is too small. NTAG213 stays as is."))
                     return
                 }
                 cloneRawPages(session: session, tag: miFareTag, snapshot: snapshot, uid: uid)
@@ -1996,18 +2025,18 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
 
     private func cloneNDEF(session: NFCTagReaderSession, tag: NFCTag, snapshot: TagSnapshot, uid: String?) {
         guard let ndefTag = getNDEFTag(from: tag) else {
-            failClone(session: session, reason: "This tag cannot hold an NDEF message.")
+            failClone(session: session, reason: String(localized: "This tag cannot hold an NDEF message.", comment: "Message when a tag cannot hold NDEF data. NDEF stays as is."))
             return
         }
         guard let records = snapshot.records(), !records.isEmpty else {
-            failClone(session: session, reason: "There is nothing on the scanned tag to copy.")
+            failClone(session: session, reason: String(localized: "There is nothing on the scanned tag to copy.", comment: "Alert when cloning but the scanned tag had no content."))
             return
         }
         let message = NFCNDEFMessage(records: records)
 
         queryNDEFStatusPreparingBlankTag(tag, ndefTag: ndefTag) { status, capacity, error, prepared in
             if let error {
-                self.failClone(session: session, reason: "Could not check the tag: \(error.localizedDescription)")
+                self.failClone(session: session, reason: String(localized: "Could not check the tag: \(error.localizedDescription)", comment: "Message when the clone target could not be checked. %@ is the system's description."))
                 return
             }
             guard status == .readWrite else {
@@ -2018,13 +2047,13 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 WorkflowTraceStore.log(path: "nfc", step: "clone.too-small", details: [
                     "uid": uid ?? "", "needed": String(message.length), "capacity": String(capacity)
                 ])
-                self.failClone(session: session, reason: "Tag is too small. Needs \(message.length) bytes but tag only has \(capacity) bytes available.")
+                self.failClone(session: session, reason: String(localized: "Tag is too small. Needs \(message.length) bytes but tag only has \(capacity) bytes available.", comment: "Message when the data does not fit the tag. First %lld is the bytes needed, second %lld the bytes available."))
                 return
             }
 
             ndefTag.writeNDEF(message) { error in
                 if let error {
-                    self.failClone(session: session, reason: "Write failed: \(error.localizedDescription)")
+                    self.failClone(session: session, reason: String(localized: "Write failed: \(error.localizedDescription)", comment: "Message when writing to a tag failed. %@ is the system's description."))
                     return
                 }
                 self.succeedClone(session: session, uid: uid)
@@ -2036,12 +2065,12 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         // Pages 0-3 hold the UID, lock bits and capability container, some of it
         // one-time programmable. A copy never writes them, whatever built it.
         guard case .rawPages(let firstPage, _) = snapshot, firstPage >= TagSnapshot.firstUserPage else {
-            failClone(session: session, reason: "There is nothing on the scanned tag to copy.")
+            failClone(session: session, reason: String(localized: "There is nothing on the scanned tag to copy.", comment: "Alert when cloning but the scanned tag had no content."))
             return
         }
         let pages = Self.rawWriteOrder(snapshot.pageWrites)
         guard let lastPage = pages.first?.page, lastPage <= 255 else {
-            failClone(session: session, reason: "There is nothing on the scanned tag to copy.")
+            failClone(session: session, reason: String(localized: "There is nothing on the scanned tag to copy.", comment: "Alert when cloning but the scanned tag had no content."))
             return
         }
 
@@ -2105,7 +2134,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         if let errorMessage {
             session.invalidate(errorMessage: errorMessage)
         } else {
-            session.alertMessage = "Tag copied."
+            session.alertMessage = String(localized: "Tag copied.", comment: "Message in the system NFC sheet after a successful clone.")
             session.invalidate()
         }
     }
@@ -2119,7 +2148,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// nothing about `TagFormat`.
     private func handleLocationWrite(session: NFCTagReaderSession, tag: NFCTag) {
         guard let payload = pendingWrite?.locationPayload else {
-            session.invalidate(errorMessage: "No location to write.")
+            session.invalidate(errorMessage: String(localized: "No location to write.", comment: "Message in the system NFC sheet when writing a location tag without a location."))
             return
         }
 
@@ -2133,12 +2162,12 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             }
             pendingWrite = nil
             blockedWriteUIDs = []
-            session.invalidate(errorMessage: "This tag is linked to a spool or a filament.")
+            session.invalidate(errorMessage: String(localized: "This tag is linked to a spool or a filament.", comment: "Message in the system NFC sheet when a location cannot be written to a tag that belongs to a spool or filament."))
             return
         }
 
         guard let ndefTag = getNDEFTag(from: tag) else {
-            self.finishLocationWrite(session: session, result: .failed("This tag cannot hold an NDEF message."))
+            self.finishLocationWrite(session: session, result: .failed(String(localized: "This tag cannot hold an NDEF message.", comment: "Message when a tag cannot hold NDEF data. NDEF stays as is.")))
             return
         }
 
@@ -2146,7 +2175,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
               let textRecord = NFCNDEFPayload.wellKnownTypeTextPayload(
                   string: payload.textRecordString, locale: Locale(identifier: "en")
               ) else {
-            self.finishLocationWrite(session: session, result: .failed("The location could not be encoded."))
+            self.finishLocationWrite(session: session, result: .failed(String(localized: "The location could not be encoded.", comment: "Message when the location could not be encoded for the tag.")))
             return
         }
 
@@ -2167,14 +2196,14 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             }
             if capacity > 0 && message.length > capacity {
                 self.finishLocationWrite(session: session, result: .failed(
-                    "Tag is too small. Needs \(message.length) bytes but tag only has \(capacity) bytes available."
+                    String(localized: "Tag is too small. Needs \(message.length) bytes but tag only has \(capacity) bytes available.", comment: "Message when the data does not fit the tag. First %lld is the bytes needed, second %lld the bytes available.")
                 ))
                 return
             }
 
             ndefTag.writeNDEF(message) { error in
                 if let error {
-                    self.finishLocationWrite(session: session, result: .failed("Write failed: \(error.localizedDescription)"))
+                    self.finishLocationWrite(session: session, result: .failed(String(localized: "Write failed: \(error.localizedDescription)", comment: "Message when writing to a tag failed. %@ is the system's description.")))
                     return
                 }
                 WorkflowTraceStore.log(path: "nfc", step: "write.location-ok", details: [
@@ -2190,7 +2219,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// better than a zero-record message, which some tag types reject outright.
     private func handleClearWrite(session: NFCTagReaderSession, tag: NFCTag) {
         guard case .clear(let expectedUID, let zeroPages) = pendingWrite else {
-            session.invalidate(errorMessage: "Nothing to clear.")
+            session.invalidate(errorMessage: String(localized: "Nothing to clear.", comment: "Message in the system NFC sheet when emptying a tag with no scanned tag."))
             return
         }
 
@@ -2201,7 +2230,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         // `locationWriteDecision`'s reasoning for ISO 15693 tags.
         if let expectedUID, let uid, uid != expectedUID {
             self.finishClear(session: session, result: .wrongTag(uid: uid),
-                             errorMessage: "That is a different tag. Nothing was changed.")
+                             errorMessage: String(localized: "That is a different tag. Nothing was changed.", comment: "Message in the system NFC sheet when the tag held near is not the scanned one."))
             return
         }
 
@@ -2215,8 +2244,8 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
 
         guard let ndefTag = getNDEFTag(from: tag) else {
-            self.finishClear(session: session, result: .failed("This tag cannot hold an NDEF message."),
-                             errorMessage: "This tag cannot hold an NDEF message.")
+            self.finishClear(session: session, result: .failed(String(localized: "This tag cannot hold an NDEF message.", comment: "Message when a tag cannot hold NDEF data. NDEF stays as is.")),
+                             errorMessage: String(localized: "This tag cannot hold an NDEF message.", comment: "Message when a tag cannot hold NDEF data. NDEF stays as is."))
             return
         }
 
@@ -2226,14 +2255,14 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
 
         ndefTag.queryNDEFStatus { status, _, _ in
             guard status == .readWrite else {
-                let reason = status == .readOnly ? "Tag is read-only (write-protected)." : "Tag is not writable."
+                let reason = status == .readOnly ? String(localized: "Tag is read-only (write-protected).", comment: "Alert when writing to a tag that is write-protected.") : String(localized: "Tag is not writable.", comment: "Alert when a tag cannot be written.")
                 self.finishClear(session: session, result: .failed(reason), errorMessage: reason)
                 return
             }
 
             ndefTag.writeNDEF(message) { error in
                 if let error {
-                    let reason = "Clearing failed: \(error.localizedDescription)"
+                    let reason = String(localized: "Clearing failed: \(error.localizedDescription)", comment: "Message when emptying a tag failed. %@ is the system's description.")
                     self.finishClear(session: session, result: .failed(reason), errorMessage: reason)
                     return
                 }
@@ -2252,7 +2281,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         if let errorMessage {
             session.invalidate(errorMessage: errorMessage)
         } else {
-            session.alertMessage = "Tag cleared."
+            session.alertMessage = String(localized: "Tag cleared.", comment: "Message in the system NFC sheet after emptying a tag.")
             session.invalidate()
         }
     }
@@ -2327,7 +2356,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             self.isScanning = false
         }
         if case .written = result {
-            session.alertMessage = "Location tag written!"
+            session.alertMessage = String(localized: "Location tag written!", comment: "Message in the system NFC sheet after writing a location tag.")
             session.invalidate()
         } else if case .failed(let reason) = result {
             session.invalidate(errorMessage: reason)
@@ -2379,7 +2408,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 let responseError = NSError(
                     domain: "NFCManager",
                     code: -1,
-                    userInfo: [NSLocalizedDescriptionKey: "Unexpected raw read response length: \(data.count)"]
+                    userInfo: [NSLocalizedDescriptionKey: String(localized: "Unexpected raw read response length: \(data.count)", comment: "Technical error text when a tag returned a malformed reply. %lld is the length in bytes.")]
                 )
                 completion(responseError)
                 return
@@ -2664,7 +2693,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         // capture slots on a record that says only that a read failed — and
         // the failure is already the message the tester needs.
         guard !pages.isEmpty else {
-            failDump(session: session, message: "Nothing could be read from this tag.")
+            failDump(session: session, message: String(localized: "Nothing could be read from this tag.", comment: "Message when reading every page of a tag returned nothing."))
             return
         }
 
@@ -2689,7 +2718,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             appVersion: AppConfig.versionString
         )
 
-        session.alertMessage = "Read \(pages.count) pages."
+        session.alertMessage = String(localized: "Read \(pages.count) pages.", comment: "Message in the system NFC sheet after reading every page of a tag. %lld is the page count; the catalog has plural forms.")
         session.invalidate()
         DispatchQueue.main.async {
             self.tagDumpResult = dump
@@ -2868,7 +2897,7 @@ extension NFCManager {
     }
 
     private var noPrinterMessage: String {
-        PrinterTagError.notReady("No printer is connected.").message(toolhead: 0)
+        PrinterTagError.notReady(String(localized: "No printer is connected.", comment: "Error when using a U1 RFID reader: no printer is connected.")).message(toolhead: 0)
     }
 
     fileprivate func startPrinterScan(toolhead: Int, rejectingLocationTags: Bool) {
@@ -2964,7 +2993,7 @@ extension NFCManager {
                 alertMessage = message
             case .blocked:
                 pendingWrite = nil
-                alertMessage = "This tag belongs to something else."
+                alertMessage = String(localized: "This tag belongs to something else.", comment: "Message in the system NFC sheet when the tag is linked to a spool, filament or location.")
             case .wrongTag, .sameTag:
                 break
             }
@@ -2974,7 +3003,7 @@ extension NFCManager {
             case .written(let uid): lastTagClear = .cleared(uid: uid)
             case .wrongTag(let uid): lastTagClear = .wrongTag(uid: uid)
             case .refused(let message), .failed(let message): lastTagClear = .failed(message)
-            case .blocked, .sameTag: lastTagClear = .failed("Tag is not writable.")
+            case .blocked, .sameTag: lastTagClear = .failed(String(localized: "Tag is not writable.", comment: "Alert when a tag cannot be written."))
             }
         case .clone:
             pendingWrite = nil
@@ -2983,7 +3012,7 @@ extension NFCManager {
             case .blocked(let uid): lastClone = .blocked(uid: uid)
             case .sameTag: lastClone = .sameTag
             case .refused(let message), .failed(let message): lastClone = .failed(message)
-            case .wrongTag: lastClone = .failed("That is a different tag. Nothing was changed.")
+            case .wrongTag: lastClone = .failed(String(localized: "That is a different tag. Nothing was changed.", comment: "Message in the system NFC sheet when the tag held near is not the scanned one."))
             }
         case .location:
             pendingWrite = nil

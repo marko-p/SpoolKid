@@ -341,7 +341,7 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
     /// or location holds: a conflict names the holder and nothing is written.
     func linkFilamentTag(filamentId: Int, uid: String) async -> SpoolmanService.TagLinkOutcome {
         let normalized = SpoolMappingService.normalizeUID(uid)
-        guard !normalized.isEmpty else { return .failed("That tag has no readable ID, so it could not be linked.") }
+        guard !normalized.isEmpty else { return .failed(String(localized: "That tag has no readable ID, so it could not be linked.", comment: "Error when linking a tag to a filament.")) }
         guard filamentTagStore != nil else {
             return .failed(TagStoreText.noFilamentStoreNote(displayName: capabilities.displayName))
         }
@@ -358,7 +358,7 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
         case .spool(let id, _):
             return .heldBySpool(id)
         case .location(let name):
-            return .failed("That tag labels \(name). A tag belongs to one spool, one filament or one location.")
+            return .failed(String(localized: "That tag labels \(name). A tag belongs to one spool, one filament or one location.", comment: "Error when linking a tag that already marks a location. %@ is the location's name."))
         }
         let outcome = await repository.linkFilamentTag(filamentId: filamentId, uid: normalized)
         refresh(writes: outcome == .linked ? 1 : 0)
@@ -477,8 +477,8 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
         let result = await repository.addSpool(draft: draft)
         refresh(writes: result == nil ? 0 : 1)
         if result != nil, !unlinked.isEmpty {
-            let note = "Tags \(unlinked.joined(separator: ", ")) were not linked to it.\n"
-                + TagStoreText.linksOffNote(connectionRowLabel: capabilities.connectionRowLabel)
+            let tagsNote = String(localized: "Tags \(unlinked.formatted(.list(type: .and, width: .narrow))) were not linked to it.", comment: "Note after adding a spool while tag links are off. %@ is the tag IDs, such as '04AA, 04BB'.")
+            let note = tagsNote + "\n" + TagStoreText.linksOffNote(connectionRowLabel: capabilities.connectionRowLabel)
             errorMessage = [errorMessage, note].compactMap { $0 }.joined(separator: "\n")
         }
         return result
@@ -496,7 +496,7 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
                 let failure = SpoolBatchFailure(
                     position: index + 1,
                     total: drafts.count,
-                    reason: errorMessage ?? "The spool could not be saved."
+                    reason: errorMessage ?? String(localized: "The spool could not be saved.", comment: "Error shown when saving a spool failed and the backend gave no reason.")
                 )
                 return SpoolBatchResult(created: created, failure: failure, caveats: caveats)
             }
@@ -690,11 +690,14 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
                 registry.add(name: name)
             }
             if registered == nil {
-                let reason = registry.errorMessage.map { " \($0)" } ?? ""
+                let detail = registry.errorMessage
                 // The registry was to be its only home, so nothing exists.
                 if result == .registeredOnDeviceOnly {
                     refresh()
-                    return .failed("\(LocationName.trimmed(name)) could not be saved on this device.\(reason)")
+                    let saved = LocationName.trimmed(name)
+                    return .failed(detail.map {
+                        String(localized: "\(saved) could not be saved on this device. \($0)", comment: "Error when adding a location. First %@ is the location's name; second is why it failed, shown as it came.")
+                    } ?? String(localized: "\(saved) could not be saved on this device.", comment: "Error when adding a location. %@ is the location's name."))
                 }
                 // The backend holds it; what is missing is the scanned tag's
                 // link. With no tag, nothing the user asked for is: the entry
@@ -702,7 +705,9 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
                 // its own failure (`LocationDetailView.startTagWrite`).
                 if uuid != nil {
                     postSaveNotice(
-                        "This tag could not be linked to it on this iPhone, so it is not recognised yet.\(reason)",
+                        detail.map {
+                            String(localized: "This tag could not be linked to it on this iPhone, so it is not recognised yet. \($0)", comment: "Note after adding a location with a scanned tag. %@ is why it failed, shown as it came.")
+                        } ?? String(localized: "This tag could not be linked to it on this iPhone, so it is not recognised yet.", comment: "Note after adding a location with a scanned tag."),
                         record: LocationName.trimmed(name)
                     )
                 }
@@ -758,8 +763,9 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
         if let registry = locationRegistry, registry.record(named: currentName) != nil,
            !registry.rename(from: currentName, to: newName) {
             postSaveNotice(
-                "This iPhone could not save the new name, so its tags still read \(currentName)."
-                    + (registry.errorMessage.map { " \($0)" } ?? ""),
+                registry.errorMessage.map {
+                    String(localized: "This iPhone could not save the new name, so its tags still read \(currentName). \($0)", comment: "Note after renaming a location. First %@ is the old name; second is why it failed, shown as it came.")
+                } ?? String(localized: "This iPhone could not save the new name, so its tags still read \(currentName).", comment: "Note after renaming a location. %@ is the old name."),
                 record: LocationName.trimmed(newName)
             )
         }
@@ -797,8 +803,9 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
         }
         refresh(writes: 1)
         postSaveNotice(
-            "This iPhone could not save the change, so it still lists \(name)."
-                + (registry.errorMessage.map { " \($0)" } ?? ""),
+            registry.errorMessage.map {
+                String(localized: "This iPhone could not save the change, so it still lists \(name). \($0)", comment: "Note after deleting a location. First %@ is the location's name; second is why it failed, shown as it came.")
+            } ?? String(localized: "This iPhone could not save the change, so it still lists \(name).", comment: "Note after deleting a location. %@ is the location's name."),
             record: name
         )
         return true
@@ -810,8 +817,9 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
     func recordWrittenLocationTag(uid: String, to uuid: UUID, locationName: String) {
         guard let registry = locationRegistry, !registry.attachTag(uid: uid, to: uuid) else { return }
         postSaveNotice(
-            "The tag was written, but this iPhone could not list it under \(locationName), so a rename will not offer to update it."
-                + (registry.errorMessage.map { " \($0)" } ?? ""),
+            registry.errorMessage.map {
+                String(localized: "The tag was written, but this iPhone could not list it under \(locationName), so a rename will not offer to update it. \($0)", comment: "Note after writing a location tag. First %@ is the location's name; second is why it failed, shown as it came.")
+            } ?? String(localized: "The tag was written, but this iPhone could not list it under \(locationName), so a rename will not offer to update it.", comment: "Note after writing a location tag. %@ is the location's name."),
             record: locationName
         )
     }

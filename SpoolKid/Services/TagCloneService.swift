@@ -75,7 +75,7 @@ enum TagCloneService {
     /// The rest of the old caption described the action; the menu title does.
     static func untestedWarning(for result: ScanResult) -> String? {
         result.format == .elegoo
-            ? "Copies of ELEGOO tags haven't been tested on an ELEGOO printer yet."
+            ? String(localized: "Copies of ELEGOO tags haven't been tested on an ELEGOO printer yet.", comment: "Subtitle of the Clone Tag menu item for an ELEGOO tag. ELEGOO stays as is.")
             : nil
     }
 
@@ -183,7 +183,7 @@ enum TagCloneService {
         case .spool(_, let label): return label
         case .filament(_, let label): return label
         case .location(let name): return name
-        case .none: return "a spool"
+        case .none: return String(localized: "a spool", comment: "Stands in for the owner's name in the alert \"Tag Belongs to …\" when only this iPhone's record claims the tag.")
         }
     }
 
@@ -191,15 +191,15 @@ enum TagCloneService {
         switch step {
         case .askToLinkSpool(_, let label, _):
             return LinkAlertCopy(
-                title: "Link the Copy to \(label)?",
-                confirm: "Link",
-                message: "The copy carries the same data. Linking also records its tag ID on \(label), so either tag finds the spool."
+                title: String(localized: "Link the Copy to \(label)?", comment: "Title of the alert after cloning a tag onto another tag of a spool. %@ is the spool's name."),
+                confirm: String(localized: "Link", comment: "Confirm button of the alert after cloning a tag: link the copy to the spool."),
+                message: String(localized: "The copy carries the same data. Linking also records its tag ID on \(label), so either tag finds the spool.", comment: "Message of the alert after cloning a tag. %@ is the spool's name.")
             )
         case .askToAddToLocation(_, let name, _):
             return LinkAlertCopy(
-                title: "Add the Copy to \(name)?",
-                confirm: "Add",
-                message: "The copy already reads as \(name). Adding it lists it among \(name)'s tags, so renaming the shelf offers to rewrite it too."
+                title: String(localized: "Add the Copy to \(name)?", comment: "Title of the alert after cloning a location tag. %@ is the location's name."),
+                confirm: String(localized: "Add", comment: "Confirm button of the alert after cloning a location tag: add the copy to the location."),
+                message: String(localized: "The copy already reads as \(name). Adding it lists it among \(name)'s tags, so renaming the shelf offers to rewrite it too.", comment: "Message of the alert after cloning a location tag. Both %@ are the location's name.")
             )
         case .none:
             return nil
@@ -230,17 +230,17 @@ enum TagCloneService {
     /// `owner(ofTagUID:)` rather than taken from the write.
     static func releaseNote(unlinked: Bool, ownerAfterRelease: TagOwner) -> String? {
         guard unlinked else {
-            return "The copy was written, but another spool still claims that tag."
+            return String(localized: "The copy was written, but another spool still claims that tag.", comment: "Notice after cloning a tag when the previous owner could not be released.")
         }
         switch ownerAfterRelease {
         case .none:
             return nil
         case .spool(_, let label):
-            return "The copy was written, but \(label) still holds that tag in a field SpoolKid cannot change."
+            return String(localized: "The copy was written, but \(label) still holds that tag in a field SpoolKid cannot change.", comment: "Notice after cloning a tag when FilaMan itself still holds the old tag. %@ is the spool's name.")
         case .filament(_, let label):
-            return "The copy was written, but the filament \(label) still claims that tag."
+            return String(localized: "The copy was written, but the filament \(label) still claims that tag.", comment: "Notice after cloning a tag when a filament still claims the old tag. %@ is the filament's name.")
         case .location(let name):
-            return "The copy was written, but \(name) still claims that tag."
+            return String(localized: "The copy was written, but \(name) still claims that tag.", comment: "Notice after cloning a tag when a location still claims the old tag. %@ is the location's name.")
         }
     }
 
@@ -252,7 +252,7 @@ enum TagCloneService {
             return nil
         case .askToLinkSpool(let spoolID, let label, let uid):
             guard let spool = store.spools.first(where: { $0.id == spoolID }) else {
-                return "\(label) could not be found, so the copy was not linked to it."
+                return String(localized: "\(label) could not be found, so the copy was not linked to it.", comment: "Notice after cloning a tag: the spool to link no longer exists. %@ is the spool's name.")
             }
             return await TagLinkService.assign(uid, to: spool, in: store).followUpNote
         case .askToAddToLocation(let uuid, let name, let uid):

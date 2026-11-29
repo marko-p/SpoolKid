@@ -22,6 +22,11 @@ struct ServerTagWriteRuleTests {
                 == .refused("This tag is linked to Elegoo Red. Try again when the server is back."))
     }
 
+    @Test func anOwnedTagWithoutAKnownOwnerNameIsRefusedWithAWholeSentence() {
+        #expect(ServerTagWriteRule.gate(isDown: true, links: false, isOwned: true, ownerName: nil)
+                == .refused("This tag is linked to a spool. Try again when the server is back."))
+    }
+
     @Test func anUnownedTagIsAllowedWhenDown() {
         #expect(ServerTagWriteRule.gate(isDown: true, links: false, isOwned: false, ownerName: nil) == .allowed)
     }

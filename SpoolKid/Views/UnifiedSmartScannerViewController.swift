@@ -231,13 +231,14 @@ final class UnifiedSmartScannerViewController: UIViewController, AVCaptureMetada
     private func setupCancelButton() {
         let cancelButton = UIButton(type: .system)
         var config = UIButton.Configuration.plain()
-        config.title = "Cancel"
+        let cancelTitle = String(localized: "Cancel", comment: "Button over the camera in the label and QR scanner: close the scanner.")
+        config.title = cancelTitle
         config.baseForegroundColor = .white
         config.background.backgroundColor = UIColor.black.withAlphaComponent(0.35)
         config.background.cornerRadius = 12
         config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20)
         let titleFont = UIFont.systemFont(ofSize: 18, weight: .semibold)
-        config.attributedTitle = AttributedString("Cancel", attributes: AttributeContainer([.font: titleFont]))
+        config.attributedTitle = AttributedString(cancelTitle, attributes: AttributeContainer([.font: titleFont]))
         cancelButton.configuration = config
         cancelButton.translatesAutoresizingMaskIntoConstraints = false
         cancelButton.addTarget(self, action: #selector(cancelTapped), for: .touchUpInside)
@@ -414,7 +415,7 @@ final class UnifiedSmartScannerViewController: UIViewController, AVCaptureMetada
     private func setupFallbackButton() {
         let button = UIButton(type: .system)
         var config = UIButton.Configuration.filled()
-        config.title = "Use This Reading"
+        config.title = String(localized: "Use This Reading", comment: "Button over the camera in the label scanner: accept the text read so far instead of waiting for a clearer reading.")
         config.baseBackgroundColor = UIColor(named: "AccentColor") ?? .systemOrange
         config.baseForegroundColor = .white
         config.cornerStyle = .large
@@ -539,7 +540,7 @@ final class UnifiedSmartScannerViewController: UIViewController, AVCaptureMetada
               qualityPendingHint != qualityEmittedHint else { return }
         qualityEmittedHint = qualityPendingHint
         emitStatus(hint?.rawValue ?? OCRFrameQuality.normalPrompt)
-        let labelText = hint?.rawValue ?? ""
+        let labelText = hint?.displayText ?? ""
         DispatchQueue.main.async { [weak self] in
             guard let label = self?.qualityHintLabel else { return }
             label.text = labelText

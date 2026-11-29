@@ -24,7 +24,7 @@ struct ManufacturerPageView: View {
     /// nest one level only (owner, 2026-11-03).
     var isNested = false
 
-    @Environment(\.dismiss) private var dismiss
+    private let leave = PageExit()
     @EnvironmentObject private var emptySpools: EmptySpoolLibrary
     @AppStorage(AppConfig.confirmBeforeDeleteKey) private var confirmBeforeDelete: Bool = true
 
@@ -54,6 +54,8 @@ struct ManufacturerPageView: View {
                     .pageTitle("Manufacturer")
             }
         }
+        // The wide Library hides its bar while this page edits inline.
+        .holdsLibraryDetail(isEditing)
         .task {
             if vendor == nil { await store.fetchVendors() }
             // Only for a manufacturer that exists: a miss shows Not Found at once.
@@ -73,6 +75,7 @@ struct ManufacturerPageView: View {
             emptySpoolsSection(vendor)
             deleteSection(vendor)
         }
+        .readableContentWidth()
         .listStyle(.insetGrouped)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -130,7 +133,7 @@ struct ManufacturerPageView: View {
                     if isNested {
                         filamentLabel(filament, stock: stock[filament.id])
                     } else {
-                        NavigationLink {
+                        PushLink(push: LibraryPush(.filament(filament.id), isNested: true)) {
                             FilamentPageView(store: store, filamentID: filament.id, isNested: true)
                         } label: {
                             filamentLabel(filament, stock: stock[filament.id])
@@ -191,7 +194,7 @@ struct ManufacturerPageView: View {
                 record: .vendor(id: vendor.id, name: vendor.name),
                 store: store,
                 confirmBeforeDelete: confirmBeforeDelete,
-                onDeleted: { dismiss() }
+                onDeleted: { leave() }
             )
         }
     }
