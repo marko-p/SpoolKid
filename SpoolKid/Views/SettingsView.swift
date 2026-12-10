@@ -28,8 +28,7 @@ struct SettingsView: View {
     @AppStorage(AppConfig.nfcTagFormatKey) private var nfcTagFormat: String = TagFormat.openSpool.rawValue
     @AppStorage(AppConfig.recentTagsKeepFormatKey) private var recentTagsKeepFormat: Bool = true
     @AppStorage(AppConfig.writeOpacityToTagsKey) private var writeOpacityToTags: Bool = true
-    @AppStorage(AppConfig.printerAddressKey) private var printerAddress = ""
-    @AppStorage(AppConfig.printerNameKey) private var printerName = PrinterProfile.snapmakerU1.name
+    @EnvironmentObject private var printers: PrinterRegistry
     @AppStorage(AppConfig.confirmBeforeDeleteKey) private var confirmBeforeDelete: Bool = true
     @AppStorage(AppConfig.selectTextOnFocusKey) private var selectTextOnFocus: Bool = true
     @AppStorage(AppConfig.colorMapIslandBaseDiameterKey) private var colorMapIslandBaseDiameter: Double = 12
@@ -40,6 +39,15 @@ struct SettingsView: View {
 
     private var buildNumber: String {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
+    }
+
+    /// One printer: its name; several: how many; none: "Not set up".
+    private var printerRowValue: String {
+        switch printers.printers.count {
+        case 0: String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet.")
+        case 1: printers.printers[0].name
+        case let count: String(localized: "\(count) printers", comment: "Settings row value when several printers are saved. %lld is how many; the catalog has plural forms.")
+        }
     }
 
     var body: some View {
@@ -56,12 +64,13 @@ struct SettingsView: View {
             // tab appears once it is.
             Section {
                 NavigationLink {
-                    PrinterSettingsView()
+                    // The list shows its own empty state, so removing the last printer does not flip this row to the Add form.
+                    PrintersListView()
                 } label: {
                     HStack {
                         Label { Text(verbatim: "Snapmaker U1") } icon: { Image(systemName: "printer") }
                         Spacer()
-                        Text(PrinterService.isConfigured(address: printerAddress) ? printerName : String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet."))
+                        Text(printerRowValue)
                             .foregroundStyle(.secondary)
                     }
                 }

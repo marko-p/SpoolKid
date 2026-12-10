@@ -23,8 +23,12 @@
 
 import SwiftUI
 
-struct SpoolGroupingMenu: View {
-    enum Style {
+/// Equatable on what it shows: the spool lists sit under `ContentView`, which
+/// observes `PrinterRegistry`, so every live printer push re-renders them, and a
+/// redraw while the menu is open makes it flicker (as the Printer tab's title
+/// menu did). Callers apply `.equatable()`.
+struct SpoolGroupingMenu: View, Equatable {
+    nonisolated enum Style {
         /// An icon-only toolbar button.
         case toolbarButton
         /// The screen's title, in `HarmonizedSearchList`'s title slot.
@@ -41,6 +45,10 @@ struct SpoolGroupingMenu: View {
         self._grouping = grouping
         self.fallback = fallback
         self.style = style
+    }
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.grouping == rhs.grouping && lhs.fallback == rhs.fallback && lhs.style == rhs.style
     }
 
     private var current: SpoolGrouping {

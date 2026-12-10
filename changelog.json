@@ -1,5 +1,95 @@
 [
   {
+    "version": "0.37",
+    "date": "2026-12-10",
+    "headline": "Several printers and a live camera",
+    "changes": [
+      {
+        "kind": "added",
+        "text": "Add more than one Snapmaker U1 and switch between them from the Printer tab's title."
+      },
+      {
+        "kind": "added",
+        "text": "The Printer tab has a camera card: watch the printer's camera or its screen, and tap the screen to use it. Fullscreen turns to landscape, or shows every source at once in portrait."
+      },
+      {
+        "kind": "added",
+        "text": "Show or hide the Printer tab's cards with Customize, as on Home."
+      },
+      {
+        "kind": "added",
+        "text": "With a Snapmaker U1 on Extended Firmware, SpoolKid turns on the tag store the printer reads (SpoolLink by default) and copies your tag links into it, so the printer finds your spools."
+      },
+      {
+        "kind": "improved",
+        "text": "The Printer tab opens with a status card: progress and time left as the U1's own screen shows them, bed and chamber temperatures, and how the last print ended."
+      },
+      {
+        "kind": "improved",
+        "text": "ACE 2 Pro units start folded and open one by one, with a summary on the title row and a Drying badge while the dryer runs."
+      },
+      {
+        "kind": "improved",
+        "text": "Assigning a spool to a toolhead asks in one short popup instead of a separate screen."
+      },
+      {
+        "kind": "fixed",
+        "text": "Colors with 8 hex digits (a translucent filament's color in Spoolman) are accepted, and their opacity is written to the tag."
+      },
+      {
+        "kind": "fixed",
+        "text": "Toolhead notes no longer show a warning sign; it now marks only real problems."
+      },
+      {
+        "kind": "fixed",
+        "text": "The Library's Group By menu and the Printer tab's title menu no longer flicker while open."
+      }
+    ]
+  },
+  {
+    "version": "0.36",
+    "date": "2026-12-05",
+    "headline": "ACE 2 Pro and Italian",
+    "changes": [
+      {
+        "kind": "added",
+        "text": "SpoolKid speaks Italian."
+      },
+      {
+        "kind": "added",
+        "text": "The Printer tab shows Snapmaker ACE 2 Pro units with their bays, dryer and feed lines. Start or stop drying, and load or unload filament from a bay."
+      },
+      {
+        "kind": "added",
+        "text": "Load or unload several toolheads at once from the Printer tab."
+      },
+      {
+        "kind": "added",
+        "text": "When an ACE bay's tag matches a spool in your Library, SpoolKid offers to assign that spool to its toolhead."
+      },
+      {
+        "kind": "improved",
+        "text": "On iPad and the open Duo, ACE units sit beside the printer, with lines showing which bay feeds which toolhead."
+      },
+      {
+        "kind": "added",
+        "text": "The Etekcity ENS-C551S-SUS scale sends its weights to SpoolKid's weighing screens."
+      },
+      {
+        "kind": "fixed",
+        "text": "Starting or stopping the dryer while the printer is busy, such as during bed leveling, no longer times out."
+      },
+      {
+        "kind": "fixed",
+        "text": "Linking a tag no longer warns that it overwrites the spool's other tags."
+      },
+      {
+        "kind": "improved",
+        "text": "Bottom-bar buttons are spaced evenly and line up."
+      }
+    ]
+  },
+  {
     "version": "0.35",
     "date": "2026-11-29",
     "headline": "SpoolKid on iPad, in four languages",

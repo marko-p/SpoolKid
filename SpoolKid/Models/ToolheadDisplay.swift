@@ -61,12 +61,22 @@ nonisolated struct ToolheadDisplay: Equatable, Sendable {
     let nozzleText: String?
     let weightLeftText: String?
     let sourceLabel: String?
+    /// Problems or steps the user must take; these, and only these, draw the warning sign.
     let attention: [String]
+    /// What happened, for information only (`ToolheadNote`): no warning sign.
+    var notes: [String] = []
     let accessibilityLabel: String
+    /// The source label is the orange "Spool found" cue (`AceSpoolOffer`).
+    var sourceIsCue = false
 
+    var showsWarning: Bool { !attention.isEmpty }
+
+    /// `source` replaces the toolhead's own where the app knows more (the
+    /// ACE bay's tag); `spoolFound` shows the cue in its place.
     static func make(
         toolhead: ToolheadState, extruder: ExtruderState?, activeToolhead: Int?,
-        activity printerActivity: PrinterActivity, weightLeftText: String?, attention: [String]
+        activity printerActivity: PrinterActivity, weightLeftText: String?, attention: [String], notes: [String] = [],
+        source: ToolheadState.Source? = nil, spoolFound: Bool = false
     ) -> ToolheadDisplay {
         let number = toolhead.index + 1
         let isActive = activeToolhead == toolhead.index
@@ -130,12 +140,16 @@ nonisolated struct ToolheadDisplay: Equatable, Sendable {
         var spoken = ["T\(number)"]
         if let filamentLabel { spoken.append(filamentLabel) } else if let emptyText { spoken.append(emptyText) }
         if let brand { spoken.append(brand) }
-        if let sourceLabel = toolhead.source.label { spoken.append(sourceLabel) }
+        let sourceLabel = spoolFound
+            ? String(localized: "Spool found", comment: "Printer tab, small orange label on a toolhead card: the ACE bay feeding this toolhead read a tag that belongs to a Library spool the toolhead doesn't have yet.")
+            : (source ?? toolhead.source).label
+        if let sourceLabel { spoken.append(sourceLabel) }
         if let activity { spoken.append(activity.label) }
         if let temperatureText { spoken.append(temperatureText) }
         if let weightText { spoken.append(weightText) }
         if let loadText { spoken.append(loadText) }
         spoken.append(contentsOf: attention)
+        spoken.append(contentsOf: notes)
 
         return ToolheadDisplay(
             number: number,
@@ -151,9 +165,11 @@ nonisolated struct ToolheadDisplay: Equatable, Sendable {
             loadText: loadText,
             nozzleText: nozzleText,
             weightLeftText: weightLeftText,
-            sourceLabel: toolhead.source.label,
+            sourceLabel: sourceLabel,
             attention: attention,
-            accessibilityLabel: spoken.joined(separator: ", ")
+            notes: notes,
+            accessibilityLabel: spoken.joined(separator: ", "),
+            sourceIsCue: spoolFound
         )
     }
 }

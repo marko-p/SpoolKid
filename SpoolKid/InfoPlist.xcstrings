@@ -30,6 +30,12 @@
             "value" : "SpoolKid needs NFC to scan and write filament spools."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid usa NFC per scansionare e scrivere le bobine di filamento."
+          }
+        },
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -58,6 +64,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SpoolKid uses Bluetooth to read weights from a Bluetooth kitchen scale."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid usa Bluetooth per leggere il peso da una bilancia da cucina Bluetooth."
           }
         },
         "sl" : {
@@ -90,6 +102,12 @@
             "value" : "SpoolKid uses the camera to scan spool labels and QR codes, capture a spool's color, and photograph empty spools for your library."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid usa la fotocamera per scansionare etichette e codici QR delle bobine, rilevare il colore di una bobina e fotografare le bobine vuote per la Libreria."
+          }
+        },
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -118,6 +136,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SpoolKid connects to your Spoolman or FilaMan server and your printer on your local network to keep your filament inventory in sync and show what is in each toolhead."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid si connette al server Spoolman o FilaMan e alla stampante sulla rete locale per mantenere sincronizzato l’inventario dei filamenti e mostrare cosa c’è in ogni testina."
           }
         },
         "sl" : {

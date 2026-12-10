@@ -65,7 +65,7 @@ Reads and writes NTAG213/215/216 (and ISO 15693 for OpenPrintTag). Reading detec
 ### Camera and scale
 
 - **Label scan:** reads QR codes and filament labels (OCR) and fills in the spool.
-- **Bluetooth scale:** weigh spools one after another and save the remaining weight.
+- **Bluetooth scale:** weigh spools one after another and save the remaining weight. See [supported scales](SCALES.md).
 - **Color capture:** read a filament's color with the camera, optionally against a reference card.
 - **Color Matching:** pick colors from a photo and find your closest spools; Filter by Color offers color harmonies.
 

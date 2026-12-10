@@ -22,6 +22,8 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
     let canLayerMix: Bool
     let hasToolheadTagReaders: Bool
     let readsColorAlpha: Bool
+    /// The Klipper object reporting the enclosure temperature, nil when there is none.
+    let chamberSensor: String?
     /// What Set by Hand offers, and nothing else (owner, 2026-11-09: U1
     /// compatibility first). The U1 takes any name, but its firmware has load,
     /// unload and soft-feed settings only for these types (filament parameters
@@ -37,20 +39,21 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
 
     init(
         name: String, toolheadCount: Int, canLayerMix: Bool, hasToolheadTagReaders: Bool,
-        readsColorAlpha: Bool, materials: [String], subtypes: [String: [String]]
+        readsColorAlpha: Bool, chamberSensor: String?, materials: [String], subtypes: [String: [String]]
     ) {
         self.name = name
         self.toolheadCount = toolheadCount
         self.canLayerMix = canLayerMix
         self.hasToolheadTagReaders = hasToolheadTagReaders
         self.readsColorAlpha = readsColorAlpha
+        self.chamberSensor = chamberSensor
         self.materials = materials
         self.subtypesByMaterial = subtypes
     }
 
     static let snapmakerU1 = PrinterProfile(
         name: "Snapmaker U1", toolheadCount: 4, canLayerMix: true,
-        hasToolheadTagReaders: true, readsColorAlpha: true,
+        hasToolheadTagReaders: true, readsColorAlpha: true, chamberSensor: "temperature_sensor cavity",
         materials: [
             "PLA", "PLA-CF", "PETG", "PETG-CF", "ABS", "ASA", "PC", "PC-ABS", "PA", "PA-CF", "PA-GF",
             "PA6-CF", "PA6-GF", "PAHT-CF", "TPU", "PEBA", "PVA"

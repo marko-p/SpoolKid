@@ -59,6 +59,11 @@ nonisolated struct AppConfig {
     /// Mirrors paxx12's `use_spoolman_uid`; on by default, like his.
     static let spoolmanNativeTagsEnabledKey = "spoolman_native_tags_enabled" // Bool, default true
 
+    /// Printer/store pairs SpoolKid already switched on to match a U1
+    /// (`PrinterTagStoreMatch.matchedKey`), so a store the user switches off
+    /// afterwards stays off.
+    static let printerTagStoreMatchedKey = "printer_tag_store_matched"      // [String], absent = []
+
     /// Whether new tag links go to FilaMan's `rfid_uid` (FilaMan Tags). Absent
     /// means off: an upgrader keeps today's behaviour. A fresh install writes
     /// true (`TagIdentityMigration.persistFreshInstallIfNeeded`).
@@ -101,9 +106,26 @@ nonisolated struct AppConfig {
     static let writeOpacityToTagsKey = "write_opacity_to_tags"               // Bool, default true
     /// The tab the app reopens on (`AppTab.rawValue`).
     static let lastSelectedTabKey = "last_selected_tab"                      // Int, unregistered
-    static let printerAddressKey = "printer_address"                         // String, unregistered
-    static let printerNameKey = "printer_name"                               // String, unregistered
-    static let printerAssignmentWatchKey = "printer_assignment_watch"        // Data, unregistered
+    /// The saved printers, Data (JSON `[SavedPrinter]`), unregistered.
+    static let savedPrintersKey = "printers"
+    /// The printer the app is showing, String (UUID), unregistered.
+    static let selectedPrinterKey = "selected_printer_id"
+    /// Per-printer toolhead watches, Data (JSON `[String(uuid): ToolheadAssignmentWatch]`), unregistered.
+    static let printerAssignmentWatchesKey = "printer_assignment_watches"
+    // Single-printer keys from before the printer list. Read only by
+    // `SavedPrinterStore.upgradeLegacy`, which moves them into the list once.
+    static let legacyPrinterAddressKey = "printer_address"                         // String, unregistered (legacy)
+    static let legacyPrinterNameKey = "printer_name"                               // String, unregistered (legacy)
+    static let legacyPrinterAssignmentWatchKey = "printer_assignment_watch"        // Data, unregistered (legacy)
+    /// The ACE 2 Pro unit cards the user opened on the Printer tab: `AceFoldState`, newline-joined unit objects, String, unregistered (default: all folded).
+    static let aceOpenedUnitsKey = "printer_ace_opened_units"                // String, unregistered
+    /// Whether the Printer tab's camera card is open (it polls only then), Bool, unregistered (default false: folded).
+    static let printerCameraOpenKey = "printer_camera_open"
+    /// Which side of the info card the first ACE 2 Pro unit sits on, on wide screens.
+    /// Legacy single-printer key; moved into `SavedPrinter` by `SavedPrinterStore.upgradeLegacy`.
+    static let legacyAceFirstSideKey = "printer_ace_first_side"                    // String, unregistered (legacy, default left)
+    /// Legacy single-printer key; moved into `SavedPrinter` by `SavedPrinterStore.upgradeLegacy`.
+    static let legacyAceFillOrderKey = "printer_ace_fill_order"                    // String, unregistered (legacy, default acrossFirst)
     static let loadoutMinimumRemainingKey = "loadout_minimum_remaining"      // Double, default 10 (grams)
     /// Whether the planner may use multi-colour spools, matched on any colour.
     static let loadoutIncludesMultiColorKey = "loadout_includes_multi_color" // Bool, unregistered (default false)
@@ -125,6 +147,7 @@ nonisolated struct AppConfig {
     static let tagLedgerKey = "tag_ledger"                                  // Data (legacy global [String: Int] UID→spoolId; adopted into the first active backend's scope, then removed)
     static let tagLedgerScopedKey = "tag_ledger_scoped"                     // Data (encoded [String: [String: Int]] backend scope → UID→spoolId)
     static let dashboardHiddenCardsKey = "dashboard_hidden_cards"           // Data (encoded [String: Bool] per-DashboardCardKind visibility override)
+    static let printerHiddenCardsKey = "printer_hidden_cards"               // Data (encoded [String: Bool] per-PrinterCardKind visibility override)
 
     // MARK: - Spool Form "Remember Last"
 

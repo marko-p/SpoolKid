@@ -3,7 +3,7 @@
 //  SpoolKid
 //
 //  Purpose: How wide each of the Printer tab's four toolheads is drawn, so the
-//  row fills the space under the header and above the floating bar: as wide as
+//  row fills the space under the info card and above the floating bar: as wide as
 //  the row allows, no wider than 160 pt, and no taller than what is left.
 //
 
@@ -30,29 +30,6 @@ nonisolated enum PrinterRowLayout {
         return max(0, min(maxToolheadWidth, share, byHeight))
     }
 
-    static let headerMinWidth: CGFloat = 300
-    static let headerMaxWidth: CGFloat = 420
-    /// The drawn header's shape (`U1Outline.size`, 445 × 270).
-    static let headerHeightPerWidth: CGFloat = 270.0 / 445
     /// Where a toolhead shows its full detail (`ToolheadDisplay.Detail.forWidth`).
     static let fullDetailWidth: CGFloat = 120
-
-    static func headerHeight(width: CGFloat) -> CGFloat { width * headerHeightPerWidth }
-
-    /// The header's width: 420 pt (or the screen's width when narrower), shrunk
-    /// down to 300 pt only when the screen is wide enough for four full-detail
-    /// toolheads and the height left under a 420-pt header would keep them
-    /// compact. `fixedHeight` is everything else on the screen: padding, gaps,
-    /// the job line.
-    static func headerWidth(availableWidth: CGFloat, availableHeight: CGFloat, fixedHeight: CGFloat) -> CGFloat {
-        let usual = min(headerMaxWidth, max(0, availableWidth))
-        let wideEnough = availableWidth >= CGFloat(count) * fullDetailWidth + spacing * CGFloat(count - 1)
-        guard wideEnough else { return usual }
-        // One point over the threshold, so rounding cannot land just under it.
-        let fullRowHeight = (fullDetailWidth + 1) * heightPerWidth
-        let roomForHeader = availableHeight - fixedHeight - fullRowHeight
-        guard roomForHeader < headerHeight(width: usual) else { return usual }
-        let fitting = roomForHeader / headerHeightPerWidth
-        return min(usual, max(headerMinWidth, fitting))
-    }
 }

@@ -989,6 +989,8 @@ struct MigrationServiceTests {
     var spoolCreateNote: String?
     /// Makes `setCardUIDs` fail with this message, as a refused PATCH would.
     var setCardUIDsError: String?
+    /// Fails a write made from a cancelled task, as `URLSession` does.
+    var setCardUIDsFailsWhenCancelled = false
     /// Makes only these `setCardUIDs` calls fail (1-based, in call order), so a
     /// test can let a release land and refuse the claim after it.
     var failSetCardUIDsCalls: Set<Int> = []
@@ -1148,6 +1150,10 @@ struct MigrationServiceTests {
     }
     func setCardUIDs(spoolId: Int, uids: [String]) async -> Bool {
         setCardUIDsCalls.append((spoolId: spoolId, uids: uids))
+        if setCardUIDsFailsWhenCancelled, Task.isCancelled {
+            errorMessage = "cancelled"
+            return false
+        }
         if let setCardUIDsError {
             errorMessage = setCardUIDsError
             return false

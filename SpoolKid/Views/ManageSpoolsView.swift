@@ -328,7 +328,7 @@ struct ManageSpoolsView: View {
             // list lowers it for them only; every other row is a normal list row
             // (O25). Colour sections show filament-named rows.
             compactRowHeight: layout.usesCompactRows && !showsRoleSections ? SpoolUsageRow.compactRowHeight : nil,
-            titleMenu: groupingIsTitle ? AnyView(SpoolGroupingMenu(grouping: groupingBinding, style: .title)) : nil,
+            titleMenu: groupingIsTitle ? AnyView(SpoolGroupingMenu(grouping: groupingBinding, style: .title).equatable()) : nil,
             // Hidden while selecting: Select acts on spools, and the shortcut
             // rows have nothing to select.
             leadingSections: isEditing ? nil : leadingRows,
@@ -340,7 +340,7 @@ struct ManageSpoolsView: View {
             contentIsSectioned: true,
             trailing: {
                 if offersGrouping && !groupingIsTitle {
-                    SpoolGroupingMenu(grouping: groupingBinding)
+                    SpoolGroupingMenu(grouping: groupingBinding).equatable()
                 }
                 SortMenu(
                     title: "Sort & Filter",

@@ -36,18 +36,27 @@ struct LocalizationRenderingTests {
         #expect(spoolCount(2, in: "en") == "2 spools")
     }
 
+    /// Italian has two plural forms: one (1) and other (0, 2, 5…).
+    @Test func italianSpoolCountForms() {
+        #expect(spoolCount(1, in: "it") == "1 bobina")
+        #expect(spoolCount(0, in: "it") == "0 bobine")
+        #expect(spoolCount(2, in: "it") == "2 bobine")
+        #expect(spoolCount(5, in: "it") == "5 bobine")
+    }
+
     /// Every translation keeps both values, wherever its word order puts them.
     @Test func placeholderOrderSurvivesTranslation() {
-        for id in ["de", "sl", "zh-Hans"] {
+        for id in ["de", "sl", "zh-Hans", "it"] {
             let line = replaceLine(spool: 12, toolhead: "T2", in: id)
             #expect(line.contains("12"), "\(id): \(line)")
             #expect(line.contains("T2"), "\(id): \(line)")
         }
-        // German, Slovenian and Chinese are translated, so they differ from English.
+        // German, Slovenian, Chinese and Italian are translated, so they differ from English.
         let english = replaceLine(spool: 12, toolhead: "T2", in: "en")
         #expect(english == "Replaces Spoolman spool #12 on T2.")
         #expect(replaceLine(spool: 12, toolhead: "T2", in: "de") != english)
         #expect(replaceLine(spool: 12, toolhead: "T2", in: "sl") == "Zamenja kolut Spoolman #12 na: T2.")
+        #expect(replaceLine(spool: 12, toolhead: "T2", in: "it") != english)
         // Chinese puts the toolhead before the spool, so the positional placeholders swap.
         #expect(replaceLine(spool: 12, toolhead: "T2", in: "zh-Hans") == "将替换 T2 上的 Spoolman 料盘 #12。")
     }
@@ -62,5 +71,16 @@ struct LocalizationRenderingTests {
         #expect(render(LocalizedStringResource("Link (NDEF record type)", defaultValue: "Link", locale: zh, comment: "Inspect Tag screen: type of a well-known web address record, in the record heading. A noun (a web link), not the Link button.")) == "链接")
         #expect(render(LocalizedStringResource("Low (fill level)", defaultValue: "Low", locale: zh, comment: "Spool fill level label (25 to 50% left). Label under a counter on the Spool Status card on Home.")) == "偏低")
         #expect(render(LocalizedStringResource("Empty (fill level)", defaultValue: "Empty", locale: zh, comment: "Spool fill level label (no filament left). Label under a counter on the Spool Status card on Home.")) == "已空")
+    }
+
+    @Test func italianHomonymsRenderSeparately() {
+        func render(_ resource: LocalizedStringResource) -> String { String(localized: resource) }
+        let it = Locale(identifier: "it")
+        let close = render(LocalizedStringResource("Close", locale: it, comment: "Button at the bottom of an in-app message that closes it."))
+        let near = render(LocalizedStringResource("Close (color match)", defaultValue: "Close", locale: it, comment: "Color Matching result: how close a spool's color is to the picked color; a small difference. Not the Close button."))
+        #expect(close == "Chiudi")
+        #expect(near == "Vicino")
+        #expect(close != near)
+        #expect(near != "Close")
     }
 }

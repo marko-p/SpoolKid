@@ -91,20 +91,35 @@ struct UIDMappingUIStateTests {
         #expect(route == .none)
     }
 
-    @Test func spoolMatchSelectionShowsMappedTagOverwriteWarning() {
-        let text = TagTargetPicker.mappedTagDisclosureText(
-            for: Spool(
-                id: 42, filament: Self.testFilament,
-                extra: ["card_uids": CardUIDsCodec.encode(["first", "second"])],
-                statusId: nil, externalId: nil, purchaseDate: nil
-            )
+    /// Linking adds the scanned tag to the spool's links (`TagLinkService.assign`
+    /// appends), so a spool's existing tags are never overwritten — the
+    /// picker must not say they are.
+    @Test func linkPickerDoesNotWarnThatExistingTagsWillBeOverwritten() {
+        let spool = Spool(
+            id: 42, filament: Self.testFilament,
+            extra: ["card_uids": CardUIDsCodec.encode(["first", "second"])],
+            statusId: nil, externalId: nil, purchaseDate: nil
         )
 
-        #expect(text == "Mapped tags (will be overwritten): FIRST, SECOND")
+        #expect(TagTargetPicker.mappedTagDisclosureText(for: spool, linkTargets: [.cardUIDs]) == nil)
+        #expect(TagTargetPicker.mappedTagDisclosureText(for: spool, linkTargets: [.cardUIDs, .spoolmanTags]) == nil)
+    }
+
+    /// FilaMan Tags alone keeps one tag per spool: a link to a spool that
+    /// already has one is refused, so the row says so before the tap.
+    @Test func linkPickerNamesTheExistingTagWhenFilaManKeepsOnlyOne() {
+        let spool = Spool(
+            id: 42, filament: Self.testFilament,
+            extra: ["card_uids": CardUIDsCodec.encode(["first"])],
+            statusId: nil, externalId: nil, purchaseDate: nil
+        )
+
+        #expect(TagTargetPicker.mappedTagDisclosureText(for: spool, linkTargets: [.filamanTags])
+                == "Has tag FIRST. FilaMan keeps one tag per spool.")
     }
 
     @Test func spoolMatchSelectionOmitsMappedTagWarningWhenNoMappingsExist() {
-        let text = TagTargetPicker.mappedTagDisclosureText(for: Self.spool(lotNr: nil))
+        let text = TagTargetPicker.mappedTagDisclosureText(for: Self.spool(lotNr: nil), linkTargets: [.filamanTags])
 
         #expect(text == nil)
     }

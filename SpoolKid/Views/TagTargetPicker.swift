@@ -87,10 +87,16 @@ struct TagTargetPicker: View {
         SearchQuery.matches(searchText, in: [filament.listTitle, filament.vendor?.name, filament.material])
     }
 
-    static func mappedTagDisclosureText(for spool: Spool) -> String? {
-        let mappedUIDs = spool.mappedCardUIDs
-        guard !mappedUIDs.isEmpty else { return nil }
-        return String(localized: "Mapped tags (will be overwritten): \(mappedUIDs.joined(separator: ", "))", comment: "Note under a spool row in the tag target picker: the spool already has tags that writing would replace. %@ is their UIDs separated by commas.")
+    /// A link ADDS the tag to the spool's links (`TagLinkService.assign`), so
+    /// a spool's existing tags are never replaced and need no warning — the
+    /// row's "Tags: n" already counts them. The one exception is FilaMan
+    /// Tags as the only store: it keeps one tag per spool and refuses the
+    /// link, so the row names the tag in the way. Same rule as the write
+    /// (`TagLinkService.replacementConflict`); the scanned UID is not known
+    /// here, and a spool already holding it is not offered as a target.
+    static func mappedTagDisclosureText(for spool: Spool, linkTargets: Set<TagStore>) -> String? {
+        guard let existing = TagLinkService.replacementConflict(uid: "", spool: spool, targets: linkTargets) else { return nil }
+        return String(localized: "Has tag \(existing). FilaMan keeps one tag per spool.", comment: "Note under a spool row in the tag target picker when FilaMan keeps one tag per spool: linking another tag to this spool will be refused. %@ is the UID of the tag the spool already has.")
     }
 
     /// A transfer with nothing ticked would move nothing; the rows wait for
@@ -318,7 +324,7 @@ struct TagTargetPicker: View {
                         .lineLimit(1)
                 }
 
-                if let mappedTagDisclosure = Self.mappedTagDisclosureText(for: match.spool) {
+                if let mappedTagDisclosure = Self.mappedTagDisclosureText(for: match.spool, linkTargets: store.tagIdentity.linkTargets) {
                     Text(mappedTagDisclosure)
                         .font(.caption2)
                         .foregroundStyle(.orange)
@@ -346,7 +352,7 @@ struct TagTargetPicker: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
-                if let mappedTagDisclosure = Self.mappedTagDisclosureText(for: spool) {
+                if let mappedTagDisclosure = Self.mappedTagDisclosureText(for: spool, linkTargets: store.tagIdentity.linkTargets) {
                     Text(mappedTagDisclosure)
                         .font(.caption2)
                         .foregroundStyle(.orange)

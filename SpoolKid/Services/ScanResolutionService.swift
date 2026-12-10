@@ -586,9 +586,11 @@ class ScanResolutionService {
         }
 
         // A tag's colors: one, or several for a multi-color spool (Coextruded).
-        // Only valid colors, so one junk extra cannot cost the primary.
+        // Only valid colors, so one junk extra cannot cost the primary. A
+        // translucent primary keeps its alpha as RRGGBBAA (issue #30).
         let color = FilamentColors(
-            hexes: tagData.trimmedColors(max: FilamentColors.maxEditableColors)
+            hexes: Array(tagData.colors.hexes.compactMap(FilamentColors.normalizedHex)
+                .prefix(FilamentColors.maxEditableColors))
         ).draftFields(loaded: nil)
         let draft = FilamentDraft(
             name: Self.filamentName(from: tagData),

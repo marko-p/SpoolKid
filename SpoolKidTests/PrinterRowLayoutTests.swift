@@ -27,25 +27,4 @@ struct PrinterRowLayoutTests {
     @Test func noRoomGivesNoWidth() {
         #expect(PrinterRowLayout.toolheadWidth(rowWidth: 600, availableHeight: -10) == 0)
     }
-
-    @Test func theOpenDuoShrinksTheHeaderSoToolheadsReachFullDetail() {
-        // 951 x 555 pt of room, 84 pt of padding, gaps and job line.
-        let width = PrinterRowLayout.headerWidth(availableWidth: 919, availableHeight: 555, fixedHeight: 84)
-        #expect(width < 420 && width >= 300)
-        let row = 555 - 84 - PrinterRowLayout.headerHeight(width: width)
-        #expect(PrinterRowLayout.toolheadWidth(rowWidth: 919, availableHeight: row) >= 120)
-    }
-
-    @Test func aNarrowScreenKeepsTheUsualHeader() {
-        #expect(PrinterRowLayout.headerWidth(availableWidth: 434, availableHeight: 540, fixedHeight: 84) == 420)
-        #expect(PrinterRowLayout.headerWidth(availableWidth: 370, availableHeight: 700, fixedHeight: 84) == 370)
-    }
-
-    @Test func aTallWideScreenKeepsTheFullHeader() {
-        #expect(PrinterRowLayout.headerWidth(availableWidth: 700, availableHeight: 1100, fixedHeight: 84) == 420)
-    }
-
-    @Test func theHeaderNeverGoesBelowThreeHundred() {
-        #expect(PrinterRowLayout.headerWidth(availableWidth: 700, availableHeight: 400, fixedHeight: 84) == 300)
-    }
 }

@@ -92,7 +92,10 @@ struct FilamentCorrection: Equatable {
     static func from(tag: ToolheadTagData, spool: Spool, spools: [Spool]) -> FilamentCorrection {
         FilamentCorrection(
             material: tag.material,
-            colorHexes: tag.colorHexes,
+            // A translucent tag's primary keeps its alpha as RRGGBBAA (issue #30).
+            colorHexes: tag.colorHexes.enumerated().map { index, hex in
+                index == 0 ? FilamentOpacity.hex(rgb: hex, alpha: tag.alpha) : hex
+            },
             otherSpools: spools.filter { $0.filament.id == spool.filament.id && $0.id != spool.id }.count
         )
     }

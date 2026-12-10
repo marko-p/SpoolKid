@@ -44,9 +44,11 @@ struct WelcomeGuideView: View {
     @State private var selectedFormat: TagFormat = .openSpool
     @State private var selectedBackend: BackendKind = .local
     @State private var showSkipSummary = false
-    @EnvironmentObject private var printer: PrinterService
-    @AppStorage(AppConfig.printerAddressKey) private var printerAddress = ""
+    @EnvironmentObject private var printers: PrinterRegistry
     @State private var printerDraft = ""
+    /// The printer this guide saved, so a second Connect edits it instead of adding another.
+    @State private var addedPrinterID: UUID?
+    @State private var printerProblem: String?
 
     private let totalSteps = 4
 
@@ -411,17 +413,18 @@ struct WelcomeGuideView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     ServerAddressField(placeholder: "http://192.168.1.50", text: $printerDraft)
-                    Button("Connect") {
-                        printerAddress = printerDraft
-                        Task { await printer.connect() }
-                    }
+                    Button("Connect") { connectPrinter() }
                     .buttonStyle(.bordered)
                     .frame(minHeight: 44)
                     .disabled(!ServerAddress.isUsable(printerDraft))
-                    if let status = Self.printerStatusText(printer.connection) {
+                    if let printerProblem {
+                        Text(printerProblem)
+                            .font(.footnote)
+                            .foregroundStyle(Color.orange)
+                    } else if let status = Self.printerStatusText(printers.service.connection) {
                         Text(status)
                             .font(.footnote)
-                            .foregroundStyle(printer.connection == .online ? Color.secondary : Color.orange)
+                            .foregroundStyle(printers.service.connection == .online ? Color.secondary : Color.orange)
                     }
                     Text("Enter your printer's IP address or host name. You can skip this and set it up later in Settings.")
                         .font(.footnote)
@@ -436,7 +439,7 @@ struct WelcomeGuideView: View {
             Button {
                 withAnimation { currentStep = 3 }
             } label: {
-                Text(PrinterService.isConfigured(address: printerAddress)
+                Text(printers.hasPrinters
                     ? String(localized: "Continue", comment: "Button that moves to the next step of the Welcome guide (here: the printer step, shown once a printer address is entered); also closes the What's New sheet.")
                     : String(localized: "Skip for Now", comment: "Welcome guide printer step button, shown while no printer address is entered."))
                     .font(.headline)
@@ -449,7 +452,20 @@ struct WelcomeGuideView: View {
             .padding(.bottom, 16)
             .background(.bar)
         }
-        .onAppear { if printerDraft.isEmpty { printerDraft = printerAddress } }
+    }
+
+    /// Saves the typed address as a printer (or updates the one this guide saved) and connects.
+    private func connectPrinter() {
+        printerProblem = nil
+        let result = addedPrinterID.map { printers.update($0, name: "", address: printerDraft) }
+            ?? printers.add(name: "", address: printerDraft)
+        switch result {
+        case .added(let id):
+            addedPrinterID = id
+            Task { await printers.service.connect() }
+        default:
+            printerProblem = result.message
+        }
     }
 
     // MARK: - Step 4: Completion
@@ -486,7 +502,7 @@ struct WelcomeGuideView: View {
                             summaryRow(
                                 icon: "printer",
                                 label: "Printer",
-                                value: PrinterService.isConfigured(address: printerAddress) ? "Snapmaker U1" : String(localized: "Not set up", comment: "Welcome guide completion step: printer row value when no printer was set up.")
+                                value: printers.hasPrinters ? (printers.selected?.name ?? "Snapmaker U1") : String(localized: "Not set up", comment: "Welcome guide completion step: printer row value when no printer was set up.")
                             )
                         }
                         .padding(.horizontal, 32)

@@ -34,6 +34,12 @@ struct StringCatalogAuditTests {
         #expect(found == [.init(key: "%lld spools", language: "sl", problem: .missingPluralForms(["few", "two"]))])
     }
 
+    @Test func italianPluralNeedsItsForms() throws {
+        let json = catalog("\"%lld spools\":{\"localizations\":{\"en\":\(plural(["one", "other"])),\"it\":\(plural(["other"]))}}")
+        let found = try StringCatalogAudit.findings(catalogJSON: json, languages: ["it"])
+        #expect(found == [.init(key: "%lld spools", language: "it", problem: .missingPluralForms(["one"]))])
+    }
+
     @Test func skipsDoNotTranslate() throws {
         let json = catalog("\"SpoolKid\":{\"shouldTranslate\":false,\"localizations\":{\"en\":\(unit("SpoolKid"))}}")
         let found = try StringCatalogAudit.findings(catalogJSON: json, languages: ["de", "sl", "zh-Hans"])
@@ -169,7 +175,7 @@ struct StringCatalogAuditTests {
     }
 
     @Test func shippedCatalogIsComplete() throws {
-        let languages = ["de", "sl", "zh-Hans"]
+        let languages = ["de", "sl", "zh-Hans", "it"]
         let localizable = StringCatalogAudit.repoCatalogURL()
         let infoPlist = localizable.deletingLastPathComponent().appendingPathComponent("InfoPlist.xcstrings")
         for url in [localizable, infoPlist] {

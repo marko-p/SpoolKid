@@ -2,8 +2,9 @@
 //  FilamentOpacity.swift
 //  SpoolKid
 //
-//  Purpose: Turns a filament's TD into the colour alpha tags and toolheads
-//  carry (0 transparent … 255 opaque), and decides what alpha a write gets.
+//  Purpose: Turns a filament's TD, or an 8-digit color's own alpha, into the
+//  colour alpha tags and toolheads carry (0 transparent … 255 opaque), and
+//  decides what alpha a write gets.
 //  TD is read as the thickness that blocks 90% of light, HueForge's working
 //  meaning. The inverse is for display only, marked as an estimate: TD is
 //  measured, a tag's alpha may be a guess, so nothing is ever stored from it.
@@ -65,18 +66,38 @@ nonisolated enum FilamentOpacity {
         return String(localized: "Opacity \(percent.formatted(.percent))", comment: "Printer toolhead sheet: the printer's opacity value. %@ is the percentage, already formatted, such as 55%.")
     }
 
-    /// The Write Tag form offers the switch for a filament with a TD, on a
-    /// format that has somewhere to put the result.
-    static func offersWriteSwitch(td: Double?, format: TagFormat) -> Bool {
-        guard let td else { return false }
-        return TransmissionDistance.isValid(td) && format.carriesAlpha
+    /// The alpha an 8-digit color (`RRGGBBAA`, as Spoolman stores a
+    /// translucent filament) states. Nil for a 6-digit color, an opaque or
+    /// blank alpha pair, or anything that is not a color.
+    static func hexAlpha(_ hex: String) -> Int? {
+        guard let normalized = FilamentColors.normalizedHex(hex), normalized.count == 8,
+              let alpha = Int(normalized.suffix(2), radix: 16) else { return nil }
+        return stated(alpha: alpha)
     }
 
-    /// The alpha a tag write carries, nil for opaque. TD wins; with none, the
-    /// alpha the source tag carried stays, so rewriting a format with no TD
-    /// field does not turn a translucent tag opaque.
-    static func alphaToWrite(td: Double?, carried: Int?, format: TagFormat, enabled: Bool) -> Int? {
+    /// `rgb` with `alpha` appended as a hex pair when it is stated: the color
+    /// a backend keeps for a translucent tag (issue #30).
+    static func hex(rgb: String, alpha: Int?) -> String {
+        guard let alpha = alpha.flatMap(stated(alpha:)), let normalized = FilamentColors.normalizedHex(rgb) else { return rgb }
+        return String(normalized.prefix(6)) + String(format: "%02X", alpha)
+    }
+
+    /// The Write Tag form offers the switch for a filament with a TD or a
+    /// color with its own alpha, on a format that has somewhere to put it.
+    static func offersWriteSwitch(hexAlpha: Int? = nil, td: Double?, format: TagFormat) -> Bool {
+        guard format.carriesAlpha else { return false }
+        if hexAlpha.flatMap(stated(alpha:)) != nil { return true }
+        guard let td else { return false }
+        return TransmissionDistance.isValid(td)
+    }
+
+    /// The alpha a tag write carries, nil for opaque. The color's own alpha
+    /// wins (what the user set in their backend, issue #30), then TD; with
+    /// neither, the alpha the source tag carried stays, so rewriting a format
+    /// with no TD field does not turn a translucent tag opaque.
+    static func alphaToWrite(hexAlpha: Int? = nil, td: Double?, carried: Int?, format: TagFormat, enabled: Bool) -> Int? {
         guard enabled, format.carriesAlpha else { return nil }
+        if let hexAlpha = hexAlpha.flatMap(stated(alpha:)) { return hexAlpha }
         if let td, TransmissionDistance.isValid(td) { return stated(alpha: alpha(forTD: td)) }
         return carried.flatMap(stated(alpha:))
     }

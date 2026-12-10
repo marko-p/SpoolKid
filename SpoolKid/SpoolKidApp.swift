@@ -137,6 +137,9 @@ struct SpoolKidApp: App {
     /// would be recreated mid-flight and drop a visible prompt.
     @StateObject private var supportPrompts = SupportPromptService()
 
+    /// Says which way the app may turn (`OrientationLock`).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup {
             ContentView(
@@ -212,19 +215,21 @@ struct SpoolKidApp: App {
     /// Clears all UserDefaults entries for this app, resets TipKit data,
     /// and turns the reset flag back off.
     private static func resetAllAppData() {
+        // Credentials live in the Keychain, which is NOT part of the
+        // UserDefaults domain cleared below and survives app deletion. Until
+        // 2026-08-25 FilaMan's API key outlived a reset that claims to clear
+        // everything; Spoolman's password and token joined it there in the
+        // same change that added this line (016 / F3.2). Scoped to SpoolKid's
+        // own accounts — see the method's doc comment.
+        // This must run BEFORE the domain is cleared: the per-printer accounts
+        // are listed from the saved-printer list, which the clear empties.
+        KeychainStore.deleteSpoolKidSecrets()
+
         // Clear all UserDefaults for this app's bundle
         if let bundleId = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bundleId)
             UserDefaults.standard.synchronize()
         }
-        
-        // Credentials live in the Keychain, which is NOT part of the
-        // UserDefaults domain cleared above and survives app deletion. Until
-        // 2026-08-25 FilaMan's API key outlived a reset that claims to clear
-        // everything; Spoolman's password and token joined it there in the
-        // same change that added this line (016 / F3.2). Scoped to SpoolKid's
-        // own three accounts — see the method's doc comment.
-        KeychainStore.deleteSpoolKidSecrets()
 
         // Reset TipKit datastore
         try? Tips.resetDatastore()

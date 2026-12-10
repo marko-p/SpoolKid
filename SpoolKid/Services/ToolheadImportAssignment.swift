@@ -20,7 +20,7 @@ enum ToolheadImportAssignment {
     enum Step: Equatable {
         case send(ToolheadAssignment, filamanSpoolID: Int?)
         /// A forced write replaces what the toolhead holds; the user confirms
-        /// it first, always (`AssignSpoolView`).
+        /// it first, always (`AssignSpoolConfirmation`).
         case confirmFirst
         /// Nothing is queued: the user assigns it after the print.
         case waitForPrint

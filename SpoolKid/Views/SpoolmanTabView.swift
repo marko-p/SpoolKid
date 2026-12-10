@@ -427,10 +427,7 @@ struct SpoolmanTabView: View {
     /// the screen's one prominent action (owner, 2026-10-29), large and
     /// centred (owner, 2026-11-04).
     private var libraryActions: some View {
-        // Glass buttons add about 12 pt of their own between them on iOS
-        // 26.5 and none on the owner's device, so the spacing alone keeps
-        // them apart; four large ones still fit a 390-pt-wide iPhone 17e.
-        HStack(spacing: 8) {
+        HStack(spacing: FloatingBottomBarMetrics.largeButtonSpacing) {
             BottomBarButton(title: String(localized: "Locations", comment: "Library tab bottom bar icon button: open the locations list."), systemImage: "mappin.and.ellipse", large: true) {
                 LocationsTip().invalidate(reason: .actionPerformed)
                 page = .locations

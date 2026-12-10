@@ -86,7 +86,7 @@ struct SpoolSelectionView: View {
             // The bar already names the picker; a large title repeated it.
             showsLargeTitle: false,
             trailing: {
-                SpoolGroupingMenu(grouping: $groupingRaw, fallback: .none)
+                SpoolGroupingMenu(grouping: $groupingRaw, fallback: .none).equatable()
                 SortMenu(options: SpoolSortOption.self, field: $sortField, ascending: $sortAscending)
             }
         ) {

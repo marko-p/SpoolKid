@@ -11,7 +11,7 @@ import Foundation
 
 nonisolated enum AppLanguage {
     /// The languages the app ships a translation for. `en` is the source.
-    static let supported = ["en", "de", "sl", "zh-Hans"]
+    static let supported = ["en", "de", "sl", "zh-Hans", "it"]
 
     /// The first preferred localization the app ships, else English.
     static func current(preferredLocalizations: [String] = Bundle.main.preferredLocalizations) -> String {

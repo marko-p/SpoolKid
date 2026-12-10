@@ -95,6 +95,7 @@ struct ToolheadBigButton: View {
     let title: String
     let systemImage: String
     var prominent = false
+    var destructive = false
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -102,7 +103,11 @@ struct ToolheadBigButton: View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(prominent ? Color.white : (isEnabled ? Color.accentColor : Color.secondary))
+                .foregroundStyle(prominent ? Color.white : (isEnabled ? (destructive ? Color.red : Color.accentColor) : Color.secondary))
+                // A long title, such as a spool's name, wraps inside the button.
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(
                     RoundedRectangle(cornerRadius: 14).fill(
