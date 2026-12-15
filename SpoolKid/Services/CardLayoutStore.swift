@@ -60,6 +60,34 @@ nonisolated enum PrinterCardKind: String, CustomizableCard {
     var defaultVisible: Bool { true }
 }
 
+/// A Bambu printer's Printer tab cards: its info card and the AMS units with the external holder.
+nonisolated enum BambuPrinterCardKind: String, CustomizableCard {
+    case status, ams
+    var id: String { rawValue }
+    static let storageKey = AppConfig.bambuPrinterHiddenCardsKey
+    var title: String {
+        switch self {
+        case .status: String(localized: "Printer status", comment: "Name of a Printer tab card, in its Customize list: the card with the printer's name, state and print progress.")
+        case .ams: String(localized: "AMS units", comment: "Name of a Bambu printer's Printer tab cards, in its Customize list: the AMS filament units and the external spool holder. AMS is Bambu Lab's product name.")
+        }
+    }
+    var defaultVisible: Bool { true }
+}
+
+/// A Prusa printer's Printer tab cards: its info card and camera. The heads are always shown.
+nonisolated enum PrusaPrinterCardKind: String, CustomizableCard {
+    case status, camera
+    var id: String { rawValue }
+    static let storageKey = AppConfig.prusaPrinterHiddenCardsKey
+    var title: String {
+        switch self {
+        case .status: String(localized: "Printer status", comment: "Name of a Printer tab card, in its Customize list: the card with the printer's name, state and print progress.")
+        case .camera: String(localized: "Camera", comment: "Name of a Printer tab card, in its Customize list and as the card title: the printer's camera and screen pictures.")
+        }
+    }
+    var defaultVisible: Bool { true }
+}
+
 /// Card visibility for one screen, keyed by `Kind.storageKey`.
 nonisolated struct CardLayoutStore<Kind: CustomizableCard> {
     private let userDefaults: UserDefaults
@@ -81,3 +109,5 @@ nonisolated struct CardLayoutStore<Kind: CustomizableCard> {
 
 typealias DashboardLayoutStore = CardLayoutStore<DashboardCardKind>
 typealias PrinterLayoutStore = CardLayoutStore<PrinterCardKind>
+typealias BambuPrinterLayoutStore = CardLayoutStore<BambuPrinterCardKind>
+typealias PrusaPrinterLayoutStore = CardLayoutStore<PrusaPrinterCardKind>

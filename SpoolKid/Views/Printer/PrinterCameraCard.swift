@@ -18,7 +18,18 @@
 
 import SwiftUI
 
+/// Where a camera card's pictures come from, when not the U1 service: a
+/// Prusa printer's cameras through Prusa Connect.
+struct CameraCardSource {
+    let isOnline: Bool
+    let cameras: [PrinterCamera]
+    let feed: (PrinterCamera) -> CameraFeed
+    let show: ([PrinterCamera]) -> Void
+}
+
 struct PrinterCameraCard: View {
+    /// Nil: the U1 service in the environment.
+    var source: CameraCardSource? = nil
     @EnvironmentObject private var printer: PrinterService
     @EnvironmentObject private var registry: PrinterRegistry
     @Environment(\.scenePhase) private var scenePhase
@@ -28,10 +39,15 @@ struct PrinterCameraCard: View {
     /// What the fullscreen view shows; empty until it says.
     @State private var fullscreenShown: [PrinterCamera] = []
 
-    private var isOnline: Bool { printer.connection == .online }
+    private var isOnline: Bool { source?.isOnline ?? (printer.connection == .online) }
+    private var cameras: [PrinterCamera] { source?.cameras ?? printer.cameras }
+    private func feed(_ camera: PrinterCamera) -> CameraFeed { source?.feed(camera) ?? printer.cameraFeed(for: camera) }
+    private func show(_ shown: [PrinterCamera]) {
+        if let source { source.show(shown) } else { printer.showCameras(shown) }
+    }
 
     private var camera: PrinterCamera? {
-        PrinterCamera.chosen(registry.selected?.cameraID, from: printer.cameras)
+        PrinterCamera.chosen(registry.selected?.cameraID, from: cameras)
     }
 
     /// The sources to show now; the rest stop.
@@ -56,7 +72,7 @@ struct PrinterCameraCard: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             if isOpen, let camera {
-                CameraPicture(feed: printer.cameraFeed(for: camera), camera: camera, isFullscreen: false) { isFullscreen = true }
+                CameraPicture(feed: feed(camera), camera: camera, isFullscreen: false) { isFullscreen = true }
                     .disabled(!isOnline)
             }
         }
@@ -65,11 +81,11 @@ struct PrinterCameraCard: View {
         .opacity(isOnline ? 1 : 0.5)
         .onAppear { isOnScreen = true }
         .onDisappear { isOnScreen = false }
-        .onChange(of: polled, initial: true) { _, shown in printer.showCameras(shown) }
+        .onChange(of: polled, initial: true) { _, shown in show(shown) }
         .fullScreenCover(isPresented: $isFullscreen, onDismiss: { fullscreenShown = [] }) {
             CameraFullscreen(
-                cameras: printer.cameras, choice: choice, shown: $fullscreenShown,
-                feed: { printer.cameraFeed(for: $0) }
+                cameras: cameras, choice: choice, shown: $fullscreenShown,
+                feed: { feed($0) }
             ) {
                 // Back to portrait first, so the tab is never laid out sideways.
                 OrientationLock.allowLandscape(false)
@@ -111,8 +127,8 @@ struct PrinterCameraCard: View {
     /// The camera choice; with one picture there is nothing to choose, so its name alone.
     @ViewBuilder
     private var picker: some View {
-        if printer.cameras.count > 1, registry.selected != nil {
-            CameraSourcePicker(cameras: printer.cameras, choice: choice)
+        if cameras.count > 1, registry.selected != nil {
+            CameraSourcePicker(cameras: cameras, choice: choice)
                 .layoutPriority(1)
         } else if let camera {
             Text(camera.name)

@@ -81,7 +81,7 @@ struct ContentView: View {
     @State private var selectedTab: AppTab
     /// The saved printers and the service for the selected one; the Printer tab
     /// is shown while any printer is saved.
-    @StateObject private var printers = PrinterRegistry()
+    @StateObject private var printers = ContentView.makePrinterRegistry()
     /// Whether the filament server can be reached right now.
     @StateObject private var serverLinkMonitor: ServerLinkMonitor
     @AppStorage(AppConfig.spoolmanUrlKey) private var spoolmanUrl: String = ""
@@ -297,6 +297,16 @@ struct ContentView: View {
             || messageSheetOnScreen
     }
 
+    /// The saved printers; in a debug build `-bambu_fixture` swaps in one canned Bambu printer,
+    /// `-prusa_fixture` one canned Prusa XL.
+    private static func makePrinterRegistry() -> PrinterRegistry {
+        #if DEBUG
+        if let fixture = BambuFixture.registry() { return fixture }
+        if let fixture = PrusaFixture.registry() { return fixture }
+        #endif
+        return PrinterRegistry()
+    }
+
     init(
         modelContext: ModelContext,
         restoredTab: AppTab? = nil,
@@ -405,7 +415,15 @@ struct ContentView: View {
             // guide): without one the tab had nothing to show.
             if printers.hasPrinters {
                 Tab("Printer", systemImage: "printer", value: .printer) {
-                    PrinterTabView()
+                    Group {
+                        if let bambu = printers.bambuddy, printers.selected?.bambuddy != nil {
+                            BamBuddyPrinterTabView(service: bambu)
+                        } else if let prusa = printers.prusaConnect, printers.selected?.prusaConnect != nil {
+                            PrusaPrinterTabView(service: prusa)
+                        } else {
+                            PrinterTabView()
+                        }
+                    }
                         .id("\(tipRefreshToken)-\(signedOutResetToken)")
                         .reportsTabSafeArea(to: $tabRootInsets)
                 }

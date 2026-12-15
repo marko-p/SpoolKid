@@ -9,6 +9,7 @@ SpoolKid reads the weight from these Bluetooth kitchen scales. Each one was adde
 | AccuWeight CK780BLE | `CK780BLE` | the scale's TARE button | grams | Confirmed ([#22](https://github.com/marko-p/SpoolKid/issues/22)) | [Amazon.de](https://www.amazon.de/dp/B07ZQ3Y35J) |
 | Etekcity ESN00 Smart Nutrition Scale | `Etekcity Nutrition Scale` | the scale's T button | grams | Confirmed ([#25](https://github.com/marko-p/SpoolKid/issues/25)) | [Etekcity](https://etekcity.com/products/smart-nutrition-scale-esn00), [Amazon.com](https://www.amazon.com/dp/B07FCZSC41) |
 | Etekcity ENS-C551S-SUS Choice Smart Nutrition Scale | `Etekcity Nutrition Scale` | the scale's Z/T button | grams | Next release, awaiting the owner's confirmation ([#28](https://github.com/marko-p/SpoolKid/issues/28)) | [Etekcity](https://etekcity.com/products/ens-c551s-sus-choice-smart-nutrition-scale) |
+| TIMEMORE Dot (TES017) | `TIMEMORE_Dot` | the scale's tare button | grams (set the scale to g) | Next release, awaiting the owner's confirmation ([#32](https://github.com/marko-p/SpoolKid/issues/32)) | [TIMEMORE](https://www.timemore.com) |
 
 The two Etekcity scales use the same Bluetooth name but different protocols. SpoolKid tells them apart on its own.
 
@@ -25,6 +26,14 @@ The two Etekcity scales use the same Bluetooth name but different protocols. Spo
 3. Put something on the pan. SpoolKid pairs the scale when it reads its first weight, so a scale that only connects isn't paired yet.
 
 No pairing in the iOS Bluetooth settings is needed. Some scales switch themselves off after a few idle seconds; wake yours with a weight if it drops out of the list.
+
+## Scales SpoolKid can't read
+
+These scales encrypt their weight with a key that stays in the maker's cloud account, so SpoolKid can't read them and won't support them.
+
+| Scale | Shows up as | Why | Issue |
+|---|---|---|---|
+| Lidl SilverCrest SKWS 5 A1 | `TY` | Tuya Bluetooth: every packet is encrypted with a key from the Lidl Home cloud account | [#33](https://github.com/marko-p/SpoolKid/issues/33) |
 
 ## Your scale isn't listed?
 

@@ -57,9 +57,7 @@ private nonisolated final class ScriptedFetch: @unchecked Sendable {
     /// request that never comes fails the test instead of hanging it.
     func waitUntilHeld() async -> Bool {
         for _ in 0..<500 {
-            lock.lock()
-            let ready = isHeld
-            lock.unlock()
+            let ready = lock.withLock { isHeld }
             if ready { return true }
             try? await Task.sleep(for: .milliseconds(10))
         }

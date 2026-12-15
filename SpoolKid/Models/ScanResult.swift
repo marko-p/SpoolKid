@@ -12,6 +12,7 @@
 //
 //  The Scan Result Hub routes based on:
 //    0. locationTag present       → location tag; not filament data at all
+//       slotTag present           → Bambu slot tag (SlotTagCard); not filament data either
 //    1. tagData?.spoolmanId       → authoritative fast-path (embedded spool ID)
 //    2. cardUID present           → tag link lookup (Spoolman Tags, card_uids)
 //    3. tagData present           → heuristic FilamentMatchService scoring
@@ -48,6 +49,10 @@ struct ScanResult: Sendable {
     /// tag is a location tag and `tagData` is nil — an NDEF write replaces the
     /// whole message, so the two never coexist.
     let locationTag: LocationTagPayload?
+
+    /// A SpoolKid slot record read from the tag: it names a Bambu printer's
+    /// slot. Like `locationTag`, never alongside `tagData`.
+    let slotTag: SlotTagPayload?
 
     /// Raw page bytes captured during unknown-format fallback reads.
     /// Present only for debug workflows when raw reads were attempted but no format decoded.
@@ -106,6 +111,7 @@ struct ScanResult: Sendable {
         tagData: FilamentTagData?,
         format: DetectedFormat?,
         locationTag: LocationTagPayload? = nil,
+        slotTag: SlotTagPayload? = nil,
         rawPageLogBytes: [UInt8]? = nil,
         isBlankTag: Bool = false,
         url: URL? = nil,
@@ -122,6 +128,7 @@ struct ScanResult: Sendable {
         self.tagData = tagData
         self.format = format
         self.locationTag = locationTag
+        self.slotTag = slotTag
         self.rawPageLogBytes = rawPageLogBytes
         self.isBlankTag = isBlankTag
         self.url = url
@@ -136,6 +143,11 @@ struct ScanResult: Sendable {
     }
 
     // MARK: - Convenience
+
+    /// True when the tag is one of SpoolKid's own labels (a location or a Bambu
+    /// slot). Such a tag is never a spool's tag, so every site that would link a
+    /// scanned UID to a spool asks this first.
+    var isSpoolKidRecord: Bool { locationTag != nil || slotTag != nil }
 
     /// True when the tag was detected but its data could not be read.
     var isUnknownFormat: Bool {

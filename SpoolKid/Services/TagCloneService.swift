@@ -64,7 +64,7 @@ enum TagCloneService {
         switch hubState {
         case .loading, .parsingWebUrl, .webChallenge:
             return false
-        case .authoritativeSpool, .cardUIDSpool, .matchResults, .unknownTag, .noSpoolman, .locationTag, .filamentTag,
+        case .authoritativeSpool, .cardUIDSpool, .matchResults, .unknownTag, .noSpoolman, .locationTag, .slotTag, .filamentTag,
              .backendLabelProblem:
             return true
         }
@@ -110,7 +110,7 @@ enum TagCloneService {
             guard let locationRecord else { return .none }
             return .location(uuid: locationRecord.uuid, name: locationRecord.name, uids: normalized(locationRecord.tagUIDs))
         // A copy of a filament tag carries no link of its own to block.
-        case .loading, .parsingWebUrl, .webChallenge, .matchResults, .unknownTag, .noSpoolman, .filamentTag,
+        case .loading, .parsingWebUrl, .webChallenge, .matchResults, .unknownTag, .noSpoolman, .slotTag, .filamentTag,
              .backendLabelProblem:
             return .none
         }

@@ -100,12 +100,12 @@ enum TagScanReporter {
     static let payloadLimit = 8192
 
     /// Nil when the switch is off, the scan has no UID (a camera scan: QR/web
-    /// or OCR), or it is one of SpoolKid's location tags. An NFC tag that
+    /// or OCR), or it is one of SpoolKid's own location or slot tags. An NFC tag that
     /// carries a URL record has a UID and is reported.
     static func report(for scan: ScanResult, defaults: UserDefaults = .standard, model: String) -> TagScanReport? {
         guard TagReaderIdentity.isEnabled(defaults: defaults),
               let uid = scan.cardUID.map(SpoolMappingService.normalizeUID), !uid.isEmpty,
-              scan.locationTag == nil
+              !scan.isSpoolKidRecord
         else { return nil }
         return TagScanReport(
             uid: uid,

@@ -88,6 +88,13 @@ struct TagReaderTests {
         #expect(TagScanReporter.report(for: ScanResult(cardUID: nil, tagData: nil, format: .openSpool), defaults: isolatedDefaults(), model: "iPhone") == nil)
     }
 
+    /// A SpoolKid slot tag is not a filament tag; Spoolman's Recent Readers never hears of it.
+    @Test func aSlotTagIsNotReported() {
+        let scan = ScanResult(cardUID: "04aa", tagData: nil, format: nil,
+                              slotTag: SlotTagPayload(serial: "S", slot: BambuSlot(ams: 0, tray: 0), name: "AMS 1 · Slot 1"))
+        #expect(TagScanReporter.report(for: scan, defaults: isolatedDefaults(), model: "iPhone") == nil)
+    }
+
     /// A camera scan (QR/web, OCR) carries no UID, so it is not a tag read.
     @Test func cameraScansAreNotReported() {
         let defaults = isolatedDefaults()

@@ -4,8 +4,8 @@
 //
 //  Purpose: The camera color capture screen. Gates on camera permission, then
 //  shows the live preview or the frozen review in one full-screen frame (so the
-//  view-to-image mapping is shared), with the sample circle, the draggable card
-//  outline, and the close, guide and size controls. Presented full screen;
+//  view-to-image mapping is shared), with the sample circle, the card
+//  circles, and the close, guide and size controls. Presented full screen;
 //  hands back the chosen hex through `onUse`.
 //
 
@@ -25,12 +25,32 @@ struct ColorCaptureView: View {
     let onUse: (String) -> Void
 
     @StateObject private var model: ColorCaptureModel
-    @State private var cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
+    @State private var cameraStatus: AVAuthorizationStatus
     @Environment(\.dismiss) private var dismiss
 
     init(onUse: @escaping (String) -> Void) {
         self.onUse = onUse
-        _model = StateObject(wrappedValue: ColorCaptureModel(source: ColorCaptureCamera()))
+        _cameraStatus = State(initialValue: Self.fixtureRequested
+            ? .authorized : AVCaptureDevice.authorizationStatus(for: .video))
+        _model = StateObject(wrappedValue: ColorCaptureModel(source: Self.makeSource()))
+    }
+
+    /// True when the DEBUG fixture replaces the camera (`-color_capture_fixture`), so no permission is needed.
+    private static var fixtureRequested: Bool {
+        #if DEBUG
+        ColorCaptureFixtureSource.requestedName(arguments: ProcessInfo.processInfo.arguments) != nil
+        #else
+        false
+        #endif
+    }
+
+    private static func makeSource() -> ColorCaptureFrameSource {
+        #if DEBUG
+        if let name = ColorCaptureFixtureSource.requestedName(arguments: ProcessInfo.processInfo.arguments) {
+            return ColorCaptureFixtureSource(name: name)
+        }
+        #endif
+        return ColorCaptureCamera()
     }
 
     var body: some View {
@@ -55,6 +75,7 @@ struct ColorCaptureView: View {
 
     /// Reads the camera status and, when it is undecided, asks for access and reads it again.
     private func refreshAndRequestAccess() async {
+        guard !Self.fixtureRequested else { return }
         cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
         if cameraStatus == .notDetermined {
             _ = await AVCaptureDevice.requestAccess(for: .video)
@@ -78,10 +99,18 @@ private struct ColorCaptureScreen: View {
 
     /// View-space center of the circle when the current drag began.
     @State private var dragStartCenter: CGPoint?
-    /// Bottom edge of the top bar in the stage's space; the card label stays below it.
-    @State private var topBarBottom: CGFloat = 0
+    /// True while the sample circle's finger is down; a `GestureState`, so a cancelled drag clears
+    /// `dragStartCenter` too.
+    @GestureState private var isDraggingSample = false
     /// Top edge of the review panel in screen space; the review photo fills the space above it.
     @State private var reviewPanelTop: CGFloat?
+    /// Zoom and pan when the current pinch or two-finger pan began.
+    @State private var gestureStart: (zoom: Double, pan: CGSize)?
+    /// The live pinch; a `GestureState`, so a cancelled pinch clears itself.
+    @GestureState private var pinch: PinchState?
+    /// The two fingers' translation while panning, and the part of it already folded into `gestureStart`.
+    @State private var twoFingerPan: CGSize?
+    @State private var panBase: CGSize = .zero
 
     var body: some View {
         ZStack {
@@ -109,12 +138,17 @@ private struct ColorCaptureScreen: View {
 
     // MARK: Stage
 
-    /// The full-screen camera or photo layer with the circle and the card outline.
+    /// The full-screen camera or photo layer with the sample circle.
     private func stage(size: CGSize) -> some View {
         let photoSize = photoSize(in: size)
-        let mapping = model.imageSize.map { AspectFillMapping(viewSize: photoSize, imageSize: $0) }
+        // Circles and the sample circle go through the zoomed mapping; `model.mapping` stays at 1x.
+        let mapping = model.imageSize.map {
+            AspectFillMapping(viewSize: photoSize, imageSize: $0,
+                              zoom: model.phase == .review ? model.zoom : 1,
+                              pan: model.phase == .review ? model.pan : .zero)
+        }
         // Live fills the screen; review lays the photo out in the space above the panel,
-        // so the circle and the card outline are never under it.
+        // so the circles are never under it.
         return ZStack(alignment: .top) {
             Color.black
             ZStack {
@@ -124,6 +158,9 @@ private struct ColorCaptureScreen: View {
                         .resizable()
                         .scaledToFill()
                         .frame(width: photoSize.width, height: photoSize.height)
+                        .scaleEffect(model.zoom)
+                        .offset(model.pan)
+                        .frame(width: photoSize.width, height: photoSize.height)
                         .clipped()
                 } else if model.phase != .review {
                     ColorCapturePreview(session: model.previewSession)
@@ -131,17 +168,29 @@ private struct ColorCaptureScreen: View {
 
                 circle(size: photoSize, mapping: mapping)
 
-                if model.phase != .capturing, let card = model.activeCard ?? model.suggestedCard, let mapping {
-                    ReferenceCardOutline(
-                        card: card,
-                        mapping: mapping,
-                        minLabelY: topBarBottom + 26,
-                        onChange: { model.setUserCard($0) },
-                        onRemove: { model.removeCard() },
-                        isSuggestion: model.activeCard == nil)
+                if let mapping {
+                    CardCircleOverlay(
+                        circles: model.phase == .review ? model.circles : model.detectedCircles,
+                        mapping: mapping, isEditable: model.phase == .review,
+                        onMove: { model.moveCircle($0, to: $1) },
+                        onRelabel: { model.relabelCircle($0, as: $1) },
+                        onRemove: { model.removeCircle($0) })
                 }
             }
             .frame(width: photoSize.width, height: photoSize.height)
+            // Zoomed circles and rings must not draw outside the photo; the edge badges sit inside it.
+            .clipped()
+            // On the photo-sized ancestor, so they work over the circles too; the circles' own drags still win one finger.
+            .simultaneousGesture(zoomGesture(photoSize: photoSize))
+            .gesture(TwoFingerPan(
+                onBegan: { twoFingerPan = .zero; resnapshot() },
+                onChanged: { twoFingerPan = $0; applyZoomGesture() },
+                onEnded: { panEnded() }))
+            .simultaneousGesture(TapGesture(count: 2).onEnded { model.resetZoom() })
+            .onChange(of: pinch) { old, new in
+                if (old == nil) != (new == nil) { resnapshot() }
+                applyZoomGesture()
+            }
         }
         .frame(width: size.width, height: size.height)
         .coordinateSpace(name: ColorCaptureStageSpace.name)
@@ -158,6 +207,53 @@ private struct ColorCaptureScreen: View {
         return CGSize(width: size.width, height: min(max(top, 1), size.height))
     }
 
+    struct PinchState: Equatable {
+        var scale: Double
+        var anchor: CGPoint
+    }
+
+    /// Snapshots zoom and pan when a pinch or pan begins, and again when one ends or is cancelled,
+    /// so a gesture that goes on does not snap back.
+    private func resnapshot() {
+        gestureStart = (model.zoom, model.pan)
+        panBase = twoFingerPan ?? .zero
+    }
+
+    private func panEnded() {
+        if pinch != nil, let start = gestureStart, let move = twoFingerPan {
+            // Fold what the pan added into the pinch's start pan, so the pinch goes on from where it is.
+            let ratio = start.zoom > 0 ? model.zoom / start.zoom : 1
+            gestureStart = (start.zoom, CGSize(width: start.pan.width + (move.width - panBase.width) / ratio,
+                                               height: start.pan.height + (move.height - panBase.height) / ratio))
+        }
+        twoFingerPan = nil
+        panBase = .zero
+        if pinch == nil { gestureStart = nil }
+    }
+
+    /// Pinch zoom about the pinch centre, then the two fingers' pan on top.
+    private func zoomGesture(photoSize: CGSize) -> some Gesture {
+        MagnifyGesture()
+            .updating($pinch) { value, state, _ in
+                state = PinchState(
+                    scale: value.magnification,
+                    anchor: CGPoint(x: value.startAnchor.x * photoSize.width, y: value.startAnchor.y * photoSize.height))
+            }
+    }
+
+    private func applyZoomGesture() {
+        guard let start = gestureStart, pinch != nil || twoFingerPan != nil else { return }
+        if let pinch {
+            model.pinchZoom(startZoom: start.zoom, startPan: start.pan, scale: pinch.scale, anchor: pinch.anchor)
+        } else {
+            model.setZoom(start.zoom, pan: start.pan)
+        }
+        if let move = twoFingerPan {
+            model.setZoom(model.zoom, pan: CGSize(width: model.pan.width + move.width - panBase.width,
+                                                  height: model.pan.height + move.height - panBase.height))
+        }
+    }
+
     private func updateMapping(size: CGSize) {
         let photo = photoSize(in: size)
         guard photo.width > 0, photo.height > 0, let imageSize = model.imageSize else { return }
@@ -166,8 +262,9 @@ private struct ColorCaptureScreen: View {
 
     @ViewBuilder
     private func circle(size: CGSize, mapping: AspectFillMapping?) -> some View {
-        let diameter = 2 * model.circleRadius * size.width
         let isReview = model.phase == .review
+        // The reading's radius is fixed in the image, so the ring grows with the zoom.
+        let diameter = 2 * model.circleRadius * size.width * (isReview ? model.zoom : 1)
         let center: CGPoint = {
             if isReview, let mapping { return mapping.viewPoint(fromImage: model.circleCenter) }
             return CGPoint(x: size.width / 2, y: size.height / 2)
@@ -182,6 +279,7 @@ private struct ColorCaptureScreen: View {
         .contentShape(Circle())
         .gesture(
             DragGesture(coordinateSpace: .named(ColorCaptureStageSpace.name))
+                .updating($isDraggingSample) { _, state, _ in state = true }
                 .onChanged { value in
                     guard isReview, let mapping else { return }
                     // The circle keeps its offset from the finger: start center plus translation.
@@ -194,6 +292,9 @@ private struct ColorCaptureScreen: View {
                     model.moveCircle(to: mapping.imagePoint(fromView: target))
                 }
                 .onEnded { _ in dragStartCenter = nil })
+        .onChange(of: isDraggingSample) { _, dragging in
+            if !dragging { dragStartCenter = nil }
+        }
         .position(center)
         .allowsHitTesting(isReview)
     }
@@ -215,12 +316,6 @@ private struct ColorCaptureScreen: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { topBarBottom = proxy.frame(in: .global).maxY }
-                    .onChange(of: proxy.frame(in: .global).maxY) { _, newValue in topBarBottom = newValue }
-            })
     }
 
     private var lightPill: some View {

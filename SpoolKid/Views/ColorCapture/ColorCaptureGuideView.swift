@@ -56,7 +56,7 @@ struct ColorCaptureGuideView: View {
         Page(title: String(localized: "A grey card makes it more accurate", comment: "Color capture guide, page 3: page title."), note: String(localized: "Optional", comment: "Color capture guide, page 3: small note under the title, meaning the grey card is optional."), sections: [
             Section(heading: nil, bullets: [
                 String(localized: "Put a grey card (white / grey / black) right next to the spool, in the same light", comment: "Color capture guide, page 3: bullet point."),
-                String(localized: "SpoolKid finds it on its own; drag the outline if it's wrong", comment: "Color capture guide, page 3: bullet point."),
+                String(localized: "SpoolKid marks each card with a circle; drag, add or remove them after the photo", comment: "Color capture guide, page 3: bullet point."),
                 String(localized: "DIY: plain matte white paper works for white; home-printed grey often isn't truly neutral (ink casts, paper brighteners)", comment: "Color capture guide, page 3: bullet point."),
                 String(localized: "No card? You still get a reading, without the correction.", comment: "Color capture guide, page 3: bullet point.")
             ])

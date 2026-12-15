@@ -2475,6 +2475,15 @@ struct SpoolFormView: View {
     }
 
     private func handleLinkScan(_ result: ScanResult) {
+        // A Bambu slot label is never a spool's tag: refused, like a shelf label, but with no clear-and-continue.
+        if let slot = result.slotTag {
+            formAlert = .actionFailed(
+                title: String(localized: "That's a Slot Tag", comment: "Alert title in the spool form when the scanned tag labels a Bambu printer slot."),
+                message: slot.linkRefusal
+            )
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            return
+        }
         let section = activeTagSection
         let claim = SpoolFormTagClaim.decide(
             uid: result.cardUID,

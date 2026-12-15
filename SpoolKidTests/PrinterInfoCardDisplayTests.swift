@@ -184,3 +184,113 @@ import Testing
         #expect(almostThere.tiles == [.init(kind: .bed, value: "59°")])
     }
 }
+
+/// A Bambu printer reached through BamBuddy, shown on the same card as a U1.
+@Suite struct BamBuddyInfoCardDisplayTests {
+    private static let now = Date(timeIntervalSince1970: 1_000_000)
+    private static let address = "http://192.168.20.70"
+
+    private func decodeStatus(_ json: String) throws -> BamBuddyStatus {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(BamBuddyStatus.self, from: Data(json.utf8))
+    }
+
+    private func make(
+        status: BamBuddyStatus?, connection: BamBuddyConnection = .online
+    ) -> PrinterInfoCardDisplay {
+        PrinterInfoCardDisplay.make(
+            bambuddy: status, connection: connection, model: "X1C",
+            address: Self.address, now: Self.now
+        )
+    }
+
+    @Test func idleShowsNozzleBedAndChamberWithoutProgress() throws {
+        let display = make(status: try decodeStatus(BamBuddyFixtures.statusIdle))
+
+        #expect(display.model == "X1C")
+        #expect(display.detail == "BamBuddy · 192.168.20.70")
+        #expect(display.badge == .idle)
+        #expect(display.message == nil)
+        #expect(display.percent == nil)
+        #expect(display.percentText == nil)
+        #expect(display.timeLine == nil)
+        #expect(display.eta == nil)
+        #expect(display.jobLine == nil)
+        #expect(display.tiles == [
+            .init(kind: .nozzle, value: "26°"),
+            .init(kind: .bed, value: "25°"),
+            .init(kind: .chamber, value: "31°"),
+        ])
+    }
+
+    /// BamBuddy's `progress` is a percent (0-100): the fixture is at layer 2 of 200, which is 1%.
+    @Test func printingShowsPercentTimeAndJob() throws {
+        let display = make(status: try decodeStatus(BamBuddyFixtures.statusPrinting))
+
+        #expect(display.badge == .printing)
+        #expect(display.percent == 1)
+        #expect(display.percentText == "1%")
+        // 198 minutes as BamBuddy reports them.
+        #expect(display.timeLine == "Time left: 3h 18m")
+        #expect(display.eta == Self.now.addingTimeInterval(198 * 60))
+        #expect(display.jobLine == "Fake Benchy · Layer 2 of 200")
+        #expect(display.tiles == [
+            .init(kind: .nozzle, value: "220°"),
+            .init(kind: .bed, value: "55°"),
+            .init(kind: .chamber, value: "31°"),
+        ])
+    }
+
+    @Test func heatingShowsTarget() throws {
+        let json = BamBuddyFixtures.statusIdle
+            .replacingOccurrences(of: "\"nozzle\": 26.0", with: "\"nozzle\": 180.0")
+            .replacingOccurrences(of: "\"nozzle_target\": 0.0", with: "\"nozzle_target\": 220.0")
+        let display = make(status: try decodeStatus(json))
+
+        #expect(display.tiles.first == .init(kind: .nozzle, value: "180° → 220°"))
+    }
+
+    @Test func stateNamesMapToBadges() throws {
+        func badge(_ state: String) throws -> PrinterInfoCardDisplay.Badge {
+            let json = BamBuddyFixtures.statusPrinting.replacingOccurrences(of: "\"RUNNING\"", with: "\"\(state)\"")
+            return make(status: try decodeStatus(json)).badge
+        }
+        #expect(try badge("PREPARE") == .printing)
+        #expect(try badge("SLICING") == .printing)
+        #expect(try badge("PAUSE") == .paused)
+        #expect(try badge("FINISH") == .finished)
+        #expect(try badge("FAILED") == .error)
+        #expect(try badge("SOMETHING_NEW") == .idle)
+    }
+
+    @Test func disconnectedPrinterIsOffline() throws {
+        let json = BamBuddyFixtures.statusPrinting.replacingOccurrences(of: "\"connected\": true", with: "\"connected\": false")
+        let display = make(status: try decodeStatus(json))
+
+        #expect(display.badge == .offline)
+        #expect(display.message == "BamBuddy can't reach the printer.")
+        #expect(display.percent == nil)
+        #expect(display.tiles.isEmpty)
+    }
+
+    @Test func bambuddyUnreachableIsOffline() {
+        let display = make(status: nil, connection: .offline(BamBuddyError.unreachable.message))
+
+        #expect(display.badge == .offline)
+        #expect(display.message == BamBuddyError.unreachable.message)
+        #expect(display.tiles.isEmpty)
+    }
+
+    @Test func refusedKeyIsOfflineWithItsMessage() {
+        let display = make(status: nil, connection: .keyRefused)
+
+        #expect(display.badge == .offline)
+        #expect(display.message == BamBuddyError.keyRefused.message)
+    }
+
+    @Test func connectingBeforeAnyStatus() {
+        #expect(make(status: nil, connection: .connecting).badge == .connecting)
+        #expect(make(status: nil, connection: .online).badge == .connecting)
+    }
+}

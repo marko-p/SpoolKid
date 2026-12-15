@@ -305,6 +305,7 @@ enum TagLinkService {
             )
             return String(localized: "That tag labels \(name). A location tag can't also be a spool tag.", comment: "Error when linking a scanned tag that labels a location. %@ is the location's name.")
         }
+        if let slot = result.slotTag { return slot.linkRefusal }
         guard let uid = result.cardUID else { return nil }
         return await assign(uid, to: spool, in: store, replacing: replacing).followUpNote
     }

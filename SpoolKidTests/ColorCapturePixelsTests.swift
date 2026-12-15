@@ -3,7 +3,7 @@
 //  SpoolKidTests
 //
 //  Purpose: Tests for the color-capture pixel model: sRGB round trips through
-//  LinearRGB, circular sampling, perspective rectification, per-pixel averaging
+//  LinearRGB, circular sampling, per-pixel averaging
 //  and the aspect-fill view ⇄ image mapping.
 //
 
@@ -76,24 +76,6 @@ struct ColorCapturePixelsTests {
         #expect(PixelGrid.average([a, b]) == nil)
     }
 
-    @Test func rectifiedCropsTheQuad() {
-        // 4×4 grid: left half black, right half white; quad = right half.
-        var px = [LinearRGB]()
-        for _ in 0..<4 { px += [.init(r: 0, g: 0, b: 0), .init(r: 0, g: 0, b: 0), .init(r: 1, g: 1, b: 1), .init(r: 1, g: 1, b: 1)] }
-        let grid = PixelGrid(width: 4, height: 4, pixels: px)
-        let quad = Quad(topLeft: .init(x: 0.5, y: 0), topRight: .init(x: 1, y: 0), bottomRight: .init(x: 1, y: 1), bottomLeft: .init(x: 0.5, y: 1))
-        #expect(grid.rectified(quad, width: 2, height: 2).pixels.allSatisfy { $0.r == 1 })
-    }
-
-    // MARK: - Quad
-
-    @Test func translatedMovesEveryCorner() {
-        let quad = Quad(topLeft: .init(x: 0, y: 0), topRight: .init(x: 1, y: 0), bottomRight: .init(x: 1, y: 1), bottomLeft: .init(x: 0, y: 1))
-        let moved = quad.translated(by: CGVector(dx: 0.5, dy: -0.25))
-        #expect(moved == Quad(topLeft: .init(x: 0.5, y: -0.25), topRight: .init(x: 1.5, y: -0.25),
-                              bottomRight: .init(x: 1.5, y: 0.75), bottomLeft: .init(x: 0.5, y: 0.75)))
-    }
-
     // MARK: - AspectFillMapping
 
     @Test func aspectFillCenterMapsToCenter() {
@@ -126,13 +108,6 @@ struct ColorCapturePixelsTests {
         #expect(grid.pixels(inCircleCenter: CGPoint(x: 1e300, y: 0.5), radiusFraction: 0.2).isEmpty)
     }
 
-    @Test func rectifiedSurvivesNonFiniteQuad() {
-        let grid = PixelGrid(width: 4, height: 4, pixels: Array(repeating: LinearRGB(r: 1, g: 1, b: 1), count: 16))
-        let quad = Quad(topLeft: .init(x: CGFloat.nan, y: 0), topRight: .init(x: 1, y: 0),
-                        bottomRight: .init(x: 1, y: CGFloat.infinity), bottomLeft: .init(x: 0, y: 1))
-        #expect(grid.rectified(quad, width: 2, height: 2).pixels.count == 4)
-    }
-
     @Test func degenerateAspectFillReturnsZeroNotNaN() {
         let zeroView = AspectFillMapping(viewSize: .zero, imageSize: CGSize(width: 720, height: 1280))
         #expect(zeroView.imagePoint(fromView: CGPoint(x: 10, y: 10)) == .zero)
@@ -141,5 +116,48 @@ struct ColorCapturePixelsTests {
 
         let emptyImage = AspectFillMapping(viewSize: CGSize(width: 390, height: 844), imageSize: .zero)
         #expect(emptyImage.imagePoint(fromView: .zero) == .zero)
+    }
+
+    // MARK: - Zoom and pan
+
+    private static let zoomView = CGSize(width: 390, height: 844)
+    private static let zoomImage = CGSize(width: 720, height: 1280)
+
+    @Test func zoomedMappingRoundTrips() {
+        let m = AspectFillMapping(viewSize: Self.zoomView, imageSize: Self.zoomImage,
+                                  zoom: 2.5, pan: CGSize(width: 10, height: -20))
+        let p = CGPoint(x: 0.4, y: 0.7)
+        let back = m.imagePoint(fromView: m.viewPoint(fromImage: p))
+        #expect(abs(back.x - p.x) < 1e-9 && abs(back.y - p.y) < 1e-9)
+        // The view centre shows the image centre shifted by the pan.
+        let c = m.viewPoint(fromImage: CGPoint(x: 0.5, y: 0.5))
+        #expect(abs(c.x - (195 + 10)) < 1e-9 && abs(c.y - (422 - 20)) < 1e-9)
+    }
+
+    @Test func zoomHalvesImageWidthFraction() {
+        let one = AspectFillMapping(viewSize: Self.zoomView, imageSize: Self.zoomImage)
+        let two = AspectFillMapping(viewSize: Self.zoomView, imageSize: Self.zoomImage, zoom: 2)
+        #expect(abs(two.imageWidthFraction(fromViewLength: 22) - one.imageWidthFraction(fromViewLength: 22) / 2) < 1e-12)
+        #expect(two.unzoomed == one)
+    }
+
+    @Test func clampedPanKeepsPhotoCovering() {
+        // At 2x the photo is 949.5 × 1688 pt in a 390 × 844 view: pan up to 279.75 and 422.
+        let clamped = AspectFillMapping.clampedPan(CGSize(width: 900, height: -900), zoom: 2,
+                                                   viewSize: Self.zoomView, imageSize: Self.zoomImage)
+        #expect(abs(clamped.width - 279.75) < 1e-9 && abs(clamped.height + 422) < 1e-9)
+        let m = AspectFillMapping(viewSize: Self.zoomView, imageSize: Self.zoomImage, zoom: 2, pan: clamped)
+        let v = m.visibleImageRect
+        #expect(v.minX >= -1e-9 && v.maxX <= 1 + 1e-9 && v.minY >= -1e-9 && v.maxY <= 1 + 1e-9)
+        // At 1x the photo still overflows horizontally (aspect fill), so only that crop can pan.
+        let one = AspectFillMapping.clampedPan(CGSize(width: 900, height: 900), zoom: 1,
+                                               viewSize: Self.zoomView, imageSize: Self.zoomImage)
+        #expect(abs(one.width - 42.375) < 1e-9 && one.height == 0)
+    }
+
+    @Test func visibleImageRectShrinksWithZoom() {
+        let one = AspectFillMapping(viewSize: Self.zoomView, imageSize: Self.zoomImage).visibleImageRect
+        let two = AspectFillMapping(viewSize: Self.zoomView, imageSize: Self.zoomImage, zoom: 2).visibleImageRect
+        #expect(abs(two.width - one.width / 2) < 1e-9 && abs(two.height - one.height / 2) < 1e-9)
     }
 }

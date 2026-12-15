@@ -63,8 +63,11 @@ struct ColorCaptureReviewView: View {
                 Text("#" + reading.savedHex)
                     .font(.title3.monospaced().weight(.semibold))
                     .accessibilityLabel("Color \(reading.savedHex)")
+                    .accessibilityIdentifier("colorCapture.hex")
                 lines(for: reading)
             }
+
+            addChips
 
             Text("Drag the circle to re-sample")
                 .font(.footnote)
@@ -99,18 +102,45 @@ struct ColorCaptureReviewView: View {
         }
     }
 
+    // MARK: - Chips
+
+    /// One chip per card patch; a chip is off while its circle is on the photo.
+    private var addChips: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { chipButtons }
+            VStack(spacing: 8) { chipButtons }
+        }
+    }
+
+    @ViewBuilder
+    private var chipButtons: some View {
+        ForEach([PatchRole.white, .grey, .black], id: \.self) { role in
+            Button {
+                model.addCircle(role)
+            } label: {
+                Label(role.displayName, systemImage: "plus")
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.circles.contains { $0.role == role })
+            .accessibilityLabel(role.addAccessibilityLabel)
+            .accessibilityIdentifier("colorCapture.addCircle.\(role.rawValue)")
+        }
+    }
+
     // MARK: - Swatches
 
     @ViewBuilder
     private var swatches: some View {
         if let reading = model.reading {
-            if model.activeCard != nil, let corrected = reading.correctedHex {
+            if !model.circles.isEmpty, let corrected = reading.correctedHex {
                 HStack(spacing: 12) {
                     swatch(hex: reading.rawHex, caption: String(localized: "Raw", comment: "Color capture review: caption under the swatch of the color as the camera saw it."), accessibilityName: String(localized: "Raw color", comment: "VoiceOver label of the swatch of the color as the camera saw it."))
                     swatch(hex: corrected, caption: String(localized: "Corrected", comment: "Color capture review: caption under the swatch of the color after correcting it with the grey card."), accessibilityName: String(localized: "Corrected color", comment: "VoiceOver label of the swatch of the color after grey card correction."))
                 }
             } else {
-                swatch(hex: reading.savedHex, caption: model.activeCard == nil ? String(localized: "No card used", comment: "Color capture review: caption under the swatch when no grey card was used for correction.") : nil,
+                swatch(hex: reading.savedHex, caption: model.circles.isEmpty ? String(localized: "No card used", comment: "Color capture review: caption under the swatch when no grey card was used for correction.") : nil,
                        accessibilityName: capturedColorName)
             }
         } else {
@@ -169,10 +199,13 @@ struct ColorCaptureReviewView: View {
 private extension ColorCaptureReading.Note {
     var message: String {
         switch self {
-        case .cardCoversSample: String(localized: "The outline covers the sample circle, so no correction was applied.", comment: "Color capture review note: the grey card outline overlaps the sampled circle.")
-        case .cardNotRecognized: String(localized: "The outline isn't on a grey card, so no correction was applied.", comment: "Color capture review note: the grey card outline is not on a card.")
+        case .circleCoversSample: String(localized: "A card circle overlaps the sample circle, so it wasn't used.", comment: "Color capture review note: a card circle overlaps the sampled circle, so that card circle was not used.")
+        case .circleNotOnCard(.white): String(localized: "Move the white circle fully onto the white card.", comment: "Color capture review note: the white card circle straddles a card edge or lies on something colored, so it was not used. Tells the user how to fix it.")
+        case .circleNotOnCard(.grey): String(localized: "Move the grey circle fully onto the grey card.", comment: "Color capture review note: the grey card circle straddles a card edge or lies on something colored, so it was not used. Tells the user how to fix it.")
+        case .circleNotOnCard(.black): String(localized: "Move the black circle fully onto the black card.", comment: "Color capture review note: the black card circle straddles a card edge or lies on something colored, so it was not used. Tells the user how to fix it.")
         case .patchClipped: String(localized: "Part of the card is too bright to use.", comment: "Color capture review note: part of the grey card is overexposed.")
         case .patchTooDark: String(localized: "Part of the card is too dark to use.", comment: "Color capture review note: part of the grey card is underexposed.")
+        case .labelsOutOfOrder: String(localized: "The circle labels don't match their brightness.", comment: "Color capture review note: the black, grey and white card circles are not darkest to brightest in that order.")
         }
     }
 }

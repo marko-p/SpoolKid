@@ -19,7 +19,7 @@ import Foundation
 /// An extension of `ServerWebPageWiringTests` so it shares that suite's
 /// serialization: `StubURLProtocol.handler` is one global.
 extension ServerWebPageWiringTests {
-    private static let spoolJSON = """
+    private nonisolated static let spoolJSON = """
     {"id":3,"filament_id":2,"status_id":1,"lot_number":null,"rfid_uid":null,
      "external_id":null,"location_id":null,"purchase_date":null,"purchase_price":null,
      "stocked_in_at":null,"last_used_at":null,"initial_total_weight_g":1000.0,

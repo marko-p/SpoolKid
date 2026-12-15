@@ -20,6 +20,11 @@ final class ColorCaptureAvailabilityUITests: XCTestCase {
         app.pinEnglish()
         app.launch()
 
+        // The app reopens on the last tab used, so pick Tags, where Write Tag's Manually row lives.
+        let tagsTab = app.tabBars.buttons["Tags"]
+        XCTAssertTrue(tagsTab.waitForExistence(timeout: 10))
+        tagsTab.tap()
+
         let manually = app.buttons["Manually"]
         XCTAssertTrue(manually.waitForExistence(timeout: 10))
         // A first-run tip popover takes the first tap to dismiss itself.

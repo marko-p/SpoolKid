@@ -21,11 +21,18 @@ import SwiftUI
 
 struct LocationAssignmentView: View {
     @EnvironmentObject private var store: SpoolDataStore
+    @EnvironmentObject private var registry: PrinterRegistry
     @Environment(\.dismiss) private var dismiss
     /// Both scan buttons take the device's own NFC; the pick buttons stay.
     @Environment(\.readerAvailability) private var readers
 
     var initialLocationName: String? = nil
+    /// A printer slot to start with as the location; with `mountService`, its commit mounts instead of writing a location.
+    var presetSlot: SlotTagPayload? = nil
+    var mountService: BamBuddyPrinterService? = nil
+    /// The service a printer slot mounts through: the one given, else the selected Bambu printer's,
+    /// so a session started anywhere (Manage Locations included) can take a slot tag.
+    private var service: BamBuddyPrinterService? { mountService ?? registry.bambuddy }
 
     @StateObject private var nfcManager = NFCManager()
     @State private var state = LocationAssignmentState()
@@ -49,6 +56,9 @@ struct LocationAssignmentView: View {
     /// "Change" action. Mirrors `SpoolDataStore.seedBackendKindSelection`'s
     /// idempotency guard.
     @State private var didSeedLocation = false
+    @State private var pendingMount: PendingMount?
+    /// Why a scanned slot tag was not taken as the location.
+    @State private var slotRefusal: String?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -97,13 +107,16 @@ struct LocationAssignmentView: View {
         .navigationTitle("Assign Spools")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
+                DoneButton(service: service) { dismiss() }
             }
         }
+        .modifier(MountDismissLock(service: service))
         .onAppear {
             guard !didSeedLocation else { return }
             didSeedLocation = true
-            if let initialLocationName {
+            if let presetSlot {
+                LocationAssignmentState.reduce(&state, .gotLocation(.init(name: presetSlot.name, printerSlot: presetSlot)))
+            } else if let initialLocationName {
                 LocationAssignmentState.reduce(&state, .gotLocation(.init(name: initialLocationName)))
             }
         }
@@ -147,6 +160,22 @@ struct LocationAssignmentView: View {
                 .navigationTitle("Choose a Location")
             }
         }
+        .mountSpoolConfirmation($pendingMount, service: service, onCancelled: {
+            // A closed popup puts the spool back; the slot stays for the next one.
+            LocationAssignmentState.reduce(&state, .clearedSpool)
+        }, onFinished: { _, outcome in
+            // Only a confirmed mount ends the assignment; anything else keeps the spool and slot for Try Again.
+            if outcome == .confirmed {
+                LocationAssignmentState.reduce(&state, .assignmentSucceeded)
+            } else {
+                LocationAssignmentState.reduce(&state, .assignmentFailed)
+            }
+        })
+        .alert("Tag Can't Be Used", isPresented: Binding(
+            get: { slotRefusal != nil }, set: { if !$0 { slotRefusal = nil } }
+        ), presenting: slotRefusal) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { Text($0) }
         .alert("Tag Isn't Linked to a Spool", isPresented: Binding(
             get: { unresolvedTagUID != nil },
             set: { if !$0 { unresolvedTagUID = nil } }
@@ -259,6 +288,12 @@ struct LocationAssignmentView: View {
     }
 
     private func handle(_ result: ScanResult) {
+        // A slot tag is checked before the UID is looked up as a spool: it is a location for this
+        // session, never a spool's tag.
+        if let slot = result.slotTag {
+            Task { await handleSlotTag(slot) }
+            return
+        }
         if let payload = result.locationTag {
             let name = ScanResultHubView.resolvedLocationName(
                 for: payload, scannedUID: result.cardUID, registry: store.locationRegistry
@@ -287,6 +322,24 @@ struct LocationAssignmentView: View {
             return
         }
         apply(.gotSpool(.init(id: spool.id, label: spool.listTitle)))
+    }
+
+    /// A slot tag scanned in the session: the selected printer's slot becomes the location when it can mount;
+    /// anything else says why not.
+    private func handleSlotTag(_ payload: SlotTagPayload) async {
+        await service?.ensureMountReady(spools: store.spools)
+        let decision = SlotScanDecision.decide(
+            payload: payload, printers: registry.printers, selectedID: registry.selected?.id,
+            availability: service?.mountAvailability
+        )
+        switch decision {
+        case .mount(let tag):
+            let name = service?.status == nil ? tag.name : tag.slot.name(in: service?.status?.units ?? [])
+            apply(.gotLocation(.init(name: name, printerSlot: tag)))
+        case .refuse(let message):
+            LocationAssignmentState.reduce(&state, .cancelledScan)
+            slotRefusal = message
+        }
     }
 
     // MARK: - Linking an unlinked tag
@@ -342,6 +395,16 @@ struct LocationAssignmentView: View {
     }
 
     private func commit(_ assignment: LocationAssignmentState.Assignment) {
+        if let printerSlot = assignment.printerSlot {
+            if let spool = store.spools.first(where: { $0.id == assignment.spoolId }), service != nil {
+                pendingMount = PendingMount(spool: spool, slot: printerSlot.slot)
+            } else {
+                // Nothing to retry: the spool is gone (or there is no printer), so the slot waits for the next one.
+                LocationAssignmentState.reduce(&state, .clearedSpool)
+                store.postSaveNotice(String(localized: "The spool could not be mounted: it is no longer in the list.", comment: "Notice when mounting a spool into a Bambu printer slot could not start because the spool disappeared from the list."), record: assignment.spoolLabel)
+            }
+            return
+        }
         Task {
             let ok = await store.updateSpool(
                 id: assignment.spoolId,
@@ -357,5 +420,35 @@ struct LocationAssignmentView: View {
                 )
             }
         }
+    }
+}
+
+/// While a mount runs the sheet must stay open: its outcome alert is presented from it.
+private struct MountDismissLock: ViewModifier {
+    let service: BamBuddyPrinterService?
+
+    func body(content: Content) -> some View {
+        if let service { Locked(service: service, content: content) } else { content }
+    }
+
+    private struct Locked: View {
+        @ObservedObject var service: BamBuddyPrinterService
+        let content: Content
+        var body: some View { content.interactiveDismissDisabled(service.isMounting) }
+    }
+}
+
+private struct DoneButton: View {
+    let service: BamBuddyPrinterService?
+    let action: () -> Void
+
+    var body: some View {
+        if let service { Observed(service: service, action: action) } else { Button("Done", action: action) }
+    }
+
+    private struct Observed: View {
+        @ObservedObject var service: BamBuddyPrinterService
+        let action: () -> Void
+        var body: some View { Button("Done", action: action).disabled(service.isMounting) }
     }
 }

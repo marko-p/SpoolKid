@@ -93,6 +93,10 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
 
     @Published private(set) var lastLocationWrite: LocationWriteResult?
 
+    /// What a slot-tag write did, in the location write's terms: both are one
+    /// record of a SpoolKid MIME type refused over a tag that has an owner.
+    @Published private(set) var lastSlotWrite: LocationWriteResult?
+
     /// What an erase did. `wrongTag` means a DIFFERENT tag was presented than
     /// the one the caller meant to clear — refused rather than wiped, because
     /// an erase the user did not ask for is not recoverable from this screen.
@@ -364,6 +368,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     nonisolated enum PendingWrite {
         case filament(FilamentTagData, TagFormat, cardUID: String?)
         case location(LocationTagPayload)
+        case slot(SlotTagPayload)
         /// Erase whatever the tag carries. `expectedUID` is the tag the caller
         /// means, so presenting a different one is refused. `zeroPages` lists
         /// the raw pages a raw-format scan's snapshot saw — when non-empty on
@@ -388,6 +393,10 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
         var locationPayload: LocationTagPayload? {
             if case .location(let payload) = self { return payload }
+            return nil
+        }
+        var slotPayload: SlotTagPayload? {
+            if case .slot(let payload) = self { return payload }
             return nil
         }
     }
@@ -596,6 +605,25 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         startTagSession(message: String(localized: "Hold your iPhone near the tag to make it a location tag.", comment: "Instruction in the system NFC sheet when writing a location tag."))
     }
 
+    /// Writes a SpoolKid slot record (a Bambu printer's AMS slot) to a tag.
+    /// `blockedUIDs` work as in `writeLocationTag`: a tag that has an owner is
+    /// refused, never overwritten.
+    func writeSlotTag(_ payload: SlotTagPayload, blockedUIDs: Set<String>) {
+        guard NFCNDEFReaderSession.readingAvailable else {
+            alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
+            return
+        }
+
+        blockedWriteUIDs = blockedUIDs
+        pendingWrite = .slot(payload)
+        isDumping = false
+        DispatchQueue.main.async {
+            self.lastWriteSucceeded = false
+            self.lastSlotWrite = nil
+        }
+        startTagSession(message: String(localized: "Hold your iPhone near the tag to make it a slot tag.", comment: "Instruction in the system NFC sheet when writing a tag that names a Bambu printer's AMS slot."))
+    }
+
     /// Erases a tag, leaving it blank.
     ///
     /// NDEF tags (OpenSpool, OpenPrintTag, OpenTag3D, location tags) are
@@ -787,6 +815,8 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                 self.handleNDEFWrite(session: session, tag: tag)
             case .location:
                 self.handleLocationWrite(session: session, tag: tag)
+            case .slot:
+                self.handleSlotWrite(session: session, tag: tag)
             case .clear:
                 self.handleClearWrite(session: session, tag: tag)
             case .clone:
@@ -931,6 +961,33 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                                          errorMessage: String(localized: "This tag labels \(location.name).", comment: "Message in the system NFC sheet when a location tag was scanned where a spool tag was expected. %@ is the location's name."))
                         } else {
                             self.publish(result, session: session, tag: tag, alertMessage: String(localized: "Location tag read!", comment: "Message in the system NFC sheet after reading a location tag."))
+                        }
+                        return
+                    }
+                }
+
+                // 0b. A slot tag names a Bambu printer's slot, not filament data.
+                for record in message.records {
+                    let mimeType = self.getMimeType(from: record)
+                    if let data = self.getPayloadData(from: record),
+                       let slot = SlotTagPayload.decode(payload: data, mimeType: mimeType) {
+                        WorkflowTraceStore.log(path: "nfc", step: "read.slot-tag", details: [
+                            "uid": uid ?? "",
+                            "serial": slot.serial,
+                            "slot": slot.name
+                        ])
+                        let result = ScanResult(
+                            cardUID: uid,
+                            tagData: nil,
+                            format: nil,
+                            slotTag: slot,
+                            tagSnapshot: snapshot
+                        )
+                        if self.rejectsLocationTags {
+                            self.publish(result, session: session, tag: tag,
+                                         errorMessage: String(localized: "This tag labels \(slot.name).", comment: "Message in the system NFC sheet when a slot tag was scanned where a spool tag was expected. %@ is the slot's name."))
+                        } else {
+                            self.publish(result, session: session, tag: tag, alertMessage: String(localized: "Slot tag read!", comment: "Message in the system NFC sheet after reading a tag that names a Bambu printer's AMS slot."))
                         }
                         return
                     }
@@ -2139,49 +2196,95 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
 
-    // MARK: - Location Write (NDEF over a tag session)
+    // MARK: - Record Write (NDEF over a tag session)
 
-    /// NDEF write over a tag session. Deliberately separate from
-    /// `handleNDEFWrite`: that one is typed to `NFCNDEFReaderSession`, writes a
-    /// single MIME record for a `TagFormat`, and is inside the filament
-    /// round-trip invariant's blast radius. This writes two records and knows
-    /// nothing about `TagFormat`.
+    /// One SpoolKid MIME record (location or slot) and what its write says.
+    private struct RecordWrite {
+        /// Trace step infix: "location" or "slot".
+        let kind: String
+        let subject: String
+        let mimeType: String
+        let mimePayload: Data?
+        let textRecord: String
+        let encodeFailure: String
+        let blockedRefusal: String
+        let writtenAlert: String
+        let publish: (LocationWriteResult) -> Void
+    }
+
     private func handleLocationWrite(session: NFCTagReaderSession, tag: NFCTag) {
         guard let payload = pendingWrite?.locationPayload else {
             session.invalidate(errorMessage: String(localized: "No location to write.", comment: "Message in the system NFC sheet when writing a location tag without a location."))
             return
         }
+        handleRecordWrite(session: session, tag: tag, record: RecordWrite(
+            kind: "location",
+            subject: payload.name,
+            mimeType: LocationTagPayload.mimeType,
+            mimePayload: payload.encoded(),
+            textRecord: payload.textRecordString,
+            encodeFailure: String(localized: "The location could not be encoded.", comment: "Message when the location could not be encoded for the tag."),
+            blockedRefusal: String(localized: "This tag is linked to a spool or a filament.", comment: "Message in the system NFC sheet when a location cannot be written to a tag that belongs to a spool or filament."),
+            writtenAlert: String(localized: "Location tag written!", comment: "Message in the system NFC sheet after writing a location tag."),
+            publish: { [weak self] result in self?.lastLocationWrite = result }
+        ))
+    }
 
+    private func handleSlotWrite(session: NFCTagReaderSession, tag: NFCTag) {
+        guard let payload = pendingWrite?.slotPayload else {
+            session.invalidate(errorMessage: String(localized: "No slot to write.", comment: "Message in the system NFC sheet when writing a slot tag without a slot."))
+            return
+        }
+        handleRecordWrite(session: session, tag: tag, record: RecordWrite(
+            kind: "slot",
+            subject: payload.name,
+            mimeType: SlotTagPayload.mimeType,
+            mimePayload: payload.encoded(),
+            textRecord: payload.textRecordString,
+            encodeFailure: String(localized: "The slot could not be encoded.", comment: "Message when a Bambu printer slot could not be encoded for the tag."),
+            blockedRefusal: String(localized: "This tag belongs to a spool, a filament or a location.", comment: "Message in the system NFC sheet when a slot tag cannot be written to a tag that already has an owner."),
+            writtenAlert: String(localized: "Slot tag written!", comment: "Message in the system NFC sheet after writing a tag that names a Bambu printer's AMS slot."),
+            publish: { [weak self] result in self?.lastSlotWrite = result }
+        ))
+    }
+
+    /// NDEF write over a tag session, shared by the location and slot tags.
+    /// Deliberately separate from `handleNDEFWrite`: that one is typed to
+    /// `NFCNDEFReaderSession`, writes a single MIME record for a `TagFormat`,
+    /// and is inside the filament round-trip invariant's blast radius. This
+    /// writes two records (a text label, then the MIME record) and knows
+    /// nothing about `TagFormat`.
+    private func handleRecordWrite(session: NFCTagReaderSession, tag: NFCTag, record: RecordWrite) {
         let uid = normalizedUID(from: tag)
 
         if case .blocked(let blockedUID) = Self.locationWriteDecision(uid: uid, blockedUIDs: blockedWriteUIDs) {
-            WorkflowTraceStore.log(path: "nfc", step: "write.location-blocked", details: ["uid": blockedUID])
+            WorkflowTraceStore.log(path: "nfc", step: "write.\(record.kind)-blocked", details: ["uid": blockedUID])
             DispatchQueue.main.async {
-                self.lastLocationWrite = .blocked(uid: blockedUID)
+                record.publish(.blocked(uid: blockedUID))
                 self.isScanning = false
             }
             pendingWrite = nil
             blockedWriteUIDs = []
-            session.invalidate(errorMessage: String(localized: "This tag is linked to a spool or a filament.", comment: "Message in the system NFC sheet when a location cannot be written to a tag that belongs to a spool or filament."))
+            session.invalidate(errorMessage: record.blockedRefusal)
             return
         }
 
         guard let ndefTag = getNDEFTag(from: tag) else {
-            self.finishLocationWrite(session: session, result: .failed(String(localized: "This tag cannot hold an NDEF message.", comment: "Message when a tag cannot hold NDEF data. NDEF stays as is.")))
+            self.finishRecordWrite(session: session, record: record, result: .failed(String(localized: "This tag cannot hold an NDEF message.", comment: "Message when a tag cannot hold NDEF data. NDEF stays as is.")))
             return
         }
 
-        guard let mimePayload = payload.encoded(),
+        guard let mimePayload = record.mimePayload,
               let textRecord = NFCNDEFPayload.wellKnownTypeTextPayload(
-                  string: payload.textRecordString, locale: Locale(identifier: "en")
+                  string: record.textRecord, locale: Locale(identifier: "en")
               ) else {
-            self.finishLocationWrite(session: session, result: .failed(String(localized: "The location could not be encoded.", comment: "Message when the location could not be encoded for the tag.")))
+            self.finishRecordWrite(session: session, record: record, result: .failed(record.encodeFailure))
             return
         }
 
         let mimeRecord = NFCNDEFPayload(
             format: .media,
-            type: Data(LocationTagPayload.mimeType.utf8),
+            type: Data(record.mimeType.utf8),
             identifier: Data(),
             payload: mimePayload
         )
@@ -2189,13 +2292,13 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
 
         queryNDEFStatusPreparingBlankTag(tag, ndefTag: ndefTag) { status, capacity, _, prepared in
             guard status == .readWrite else {
-                self.finishLocationWrite(session: session, result: .failed(
+                self.finishRecordWrite(session: session, record: record, result: .failed(
                     Self.ndefStatusRefusal(status, preparedBlankTag: prepared)
                 ))
                 return
             }
             if capacity > 0 && message.length > capacity {
-                self.finishLocationWrite(session: session, result: .failed(
+                self.finishRecordWrite(session: session, record: record, result: .failed(
                     String(localized: "Tag is too small. Needs \(message.length) bytes but tag only has \(capacity) bytes available.", comment: "Message when the data does not fit the tag. First %lld is the bytes needed, second %lld the bytes available.")
                 ))
                 return
@@ -2203,14 +2306,14 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
 
             ndefTag.writeNDEF(message) { error in
                 if let error {
-                    self.finishLocationWrite(session: session, result: .failed(String(localized: "Write failed: \(error.localizedDescription)", comment: "Message when writing to a tag failed. %@ is the system's description.")))
+                    self.finishRecordWrite(session: session, record: record, result: .failed(String(localized: "Write failed: \(error.localizedDescription)", comment: "Message when writing to a tag failed. %@ is the system's description.")))
                     return
                 }
-                WorkflowTraceStore.log(path: "nfc", step: "write.location-ok", details: [
-                    "uid": uid ?? "", "location": payload.name
+                WorkflowTraceStore.log(path: "nfc", step: "write.\(record.kind)-ok", details: [
+                    "uid": uid ?? "", record.kind: record.subject
                 ])
                 DispatchQueue.main.async { self.lastWriteSucceeded = true }
-                self.finishLocationWrite(session: session, result: .written(uid: uid))
+                self.finishRecordWrite(session: session, record: record, result: .written(uid: uid))
             }
         }
     }
@@ -2348,15 +2451,15 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
 
-    private func finishLocationWrite(session: NFCTagReaderSession, result: LocationWriteResult) {
+    private func finishRecordWrite(session: NFCTagReaderSession, record: RecordWrite, result: LocationWriteResult) {
         pendingWrite = nil
         blockedWriteUIDs = []
         DispatchQueue.main.async {
-            self.lastLocationWrite = result
+            record.publish(result)
             self.isScanning = false
         }
         if case .written = result {
-            session.alertMessage = String(localized: "Location tag written!", comment: "Message in the system NFC sheet after writing a location tag.")
+            session.alertMessage = record.writtenAlert
             session.invalidate()
         } else if case .failed(let reason) = result {
             session.invalidate(errorMessage: reason)
@@ -2956,7 +3059,7 @@ extension NFCManager {
             lastTagClear = nil
         case .clone:
             lastClone = nil
-        case .location:
+        case .location, .slot:
             break
         }
         guard let session = printerSession(toolhead: toolhead) else {
@@ -3014,7 +3117,7 @@ extension NFCManager {
             case .refused(let message), .failed(let message): lastClone = .failed(message)
             case .wrongTag: lastClone = .failed(String(localized: "That is a different tag. Nothing was changed.", comment: "Message in the system NFC sheet when the tag held near is not the scanned one."))
             }
-        case .location:
+        case .location, .slot:
             pendingWrite = nil
             if case .refused(let message) = outcome { alertMessage = message }
         }

@@ -18,12 +18,36 @@ import Foundation
 /// The printer models the app knows how to talk to.
 nonisolated enum PrinterModel: String, Codable, Sendable {
     case snapmakerU1
+    case bambuLab
+    case prusa
 
     var profile: PrinterProfile {
         switch self {
         case .snapmakerU1: .snapmakerU1
+        case .bambuLab: .bambuLab
+        case .prusa: .prusa
         }
     }
+}
+
+/// Which printer on a BamBuddy server a saved Bambu printer is. The server's
+/// address and API key are the printer's own `address` and Keychain credentials.
+nonisolated struct BambuddyLink: Codable, Equatable, Sendable {
+    let printerID: Int
+    let serial: String
+    /// BamBuddy's model name ("X1C"), nil when it sent none.
+    let modelName: String?
+}
+
+/// A Prusa printer reached through Prusa Connect Local.
+nonisolated struct PrusaConnectLink: Codable, Equatable, Sendable {
+    /// PCL's device id, stable across the printer's reconnections.
+    let deviceID: String
+    let serial: String
+    /// PCL's model name ("XL"), nil when it sent none.
+    let modelName: String?
+    /// The PCL install the printer was added from (its health `instance_id`).
+    let instanceID: String?
 }
 
 nonisolated struct SavedPrinter: Codable, Equatable, Identifiable, Sendable {
@@ -35,4 +59,11 @@ nonisolated struct SavedPrinter: Codable, Equatable, Identifiable, Sendable {
     var aceFillOrder: AceFillOrder
     /// The camera card's choice (`PrinterCamera.id`); nil shows the printer's first.
     var cameraID: String? = nil
+    /// Set for a Bambu printer reached through BamBuddy; nil for a U1.
+    var bambuddy: BambuddyLink? = nil
+    /// Set for a Prusa printer reached through Prusa Connect Local; nil otherwise.
+    var prusaConnect: PrusaConnectLink? = nil
+
+    /// A Snapmaker U1, talked to directly (Moonraker): not reached through BamBuddy or Prusa Connect.
+    var isU1: Bool { bambuddy == nil && prusaConnect == nil }
 }

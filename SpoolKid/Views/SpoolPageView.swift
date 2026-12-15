@@ -31,6 +31,7 @@ struct SpoolPageView: View {
     private let leave = PageExit()
     @EnvironmentObject private var supportPrompts: SupportPromptService
     @EnvironmentObject private var printer: PrinterService
+    @EnvironmentObject private var registry: PrinterRegistry
     @Environment(\.libraryDetail) private var detail
     @AppStorage(AppConfig.confirmBeforeDeleteKey) private var confirmBeforeDelete: Bool = true
     @AppStorage(AppConfig.locationSortFieldKey) private var locationSortField: String = LocationSortOption.manual.rawValue
@@ -53,6 +54,9 @@ struct SpoolPageView: View {
     @State private var filamentIDToOpen: Int?
     @State private var tagToUnlink: String?
     @State private var note: String?
+    @State private var pendingMount: PendingMount?
+    /// Whether the page is showing: a Mount that ends after the user left it reports through the store's notice instead.
+    @State private var isOnScreen = false
     @State private var actionFailure: (title: String, message: String)?
     /// False until the page has looked for its spool once, fetching it when
     /// the store does not hold it, so "Not Found" means a real miss.
@@ -60,6 +64,9 @@ struct SpoolPageView: View {
     @State private var wasFound = false
 
     private var spool: Spool? { store.spools.first { $0.id == spoolID } }
+
+    /// A Mount into a Bambu slot is running: it takes up to 15 s and the page must stay to show its end.
+    private var isMounting: Bool { registry.bambuddy?.isMounting == true }
 
     /// A link or write that would replace FilaMan's one tag, awaiting the
     /// person's answer. Shown on the page's list, which is what started it.
@@ -81,8 +88,8 @@ struct SpoolPageView: View {
                     readList(spool)
                         .tagReplacePrompt($replaceRequest) { request in replace(request) }
                         .pageTitle("Spool")
-                        .navigationBarBackButtonHidden(run.holdsScreen(isScanning: nfcManager.isScanning))
-                        .interactiveDismissDisabled(run.holdsScreen(isScanning: nfcManager.isScanning))
+                        .navigationBarBackButtonHidden(run.holdsScreen(isScanning: nfcManager.isScanning) || isMounting)
+                        .interactiveDismissDisabled(run.holdsScreen(isScanning: nfcManager.isScanning) || isMounting)
                 }
             } else if !hasLookedUp {
                 ProgressView().pageTitle("Spool")
@@ -124,6 +131,11 @@ struct SpoolPageView: View {
             pendingNFC = nil
             actionFailure = (String(localized: "NFC Error", comment: "Alert title on the Spool page when an NFC operation failed."), failure)
         }
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .mountSpoolConfirmation($pendingMount, service: registry.bambuddy, onFinished: { mount, outcome in
+            finishMount(mount, outcome)
+        })
         .navigationDestination(isPresented: $showingWeigh) {
             WeighSessionView(initialSpool: spool)
         }
@@ -184,6 +196,13 @@ struct SpoolPageView: View {
                     WriteOtherSideButton { beginWrite(spool, replacing: false, reader: .iPhone) }
                         .buttonStyle(.borderless)
                         .needsServer()
+                }
+                if isMounting {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Mounting the spool…", comment: "Shown on the Spool page while a Mount into a Bambu printer slot waits for the printer to confirm.")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 tiles.needsServer()
                 if let note {
@@ -395,7 +414,7 @@ struct SpoolPageView: View {
         defer { pendingNFC = nil }
         switch pendingNFC {
         case .link:
-            if result.locationTag == nil, let uid = result.cardUID,
+            if !result.isSpoolKidRecord, let uid = result.cardUID,
                let request = TagReplaceRequest.linking(
                    uid: uid, to: spool, targets: store.tagIdentity.linkTargets
                ) {
@@ -404,6 +423,10 @@ struct SpoolPageView: View {
             }
             note = await TagLinkService.linkScanned(result, to: spool, in: store)
         case .location:
+            if let slotTag = result.slotTag {
+                await handleSlotTag(slotTag, spool: spool)
+                return
+            }
             guard let name = SpoolPage.locationFromScan(result, registry: store.locationRegistry) else {
                 note = String(localized: "That isn't a location tag.", comment: "Note on the Spool page after scanning a tag that does not label a storage location.")
                 return
@@ -412,6 +435,27 @@ struct SpoolPageView: View {
         case .write, nil:
             break
         }
+    }
+
+    /// A slot tag scanned for the location: the selected printer's slot offers the Mount popup; anything else says why not.
+    private func handleSlotTag(_ payload: SlotTagPayload, spool: Spool) async {
+        await registry.bambuddy?.ensureMountReady(spools: store.spools)
+        let decision = SlotScanDecision.decide(
+            payload: payload, printers: registry.printers, selectedID: registry.selected?.id,
+            availability: registry.bambuddy?.mountAvailability
+        )
+        switch decision {
+        case .mount(let tag): pendingMount = PendingMount(spool: spool, slot: tag.slot)
+        case .refuse(let message): note = message
+        }
+    }
+
+    /// The end of a Mount started here. The popup's alert shows a failure while the page is up; a user who
+    /// left meanwhile still hears how it ended, and a confirmed mount is always acknowledged.
+    private func finishMount(_ mount: PendingMount, _ outcome: MountOutcome) {
+        guard outcome == .confirmed || !isOnScreen else { return }
+        let slot = mount.slot.name(in: registry.bambuddy?.status?.units ?? [])
+        store.postSaveNotice(outcome.notice(spool: mount.spool.listTitle, slot: slot), record: nil)
     }
 
     /// The spool form's write follow-up: record the tag, count the success,

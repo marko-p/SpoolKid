@@ -30,12 +30,28 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
 
     nonisolated struct LocationSlot: Equatable, Sendable {
         let name: String
+        /// Set when the "location" is a slot of a Bambu printer; nil is a shelf.
+        let printerSlot: SlotTagPayload?
+
+        init(name: String, printerSlot: SlotTagPayload? = nil) {
+            self.name = name
+            self.printerSlot = printerSlot
+        }
     }
 
     nonisolated struct Assignment: Equatable, Sendable {
         let spoolId: Int
         let spoolLabel: String
         let locationName: String
+        /// Set when the assignment is a mount into a printer slot.
+        let printerSlot: SlotTagPayload?
+
+        init(spoolId: Int, spoolLabel: String, locationName: String, printerSlot: SlotTagPayload? = nil) {
+            self.spoolId = spoolId
+            self.spoolLabel = spoolLabel
+            self.locationName = locationName
+            self.printerSlot = printerSlot
+        }
     }
 
     nonisolated enum Target: Equatable, Sendable {
@@ -112,7 +128,8 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
             state.spool = slot
             guard let location = state.location else { return .startLocationScan }
             return .commit(Assignment(
-                spoolId: slot.id, spoolLabel: slot.label, locationName: location.name
+                spoolId: slot.id, spoolLabel: slot.label, locationName: location.name,
+                printerSlot: location.printerSlot
             ))
 
         case .gotLocation(let slot):
@@ -120,7 +137,8 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
             state.location = slot
             guard let spool = state.spool else { return .none }
             return .commit(Assignment(
-                spoolId: spool.id, spoolLabel: spool.label, locationName: slot.name
+                spoolId: spool.id, spoolLabel: spool.label, locationName: slot.name,
+                printerSlot: slot.printerSlot
             ))
 
         case .clearedSpool:
@@ -134,10 +152,13 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
         case .assignmentSucceeded:
             if let spool = state.spool, let location = state.location {
                 state.assignments.append(Assignment(
-                    spoolId: spool.id, spoolLabel: spool.label, locationName: location.name
+                    spoolId: spool.id, spoolLabel: spool.label, locationName: location.name,
+                    printerSlot: location.printerSlot
                 ))
             }
-            // The shelf stays. That is the whole point.
+            // The shelf stays. That is the whole point. A printer slot does not:
+            // the next spool is a different mount, so the slot is chosen again.
+            if state.location?.printerSlot != nil { state.location = nil }
             state.spool = nil
             return .none
 

@@ -49,6 +49,30 @@ struct TagLinkServiceScanLinkTests {
         #expect(store.owner(ofTagUID: "04AA01") == .none)
     }
 
+    @Test func slotTagIsRefused() async throws {
+        let store = try makeStore()
+        let spool = try await makeSpool(in: store)
+        let scan = ScanResult(
+            cardUID: "04AA03", tagData: nil, format: nil,
+            slotTag: SlotTagPayload(serial: "01P00A", slot: BambuSlot(ams: 0, tray: 1), name: "AMS 1 · Slot 2")
+        )
+
+        let message = await TagLinkService.linkScanned(scan, to: spool, in: store)
+
+        #expect(message?.contains("labels AMS 1 · Slot 2") == true)
+        #expect(store.owner(ofTagUID: "04AA03") == .none)
+    }
+
+    @Test func spoolKidRecordsAreLocationsAndSlotsOnly() {
+        let location = ScanResult(cardUID: "04", tagData: nil, format: nil, locationTag: LocationTagPayload(uuid: UUID(), name: "Shelf"))
+        let slot = ScanResult(cardUID: "05", tagData: nil, format: nil,
+                              slotTag: SlotTagPayload(serial: "S", slot: BambuSlot(ams: 0, tray: 0), name: "AMS 1 · Slot 1"))
+        let plain = ScanResult(cardUID: "06", tagData: nil, format: nil)
+        #expect(location.isSpoolKidRecord)
+        #expect(slot.isSpoolKidRecord)
+        #expect(!plain.isSpoolKidRecord)
+    }
+
     @Test func noUIDWritesNothing() async throws {
         let store = try makeStore()
         let spool = try await makeSpool(in: store)

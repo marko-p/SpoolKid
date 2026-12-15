@@ -1684,7 +1684,7 @@ extension PrinterServiceTests {
 
     /// Short waits (the wait to see whether the printer starts a step itself,
     /// the console grace) end at once; timeouts never do.
-    private static let batchSleep: (Duration) async -> Void = { duration in
+    private nonisolated static let batchSleep: @Sendable (Duration) async -> Void = { duration in
         if duration <= .seconds(1) { await Task.yield() } else { try? await Task.sleep(for: .seconds(3600)) }
     }
 

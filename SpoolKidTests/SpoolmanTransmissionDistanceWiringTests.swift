@@ -47,8 +47,8 @@ nonisolated final class StubRequestLog: @unchecked Sendable {
 /// An extension of `ServerWebPageWiringTests` so it shares that suite's
 /// serialization: `StubURLProtocol.handler` is one global.
 extension ServerWebPageWiringTests {
-    private static let json = "application/json"
-    private static let filamentJSON = #"{"id":7,"name":"Silk","extra":{"variant":"\"Silk\"","td":"3.5"}}"#
+    private nonisolated static let json = "application/json"
+    private nonisolated static let filamentJSON = #"{"id":7,"name":"Silk","extra":{"variant":"\"Silk\"","td":"3.5"}}"#
 
     private func spoolmanStub(fields: String, log: StubRequestLog) -> SpoolmanService {
         StubURLProtocol.handler = { request in

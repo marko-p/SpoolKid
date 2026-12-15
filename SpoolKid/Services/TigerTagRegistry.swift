@@ -28,7 +28,7 @@ enum TigerTagRegistry {
     static let undefinedBrandID: UInt16 = 0xFFFF      // registry label "Generic"
 
     struct IDResolution: Equatable, Sendable, Identifiable {
-        enum Kind: Equatable, Sendable { case exact, aliased, fallback }
+        nonisolated enum Kind: Equatable, Sendable { case exact, aliased, fallback }
         let id: UInt16
         let label: String
         let kind: Kind

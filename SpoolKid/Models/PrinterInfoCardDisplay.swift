@@ -38,7 +38,7 @@ nonisolated struct PrinterInfoCardDisplay: Equatable {
 
     nonisolated struct Tile: Equatable {
         nonisolated enum Kind: Hashable {
-            case bed, chamber, active
+            case nozzle, bed, chamber, active
         }
 
         let kind: Kind
@@ -141,7 +141,6 @@ nonisolated struct PrinterInfoCardDisplay: Equatable {
             if printing { percent = fraction.map(PrintTimeEstimate.percent) ?? value }
         case .idle: break
         }
-        let percentText = percent.map { (Double($0) / 100).formatted(.percent) }
 
         // The time left and the job line describe a running or paused print,
         // or the last finished one when nothing is running.
@@ -169,9 +168,7 @@ nonisolated struct PrinterInfoCardDisplay: Equatable {
 
         var tiles: [Tile] = []
         if let bed = live.bed {
-            let heating = bed.target.map { $0 > bed.temperature + 1 } ?? false
-            let value = heating ? "\(bed.temperature)° → \(bed.target ?? bed.temperature)°" : "\(bed.temperature)°"
-            tiles.append(Tile(kind: .bed, value: value))
+            tiles.append(Tile(kind: .bed, value: temperatureText(bed)))
         }
         if let chamber = live.chamber {
             tiles.append(Tile(kind: .chamber, value: "\(chamber)°"))
@@ -182,8 +179,201 @@ nonisolated struct PrinterInfoCardDisplay: Equatable {
 
         return PrinterInfoCardDisplay(
             model: profile.name, detail: detail, badge: badge, message: message,
-            percent: percent, percentText: percentText, timeLine: timeLine, eta: eta, jobLine: jobLine, tiles: tiles
+            percent: percent, percentText: Self.percentText(percent), timeLine: timeLine, eta: eta, jobLine: jobLine, tiles: tiles
         )
+    }
+
+    /// A Bambu printer reached through BamBuddy, on the same card as a U1. BamBuddy
+    /// reports the time left itself and no print start, so the time line has no "in" part.
+    static func make(
+        bambuddy status: BamBuddyStatus?, connection: BamBuddyConnection,
+        model: String, address: String, now: Date
+    ) -> PrinterInfoCardDisplay {
+        let detail = "BamBuddy · \(shortAddress(address))"
+
+        var badge: Badge = .connecting
+        var message: String?
+        // What the printer reported, when BamBuddy can read it now.
+        var reading: BamBuddyStatus?
+        switch connection {
+        case .connecting:
+            break
+        case .offline(let reason):
+            badge = .offline
+            message = reason
+        case .keyRefused:
+            badge = .offline
+            message = BamBuddyError.keyRefused.message
+        case .online:
+            if let status, status.connected {
+                reading = status
+                badge = bambuBadge(state: status.state)
+            } else if status != nil {
+                badge = .offline
+                // BamBuddy answers, but the printer behind it does not.
+                message = String(localized: "BamBuddy can't reach the printer.",
+                                 comment: "Printer info card message: BamBuddy answers, but it cannot reach the Bambu printer behind it.")
+            }
+        }
+
+        let printing = badge == .printing || badge == .paused
+        var percent: Int?
+        if printing, let progress = reading?.progress {
+            // BamBuddy's progress is already a percent, 0 to 100.
+            percent = min(max(Int(progress.rounded()), 0), 100)
+        }
+
+        var timeLine: String?
+        var eta: Date?
+        var jobLine: String?
+        if printing, let minutes = reading?.remainingMinutes {
+            let remaining = minutes * 60
+            eta = now.addingTimeInterval(TimeInterval(remaining))
+            timeLine = String(
+                localized: "Time left: \(duration(remaining))",
+                comment: "Printer info card: how long the running Bambu print has left, from BamBuddy's own estimate. %@ is a duration such as 3h 18m."
+            )
+        }
+        if printing, let reading {
+            jobLine = jobText(filename: reading.jobName, layers: (reading.layer, reading.totalLayers), tail: nil)
+        }
+
+        var tiles: [Tile] = []
+        if let reading {
+            if let nozzle = reading.nozzle {
+                tiles.append(Tile(kind: .nozzle, value: temperatureText(HeaterReading(
+                    temperature: Int(nozzle.rounded()), target: reading.nozzleTarget.map { Int($0.rounded()) }
+                ))))
+            }
+            if let bed = reading.bed {
+                tiles.append(Tile(kind: .bed, value: temperatureText(HeaterReading(
+                    temperature: Int(bed.rounded()), target: reading.bedTarget.map { Int($0.rounded()) }
+                ))))
+            }
+            if let chamber = reading.chamber {
+                tiles.append(Tile(kind: .chamber, value: "\(Int(chamber.rounded()))°"))
+            }
+        }
+
+        return PrinterInfoCardDisplay(
+            model: model, detail: detail, badge: badge, message: message,
+            percent: percent, percentText: Self.percentText(percent), timeLine: timeLine, eta: eta, jobLine: jobLine, tiles: tiles
+        )
+    }
+
+    /// A Prusa printer reached through Prusa Connect Local, on the same card as
+    /// a U1. PCL reports the time printed and the time left, in seconds.
+    static func make(
+        prusa device: PCLDevice?, connection: PrusaConnection,
+        model: String, address: String, now: Date
+    ) -> PrinterInfoCardDisplay {
+        let detail = "Prusa Connect · \(shortAddress(address))"
+
+        var badge: Badge = .connecting
+        var message: String?
+        var reading: PCLDevice?
+        switch connection {
+        case .connecting:
+            break
+        case .offline(let reason):
+            badge = .offline
+            message = reason
+        case .tokenRefused:
+            badge = .signIn
+            message = PrusaConnectError.tokenRefused.message
+        case .printerAway:
+            badge = .offline
+            message = String(localized: "Prusa Connect can't reach the printer.",
+                             comment: "Printer info card message: Prusa Connect Local answers, but the Prusa printer is not connected to it.")
+        case .online:
+            if let device {
+                reading = device
+                badge = prusaBadge(state: device.printerState)
+            }
+        }
+
+        let state = reading?.state ?? [:]
+        let printing = badge == .printing || badge == .paused
+        var percent: Int?
+        if printing, let progress = state["/job/progress"]?.number {
+            percent = min(max(Int(progress.rounded()), 0), 100)
+        }
+
+        var timeLine: String?
+        var eta: Date?
+        if printing, let remaining = state["/job/time_remaining"]?.number.map({ Int($0) }), remaining > 0 {
+            eta = now.addingTimeInterval(TimeInterval(remaining))
+            if let printed = state["/job/time_printing"]?.number.map({ Int($0) }), printed > 0 {
+                timeLine = String(
+                    localized: "\(duration(printed)) in · \(duration(remaining)) left",
+                    comment: "Printer info card: how long the running print has been going, then how long is left. Each %@ is a duration such as 1h 20m."
+                )
+            } else {
+                timeLine = String(
+                    localized: "Time left: \(duration(remaining))",
+                    comment: "Printer info card: how long the running Bambu print has left, from BamBuddy's own estimate. %@ is a duration such as 3h 18m."
+                )
+            }
+        }
+        let jobLine = printing ? jobText(filename: state["/job/path"]?.string.map { ($0 as NSString).lastPathComponent }, layers: (nil, nil), tail: nil) : nil
+
+        var tiles: [Tile] = []
+        if let reading {
+            let heads = PrusaHeads.make(device: reading)
+            if let head = PrusaHeads.activeHead(heads), let temperature = head.nozzleTemp {
+                tiles.append(Tile(kind: .nozzle, value: temperatureText(HeaterReading(temperature: temperature, target: head.nozzleTarget))))
+            }
+            if let bed = state["/temperature/bed"]?.number {
+                tiles.append(Tile(kind: .bed, value: temperatureText(HeaterReading(
+                    temperature: Int(bed.rounded()), target: state["/temperature/bed_target"]?.number.map { Int($0.rounded()) }
+                ))))
+            }
+            if let chamber = state["/temperature/chamber"]?.number {
+                tiles.append(Tile(kind: .chamber, value: "\(Int(chamber.rounded()))°"))
+            }
+            if printing, heads.count > 1, let head = PrusaHeads.activeHead(heads) {
+                tiles.append(Tile(kind: .active, value: head.name))
+            }
+        }
+
+        return PrinterInfoCardDisplay(
+            model: model, detail: detail, badge: badge, message: message,
+            percent: percent, percentText: Self.percentText(percent), timeLine: timeLine, eta: eta, jobLine: jobLine, tiles: tiles
+        )
+    }
+
+    /// PCL's printer states (its device-states vocabulary): BUSY is work that is not a print, so idle here.
+    static func prusaBadge(state: String?) -> Badge {
+        switch state {
+        case "PRINTING": .printing
+        case "PAUSED": .paused
+        case "FINISHED": .finished
+        case "STOPPED": .cancelled
+        case "ERROR", "ATTENTION": .error
+        default: .idle
+        }
+    }
+
+    /// BamBuddy's printer states: PREPARE, RUNNING and SLICING are printing; anything it does not name is idle.
+    private static func bambuBadge(state: String?) -> Badge {
+        switch state {
+        case "PREPARE", "RUNNING", "SLICING": .printing
+        case "PAUSE": .paused
+        case "FINISH": .finished
+        case "FAILED": .error
+        default: .idle
+        }
+    }
+
+    /// "15%", or nil when there is no progress to show.
+    private static func percentText(_ percent: Int?) -> String? {
+        percent.map { (Double($0) / 100).formatted(.percent) }
+    }
+
+    /// "210°", or "180° → 220°" while the heater is on its way to its target.
+    private static func temperatureText(_ reading: HeaterReading) -> String {
+        let heating = reading.target.map { $0 > reading.temperature + 1 } ?? false
+        return heating ? "\(reading.temperature)° → \(reading.target ?? reading.temperature)°" : "\(reading.temperature)°"
     }
 
     /// Narrow units, whole minutes truncated: "1h 20m", "2h 53m" (the approved mockup's text).

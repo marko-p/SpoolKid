@@ -136,6 +136,7 @@ private struct TileView: View {
 
     private var title: String {
         switch tile.kind {
+        case .nozzle: String(localized: "Nozzle", comment: "Printer info card tile: the hotend's temperature, on a Bambu printer reached through BamBuddy.")
         case .bed: String(localized: "Bed", comment: "Printer info card tile: the heated bed's temperature.")
         case .chamber: String(localized: "Chamber", comment: "Printer info card tile: the enclosure's temperature.")
         case .active: String(localized: "Active", comment: "Printer info card tile: the toolhead the printer is using now, such as T2.")

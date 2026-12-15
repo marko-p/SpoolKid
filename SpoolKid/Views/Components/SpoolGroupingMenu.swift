@@ -40,15 +40,19 @@ struct SpoolGroupingMenu: View, Equatable {
     /// screen's list uses, so the menu names the grouping the list shows.
     let fallback: SpoolGrouping
     let style: Style
+    /// The choice as it stood when the parent built this view, for `==`: the
+    /// binding is main-actor isolated, a `let` copy is not.
+    private let shownGrouping: String
 
     init(grouping: Binding<String>, fallback: SpoolGrouping = .filament, style: Style = .toolbarButton) {
         self._grouping = grouping
         self.fallback = fallback
         self.style = style
+        self.shownGrouping = grouping.wrappedValue
     }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.grouping == rhs.grouping && lhs.fallback == rhs.fallback && lhs.style == rhs.style
+        lhs.shownGrouping == rhs.shownGrouping && lhs.fallback == rhs.fallback && lhs.style == rhs.style
     }
 
     private var current: SpoolGrouping {

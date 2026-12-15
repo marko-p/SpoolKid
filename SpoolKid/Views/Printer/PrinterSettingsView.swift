@@ -28,6 +28,8 @@ struct PrinterSettingsView: View {
     @State private var addressDraft = ""
     @State private var problem: String?
     @State private var confirmsRemoval = false
+    /// What Add Printer adds: a U1, a Bambu printer through BamBuddy, or a Prusa printer through Prusa Connect Local.
+    @State private var addKind: PrinterModel = .snapmakerU1
     private static let logger = Logger(subsystem: "com.markopraprotnik.SpoolKid", category: "PrinterSettings")
 
     init(mode: Mode) {
@@ -47,9 +49,73 @@ struct PrinterSettingsView: View {
     /// The live service belongs to the selected printer only.
     private var isShowingSelected: Bool { editedID != nil && editedID == registry.selected?.id }
 
+    /// Whether the form shows the BamBuddy fields: a Bambu printer being edited, or the add choice.
+    private var isBambu: Bool { editedID == nil ? addKind == .bambuLab : edited?.bambuddy != nil }
+
+    /// Whether the form shows the Prusa Connect fields.
+    private var isPrusa: Bool { editedID == nil ? addKind == .prusa : edited?.prusaConnect != nil }
+
     var body: some View {
-        let printer = registry.service
         Form {
+            if mode == .add {
+                Section {
+                    Picker(selection: $addKind) {
+                        Text(verbatim: "Snapmaker U1").tag(PrinterModel.snapmakerU1)
+                        Text(verbatim: "BamBuddy").tag(PrinterModel.bambuLab)
+                        Text(verbatim: "Prusa").tag(PrinterModel.prusa)
+                    } label: {
+                        Text("Printer", comment: "Add Printer: label of the picker that chooses between a Snapmaker U1 and a Bambu Lab printer through BamBuddy.")
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityLabel(Text("Printer type", comment: "Add Printer: accessibility label of the picker that chooses the printer type."))
+                }
+            }
+
+            if isBambu {
+                BamBuddyPrinterForm(editedID: editedID)
+                if let problem {
+                    Text(problem).font(.body).foregroundStyle(.red)
+                }
+            } else if isPrusa {
+                PrusaConnectPrinterForm(editedID: editedID)
+                if let problem {
+                    Text(problem).font(.body).foregroundStyle(.red)
+                }
+            } else {
+                u1Form
+            }
+
+            if edited != nil {
+                Section {
+                    Button("Remove Printer", role: .destructive) { confirmsRemoval = true }
+                } footer: {
+                    Text("Removing the last printer hides the Printer tab.", comment: "Printer settings, footer under Remove Printer: removing the only saved printer hides the Printer tab.")
+                }
+            }
+        }
+        .navigationTitle(mode == .add
+            ? String(localized: "Add Printer", comment: "Navigation title of the screen that adds a printer.")
+            : String(localized: "Printer", comment: "Navigation title of the screen that edits a saved printer."))
+        .confirmationDialog(
+            String(localized: "Remove this printer?", comment: "Confirmation title before removing a saved printer."),
+            isPresented: $confirmsRemoval, titleVisibility: .visible
+        ) {
+            Button("Remove Printer", role: .destructive) { remove() }
+        }
+        .onAppear {
+            guard nameDraft.isEmpty, addressDraft.isEmpty, let edited else { return }
+            nameDraft = edited.name
+            addressDraft = edited.address
+        }
+        .onDisappear { if !isBambu && !isPrusa { keepRename() } }
+        // The other form's message is not this one's.
+        .onChange(of: addKind) { problem = nil }
+    }
+
+    @ViewBuilder
+    private var u1Form: some View {
+        let printer = registry.service
+        Group {
             Section {
                 TextField("Name (optional)", text: $nameDraft)
                     .onSubmit { if let result = saveName() { problem = result.message } }
@@ -76,30 +142,7 @@ struct PrinterSettingsView: View {
                     Text(reason).font(.body).foregroundStyle(.red)
                 }
             }
-
-            if edited != nil {
-                Section {
-                    Button("Remove Printer", role: .destructive) { confirmsRemoval = true }
-                } footer: {
-                    Text("Removing the last printer hides the Printer tab.", comment: "Printer settings, footer under Remove Printer: removing the only saved printer hides the Printer tab.")
-                }
-            }
         }
-        .navigationTitle(mode == .add
-            ? String(localized: "Add Printer", comment: "Navigation title of the screen that adds a printer.")
-            : String(localized: "Printer", comment: "Navigation title of the screen that edits a saved printer."))
-        .confirmationDialog(
-            String(localized: "Remove this printer?", comment: "Confirmation title before removing a saved printer."),
-            isPresented: $confirmsRemoval, titleVisibility: .visible
-        ) {
-            Button("Remove Printer", role: .destructive) { remove() }
-        }
-        .onAppear {
-            guard nameDraft.isEmpty, addressDraft.isEmpty, let edited else { return }
-            nameDraft = edited.name
-            addressDraft = edited.address
-        }
-        .onDisappear { keepRename() }
     }
 
     /// A changed name is saved when the form closes, even without Connect. The

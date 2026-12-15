@@ -3,9 +3,9 @@
 //  SpoolKid
 //
 //  Purpose: Pixel model for camera color capture: linear-light RGB values,
-//  a row-major pixel grid with circular sampling and perspective rectification,
-//  the quadrilateral of a detected card, and the aspect-fill mapping between
-//  the camera preview and the captured image. Pure value types; no UIKit.
+//  a row-major pixel grid with circular sampling, the quadrilateral of a
+//  detected card, and the aspect-fill mapping between the camera preview and the
+//  captured image. Pure value types; no UIKit.
 //
 
 //
@@ -72,19 +72,11 @@ nonisolated struct LinearRGB: Equatable, Sendable {
 
 /// Four corners of a detected card in normalized image coordinates
 /// (0...1, top-left origin), in clockwise order from the top-left corner.
-nonisolated struct Quad: Equatable, Sendable {
+nonisolated struct Quad: Codable, Equatable, Sendable {
     var topLeft: CGPoint
     var topRight: CGPoint
     var bottomRight: CGPoint
     var bottomLeft: CGPoint
-
-    func translated(by offset: CGVector) -> Quad {
-        func move(_ p: CGPoint) -> CGPoint {
-            CGPoint(x: p.x + offset.dx, y: p.y + offset.dy)
-        }
-        return Quad(topLeft: move(topLeft), topRight: move(topRight),
-                    bottomRight: move(bottomRight), bottomLeft: move(bottomLeft))
-    }
 }
 
 // MARK: - PixelGrid
@@ -130,33 +122,6 @@ nonisolated struct PixelGrid: Equatable, Sendable {
         return result
     }
 
-    /// Resamples the quadrilateral `quad` to an upright `width` × `height` grid.
-    /// Each output cell samples the bilinear interpolation of the four corners at
-    /// its center, then takes the nearest source pixel, clamped to the grid bounds.
-    /// A non-finite quad corner maps to the nearest in-bounds pixel; an empty
-    /// source grid yields black.
-    func rectified(_ quad: Quad, width outWidth: Int, height outHeight: Int) -> PixelGrid {
-        guard width > 0, height > 0 else {
-            return PixelGrid(width: outWidth, height: outHeight,
-                             pixels: Array(repeating: LinearRGB(r: 0, g: 0, b: 0), count: outWidth * outHeight))
-        }
-        var out: [LinearRGB] = []
-        out.reserveCapacity(outWidth * outHeight)
-        for j in 0..<outHeight {
-            let v = (Double(j) + 0.5) / Double(outHeight)
-            for i in 0..<outWidth {
-                let u = (Double(i) + 0.5) / Double(outWidth)
-                let top = Self.lerp(quad.topLeft, quad.topRight, u)
-                let bottom = Self.lerp(quad.bottomLeft, quad.bottomRight, u)
-                let p = Self.lerp(top, bottom, v)
-                let x = Self.pixelIndex(Double(p.x), count: width)
-                let y = Self.pixelIndex(Double(p.y), count: height)
-                out.append(self[x, y])
-            }
-        }
-        return PixelGrid(width: outWidth, height: outHeight, pixels: out)
-    }
-
     /// Per-pixel mean of equally sized grids; nil when the list is empty or sizes differ.
     static func average(_ grids: [PixelGrid]) -> PixelGrid? {
         guard let first = grids.first else { return nil }
@@ -170,41 +135,58 @@ nonisolated struct PixelGrid: Equatable, Sendable {
         }
         return PixelGrid(width: first.width, height: first.height, pixels: pixels)
     }
-
-    private static func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
-        CGPoint(x: Double(a.x) + (Double(b.x) - Double(a.x)) * t,
-                y: Double(a.y) + (Double(b.y) - Double(a.y)) * t)
-    }
-
-    /// Nearest pixel index for a normalized coordinate, clamped to `0..<count`.
-    /// NaN maps to 0; the clamp happens in Double before the Int conversion.
-    private static func pixelIndex(_ normalized: Double, count: Int) -> Int {
-        let scaled = normalized * Double(count)
-        guard !scaled.isNaN else { return 0 }
-        return Int(min(max(scaled, 0), Double(count - 1)).rounded(.down))
-    }
 }
 
 // MARK: - AspectFillMapping
 
 /// Maps between a view that shows an image with aspect-fill (scaled to cover,
-/// centered, overflow cropped) and normalized image coordinates.
+/// centered, overflow cropped) and normalized image coordinates. `zoom` scales the
+/// shown image about the view centre, then `pan` (view points) shifts it.
 nonisolated struct AspectFillMapping: Equatable, Sendable {
     let viewSize: CGSize
     let imageSize: CGSize
+    let zoom: Double
+    let pan: CGSize
 
-    /// Points per image pixel when the image covers the view.
-    private var scale: Double {
+    init(viewSize: CGSize, imageSize: CGSize, zoom: Double = 1, pan: CGSize = .zero) {
+        self.viewSize = viewSize
+        self.imageSize = imageSize
+        self.zoom = zoom
+        self.pan = pan
+    }
+
+    /// The same view and image at 1x with no pan.
+    var unzoomed: AspectFillMapping {
+        AspectFillMapping(viewSize: viewSize, imageSize: imageSize)
+    }
+
+    /// `pan` limited so a photo zoomed by `zoom` still covers the view.
+    static func clampedPan(_ pan: CGSize, zoom: Double, viewSize: CGSize, imageSize: CGSize) -> CGSize {
+        guard imageSize.width > 0, imageSize.height > 0 else { return .zero }
+        let fill = max(Double(viewSize.width) / Double(imageSize.width),
+                       Double(viewSize.height) / Double(imageSize.height))
+        guard fill.isFinite, fill > 0 else { return .zero }
+        let limitX = max((zoom * Double(imageSize.width) * fill - Double(viewSize.width)) / 2, 0)
+        let limitY = max((zoom * Double(imageSize.height) * fill - Double(viewSize.height)) / 2, 0)
+        return CGSize(width: min(max(Double(pan.width), -limitX), limitX),
+                      height: min(max(Double(pan.height), -limitY), limitY))
+    }
+
+    /// Points per image pixel when the image covers the view at 1x.
+    private var baseScale: Double {
         max(Double(viewSize.width) / Double(imageSize.width),
             Double(viewSize.height) / Double(imageSize.height))
     }
+
+    /// Points per image pixel, zoom included.
+    private var scale: Double { baseScale * zoom }
 
     /// View-space position of the image's top-left corner (zero or negative: cropped).
     private var origin: CGPoint {
         let shownWidth = Double(imageSize.width) * scale
         let shownHeight = Double(imageSize.height) * scale
-        return CGPoint(x: (Double(viewSize.width) - shownWidth) / 2,
-                       y: (Double(viewSize.height) - shownHeight) / 2)
+        return CGPoint(x: (Double(viewSize.width) - shownWidth) / 2 + Double(pan.width),
+                       y: (Double(viewSize.height) - shownHeight) / 2 + Double(pan.height))
     }
 
     /// True when the mapping cannot be inverted (an empty view or image, or a
@@ -236,5 +218,16 @@ nonisolated struct AspectFillMapping: Equatable, Sendable {
     func imageWidthFraction(fromViewLength length: CGFloat) -> Double {
         guard !isDegenerate else { return 0 }
         return Double(length) / scale / Double(imageSize.width)
+    }
+
+    /// The part of the image under the view, normalized (0...1, top-left origin) and
+    /// clipped to the image. Zero for a degenerate mapping.
+    var visibleImageRect: CGRect {
+        let topLeft = imagePoint(fromView: .zero)
+        let bottomRight = imagePoint(fromView: CGPoint(x: viewSize.width, y: viewSize.height))
+        let shown = CGRect(x: topLeft.x, y: topLeft.y,
+                           width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y)
+        let clipped = shown.standardized.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        return clipped.isNull ? .zero : clipped
     }
 }

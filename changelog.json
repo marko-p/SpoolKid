@@ -1,5 +1,40 @@
 [
   {
+    "version": "0.38",
+    "date": "2026-12-14",
+    "headline": "Bambu and Prusa printers",
+    "changes": [
+      {
+        "kind": "added",
+        "text": "Add Bambu Lab printers through BamBuddy. The Printer tab shows the printer's status and its AMS units, with each slot's filament, humidity and drying."
+      },
+      {
+        "kind": "added",
+        "text": "Mount a spool in a Bambu AMS slot: SpoolKid assigns it in BamBuddy and reads the slot back to confirm it took."
+      },
+      {
+        "kind": "added",
+        "text": "Load, unload and re-read AMS slots, and start or stop the AMS dryer, from the Printer tab."
+      },
+      {
+        "kind": "added",
+        "text": "Stick a slot tag on an AMS slot: scan it, then scan a spool to mount it there."
+      },
+      {
+        "kind": "added",
+        "text": "Add Prusa printers through Prusa Connect Local. The Printer tab shows the printer's status, camera and heads, and assigns spools through Spoolman Connect, with a guide to set it up."
+      },
+      {
+        "kind": "added",
+        "text": "The TIMEMORE Dot scale sends its weights to SpoolKid's weighing screens."
+      },
+      {
+        "kind": "improved",
+        "text": "Camera color capture reads the white, grey and black circles of the reference card for a truer color, ignores the room behind the card on iPhones with LiDAR, and lets you pinch to zoom in review."
+      }
+    ]
+  },
+  {
     "version": "0.37",
     "date": "2026-12-10",
     "headline": "Several printers and a live camera",

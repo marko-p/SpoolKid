@@ -37,8 +37,10 @@ final class ColorCaptureModel: ObservableObject {
     private static let captureSpan: TimeInterval = 0.5
     /// A shutter that has not produced a finished capture by then is abandoned or finished early.
     private static let captureTimeout: TimeInterval = 2.0
-    /// A detected card is kept this long after its last acceptance, in frame time.
-    private static let cardHoldDuration: TimeInterval = 1.0
+    private static let fingertipViewLength: CGFloat = 22
+    private static let fallbackFingertipRadius = 0.03
+    /// Rows, as fractions of the visible image height, where a new card circle is tried.
+    private static let slotRows = [0.8, 0.65]
 
     @Published private(set) var phase: Phase = .live {
         didSet { source.detectsCards = phase == .live }
@@ -55,10 +57,10 @@ final class ColorCaptureModel: ObservableObject {
         }
     }
     @Published private(set) var lightLevel: LightLevel = .ok
-    /// The card found on the latest live frames; kept briefly when a frame finds none.
-    @Published private(set) var detectedCard: Quad?
-    @Published private(set) var userCard: Quad?
-    @Published private(set) var cardRemoved = false
+    /// The card circles the latest live frames read; kept briefly when a frame finds none.
+    @Published private(set) var detectedCircles: [PatchCircle] = []
+    /// The card circles in review: `detectedCircles` at the shutter, then the user's edits.
+    @Published private(set) var circles: [PatchCircle] = []
     @Published var showsGuide: Bool
     @Published private(set) var frozenImage: CGImage?
     @Published private(set) var reading: ColorCaptureReading?
@@ -71,22 +73,36 @@ final class ColorCaptureModel: ObservableObject {
     /// from view points to image pixels.
     var mapping: AspectFillMapping? {
         didSet {
-            if oldValue != mapping { refreshReading() }
+            guard oldValue != mapping else { return }
+            // The review photo area settles after layout; keep the circles on the photo. Only in
+            // review: the live mapping is the full-screen preview, not the review crop.
+            if phase == .review { clampCirclesToVisibleRect() }
+            if let mapping, zoom > 1 {
+                pan = AspectFillMapping.clampedPan(pan, zoom: zoom, viewSize: mapping.viewSize, imageSize: mapping.imageSize)
+            }
+            refreshReading()
         }
+    }
+
+    /// Review photo zoom (1...5) and pan in view points; both reset on retake.
+    @Published private(set) var zoom: Double = 1
+    @Published private(set) var pan: CGSize = .zero
+
+    static let zoomRange: ClosedRange<Double> = 1...5
+
+    /// `mapping` with the review zoom and pan: what the user sees.
+    var zoomedMapping: AspectFillMapping? {
+        guard let mapping else { return nil }
+        return AspectFillMapping(viewSize: mapping.viewSize, imageSize: mapping.imageSize, zoom: zoom, pan: pan)
     }
 
     /// The camera's session, for the live preview layer.
     var previewSession: AVCaptureSession? { source.previewSession }
 
-    /// The card in effect: the user's card, else the detected one, unless removed.
-    var activeCard: Quad? {
-        cardRemoved ? nil : (userCard ?? detectedCard)
-    }
-
-    /// While the card is removed, the detected card as a dimmed suggestion. Moving it
-    /// with `setUserCard` brings the card back.
-    var suggestedCard: Quad? {
-        cardRemoved ? detectedCard : nil
+    /// A new card circle's radius: 22 pt across the view, or a fixed fraction without a mapping.
+    var fingertipRadius: Double {
+        guard let mapping = zoomedMapping else { return Self.fallbackFingertipRadius }
+        return mapping.imageWidthFraction(fromViewLength: Self.fingertipViewLength)
     }
 
     private let source: ColorCaptureFrameSource
@@ -101,8 +117,12 @@ final class ColorCaptureModel: ObservableObject {
     private var collectedGrids: [PixelGrid] = []
     private var collectedImage: CGImage?
     private var collectionStart: TimeInterval?
-    private var lastCardAcceptance: TimeInterval?
+    private var tracker = LiveCircleTracker()
     private var frozenGrid: PixelGrid?
+    #if DEBUG
+    /// Whether the camera runs with depth (the live view's Depth switch).
+    @Published private(set) var usesDepth = ColorCaptureCamera.usesDepthByDefault && ColorCaptureDepth.device != nil
+    #endif
 
     init(
         source: ColorCaptureFrameSource,
@@ -128,10 +148,11 @@ final class ColorCaptureModel: ObservableObject {
 
     // MARK: - Lifecycle
 
+    /// Starts the camera, unless a review is showing: a review needs no camera.
     func onAppear() {
         guard !isRunning else { return }
         isRunning = true
-        source.start()
+        if phase != .review { source.start() }
     }
 
     /// Stops the camera, which also unlocks exposure. A capture in progress is dropped;
@@ -171,17 +192,50 @@ final class ColorCaptureModel: ObservableObject {
         }
     }
 
-    /// Discards the review and returns to live preview, unlocking exposure and white balance.
-    /// Also clears the user's card and card removal.
+    /// Discards the review and returns to live preview, unlocking exposure and white balance and
+    /// restarting the camera. Also clears the review's card circles.
     func retake() {
         guard phase == .review else { return }
         source.unlockExposureAndWhiteBalance()
-        userCard = nil
-        cardRemoved = false
+        circles = []
         frozenGrid = nil
         frozenImage = nil
         reading = nil
+        resetZoom()
+        tracker = LiveCircleTracker()
+        detectedCircles = []
         phase = .live
+        if isRunning { source.start() }
+    }
+
+    /// Zooms and pans the review photo; zoom is limited to 1...5 and pan keeps the photo covering the view.
+    /// Circles stay where they are in the image and the reading is unchanged.
+    func setZoom(_ zoom: Double, pan: CGSize) {
+        guard phase == .review, zoom.isFinite else { return }
+        let newZoom = min(max(zoom, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+        var newPan = CGSize.zero
+        if let mapping {
+            newPan = AspectFillMapping.clampedPan(pan, zoom: newZoom, viewSize: mapping.viewSize, imageSize: mapping.imageSize)
+        }
+        self.zoom = newZoom
+        self.pan = newPan
+    }
+
+    /// Zooms from the state a pinch began in, keeping the image point under `anchor` (view points) fixed.
+    func pinchZoom(startZoom: Double, startPan: CGSize, scale: Double, anchor: CGPoint) {
+        guard let mapping, startZoom > 0, scale.isFinite else { return }
+        let newZoom = min(max(startZoom * scale, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+        let ratio = newZoom / startZoom
+        let ax = Double(anchor.x) - Double(mapping.viewSize.width) / 2
+        let ay = Double(anchor.y) - Double(mapping.viewSize.height) / 2
+        setZoom(newZoom, pan: CGSize(width: ax - ratio * (ax - Double(startPan.width)),
+                                     height: ay - ratio * (ay - Double(startPan.height))))
+    }
+
+    /// Back to 1x with no pan.
+    func resetZoom() {
+        zoom = 1
+        pan = .zero
     }
 
     /// Moves the sample circle in review, clamped to the image.
@@ -191,19 +245,48 @@ final class ColorCaptureModel: ObservableObject {
         refreshReading()
     }
 
-    /// Sets the user's card. Ignored while capturing, so the card in effect at shutter stays.
-    func setUserCard(_ card: Quad) {
-        guard phase != .capturing else { return }
-        userCard = card
-        cardRemoved = false
+    /// Adds the card circle for `role` in review, in the first slot that clears the sample
+    /// circle and the other card circles. Ignored when the role already has a circle.
+    func addCircle(_ role: PatchRole) {
+        guard phase == .review, !circles.contains(where: { $0.role == role }) else { return }
+        let rect = zoomedVisibleRect
+        let aspect = imageAspect
+        let radius = fingertipRadius
+        let slots = Self.slotCenters(for: role, in: rect).map {
+            PatchCircle(center: $0, radius: radius, role: role).clamped(to: rect, imageAspect: aspect)
+        }
+        let free = slots.first { slot in
+            !overlapsSample(slot.center, radius: radius, imageAspect: aspect)
+                && !circles.contains { $0.overlaps(center: slot.center, radiusFraction: radius, imageAspect: aspect) }
+        }
+        circles.append(free ?? slots[0])
         refreshReading()
     }
 
-    /// Removes the card from the reading. Ignored while capturing.
-    func removeCard() {
-        guard phase != .capturing else { return }
-        userCard = nil
-        cardRemoved = true
+    /// Moves the card circle for `role` in review, clamped so the whole circle lies in the visible image.
+    func moveCircle(_ role: PatchRole, to center: CGPoint) {
+        guard phase == .review, let index = circles.firstIndex(where: { $0.role == role }) else { return }
+        var moved = circles[index]
+        moved.center = center
+        circles[index] = moved.clamped(to: zoomedVisibleRect, imageAspect: imageAspect)
+        refreshReading()
+    }
+
+    /// Gives the circle for `role` the role `newRole`. When `newRole` is held, the two swap.
+    func relabelCircle(_ role: PatchRole, as newRole: PatchRole) {
+        guard phase == .review, role != newRole,
+              let from = circles.firstIndex(where: { $0.role == role }) else { return }
+        if let to = circles.firstIndex(where: { $0.role == newRole }) {
+            circles[to].role = role
+        }
+        circles[from].role = newRole
+        refreshReading()
+    }
+
+    /// Removes the card circle for `role` in review.
+    func removeCircle(_ role: PatchRole) {
+        guard phase == .review else { return }
+        circles.removeAll { $0.role == role }
         refreshReading()
     }
 
@@ -230,30 +313,29 @@ final class ColorCaptureModel: ObservableObject {
         lightLevel = smoother.add(ev100: frame.ev100, at: frame.timestamp)
     }
 
-    /// Accepts the first candidate that reads as a card. On every live frame without an
-    /// accepted card, keeps the previous card for `cardHoldDuration` after its last
-    /// acceptance, then clears it. Frames with nil candidates (detection did not run)
-    /// count toward the hold: they do not extend it.
-    /// A candidate that covers the live sample circle is skipped: it might be the filament.
-    /// `detectedCard` is published only when it changes.
+    /// Looks for card circles around the card outlines Vision found, drops those the frame's depth puts
+    /// well nearer or farther than the filament under the sample circle, and shows the rest through
+    /// `LiveCircleTracker`: a set appears once several frames in a row found it, stays put while
+    /// frames agree, and clears a second after the last agreeing frame. Frames with nil candidates
+    /// (detection did not run) only advance the hold. Regions with any pixel inside the live sample
+    /// circle are not offered: it might be the filament. `detectedCircles` is published only when it changes.
     private func detectCard(in frame: ColorCaptureFrame) {
-        let aspect = Double(frame.grid.height) / Double(max(frame.grid.width, 1))
-        let radius = sampleRadiusFraction
-        let live = CGPoint(x: 0.5, y: 0.5)
-        if let candidates = frame.cardCandidates,
-           let card = candidates.first(where: {
-               !ColorCaptureReading.quad($0, overlapsCircleAt: live, radiusFraction: radius, imageAspect: aspect)
-                   && ColorCaptureReading.cardPatches(in: frame.grid, quad: $0) != nil
-           }) {
-            if detectedCard != card { detectedCard = card }
-            lastCardAcceptance = frame.timestamp
-            return
+        let shown: [PatchCircle]
+        if let anchors = frame.cardCandidates {
+            let sampleCenter = CGPoint(x: 0.5, y: 0.5)
+            var found = CardPatchFinder.circles(
+                in: frame.grid, anchors: anchors, sampleCenter: sampleCenter,
+                sampleRadiusFraction: sampleRadiusFraction, maxRadiusFraction: fingertipRadius)
+            if let depth = frame.depth {
+                found = ColorCaptureDepth.circlesNearSample(
+                    found, depth: depth, sampleCenter: sampleCenter, sampleRadiusFraction: sampleRadiusFraction)
+            }
+            let aspect = Double(frame.grid.height) / Double(max(frame.grid.width, 1))
+            shown = tracker.update(found: found, at: frame.timestamp, imageAspect: aspect)
+        } else {
+            shown = tracker.tick(at: frame.timestamp)
         }
-        if let accepted = lastCardAcceptance, frame.timestamp - accepted < Self.cardHoldDuration {
-            return
-        }
-        if detectedCard != nil { detectedCard = nil }
-        lastCardAcceptance = nil
+        if detectedCircles != shown { detectedCircles = shown }
     }
 
     /// Collects frames from the lock onward. Frames before the lock took effect carry
@@ -295,8 +377,12 @@ final class ColorCaptureModel: ObservableObject {
         }
         frozenGrid = averaged
         frozenImage = collectedImage
+        circles = detectedCircles
         resetCollection()
         source.wantsFullFrames = false
+        // The review reads the frozen grid only: the camera is stopped until a retake, so it does not
+        // run (and warm the phone) while the user edits the circles.
+        source.stop()
         phase = .review
         refreshReading()
     }
@@ -316,6 +402,19 @@ final class ColorCaptureModel: ObservableObject {
         collectionStart = nil
     }
 
+    #if DEBUG
+    /// Whether the Depth switch shows: the real camera on a phone with a depth camera.
+    var canSwitchDepth: Bool { source is ColorCaptureCamera && ColorCaptureDepth.device != nil }
+
+    /// Turns depth on or off for this and later captures in this app run.
+    func toggleUsesDepth() {
+        guard let camera = source as? ColorCaptureCamera else { return }
+        usesDepth.toggle()
+        camera.usesDepth = usesDepth
+        ColorCaptureCamera.usesDepthByDefault = usesDepth
+    }
+    #endif
+
     // MARK: - Reading
 
     /// Recomputes the reading from the frozen grid. Only in review.
@@ -325,17 +424,68 @@ final class ColorCaptureModel: ObservableObject {
             grid: frozenGrid,
             circleCenter: circleCenter,
             radiusFraction: sampleRadiusFraction,
-            card: activeCard)
+            circles: circles)
+    }
+
+    /// In review, moves every card circle so the whole circle lies in the visible image: the live
+    /// crop differs from the review crop, so a detected circle can start outside the photo.
+    private func clampCirclesToVisibleRect() {
+        let rect = visibleRect
+        guard !circles.isEmpty, rect.width > 0, rect.height > 0 else { return }
+        let aspect = imageAspect
+        let clamped = circles.map { $0.clamped(to: rect, imageAspect: aspect) }
+        if clamped != circles { circles = clamped }
     }
 
     private static func clampedRadius(_ value: Double) -> Double {
         min(max(value, radiusRange.lowerBound), radiusRange.upperBound)
     }
 
+    /// The part of the image the review shows; the whole image without a mapping.
+    private var visibleRect: CGRect {
+        mapping?.unzoomed.visibleImageRect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+    }
+
+    /// The part of the image the zoomed review shows: where circles are placed and moved.
+    private var zoomedVisibleRect: CGRect {
+        zoomedMapping?.visibleImageRect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+    }
+
+    /// Image height over width; 1 before the first frame.
+    private var imageAspect: Double {
+        guard let imageSize, imageSize.width > 0 else { return 1 }
+        return Double(imageSize.height / imageSize.width)
+    }
+
+    private func overlapsSample(_ center: CGPoint, radius: Double, imageAspect: Double) -> Bool {
+        PatchCircle(center: circleCenter, radius: sampleRadiusFraction, role: .white)
+            .overlaps(center: center, radiusFraction: radius, imageAspect: imageAspect)
+    }
+
+    /// Slot centres for `role` in `rect`, in the order tried: the role's own x, then the other
+    /// roles' x in declaration order, at each row of `slotRows`.
+    private static func slotCenters(for role: PatchRole, in rect: CGRect) -> [CGPoint] {
+        let xs = [slotX(role)] + PatchRole.allCases.filter { $0 != role }.map(slotX)
+        return slotRows.flatMap { row in
+            xs.map { x in
+                CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * row)
+            }
+        }
+    }
+
+    /// Where a role's circle goes first, as a fraction of the visible image width.
+    private static func slotX(_ role: PatchRole) -> Double {
+        switch role {
+        case .white: return 0.25
+        case .grey: return 0.5
+        case .black: return 0.75
+        }
+    }
+
     /// The circle radius as a fraction of the image width. Without a usable mapping,
     /// the stored fraction is used as is.
     private var sampleRadiusFraction: Double {
-        guard let mapping, mapping.viewSize.width > 0, mapping.viewSize.height > 0 else {
+        guard let mapping = mapping?.unzoomed, mapping.viewSize.width > 0, mapping.viewSize.height > 0 else {
             return circleRadius
         }
         return mapping.imageWidthFraction(fromViewLength: CGFloat(circleRadius) * mapping.viewSize.width)

@@ -119,6 +119,8 @@ nonisolated struct AppConfig {
     static let legacyPrinterAssignmentWatchKey = "printer_assignment_watch"        // Data, unregistered (legacy)
     /// The ACE 2 Pro unit cards the user opened on the Printer tab: `AceFoldState`, newline-joined unit objects, String, unregistered (default: all folded).
     static let aceOpenedUnitsKey = "printer_ace_opened_units"                // String, unregistered
+    /// The Bambu printer's AMS cards the user opened: `AceFoldState` storage of ids "<serial> ams <unit>" / "<serial> external", String, unregistered (default: all folded).
+    static let bambuAmsCardsOpenedKey = "printer_bambu_ams_opened"
     /// Whether the Printer tab's camera card is open (it polls only then), Bool, unregistered (default false: folded).
     static let printerCameraOpenKey = "printer_camera_open"
     /// Which side of the info card the first ACE 2 Pro unit sits on, on wide screens.
@@ -148,6 +150,8 @@ nonisolated struct AppConfig {
     static let tagLedgerScopedKey = "tag_ledger_scoped"                     // Data (encoded [String: [String: Int]] backend scope → UID→spoolId)
     static let dashboardHiddenCardsKey = "dashboard_hidden_cards"           // Data (encoded [String: Bool] per-DashboardCardKind visibility override)
     static let printerHiddenCardsKey = "printer_hidden_cards"               // Data (encoded [String: Bool] per-PrinterCardKind visibility override)
+    static let bambuPrinterHiddenCardsKey = "bambu_printer_hidden_cards"    // Data (encoded [String: Bool] per-BambuPrinterCardKind visibility override)
+    static let prusaPrinterHiddenCardsKey = "prusa_printer_hidden_cards"    // Data (encoded [String: Bool] per-PrusaPrinterCardKind visibility override)
 
     // MARK: - Spool Form "Remember Last"
 

@@ -57,6 +57,8 @@ struct ScanResultHubView: View {
         case unknownTag
         case noSpoolman
         case locationTag(LocationTagPayload)
+        /// A Bambu printer slot tag.
+        case slotTag(SlotTagPayload)
         /// Spec 4: the tag is linked to a filament type.
         case filamentTag(Filament)
         /// A printed Spoolman/FilaMan label that names nothing here.
@@ -305,7 +307,7 @@ struct ScanResultHubView: View {
         switch hubState {
         case .loading, .parsingWebUrl, .webChallenge:
             return false
-        case .authoritativeSpool, .cardUIDSpool, .matchResults, .unknownTag, .noSpoolman, .locationTag, .filamentTag,
+        case .authoritativeSpool, .cardUIDSpool, .matchResults, .unknownTag, .noSpoolman, .locationTag, .slotTag, .filamentTag,
              .backendLabelProblem:
             return true
         }
@@ -443,6 +445,8 @@ struct ScanResultHubView: View {
             backendLabelProblemCard(problem)
         case .locationTag(let payload):
             locationTagCard(payload)
+        case .slotTag(let payload):
+            SlotTagCard(payload: payload)
         case .filamentTag(let filament):
             FilamentTagCard(
                 filament: filament,
@@ -1316,7 +1320,7 @@ struct ScanResultHubView: View {
                 return .uidOnly(uid)
             }
             return nil
-        case .loading, .parsingWebUrl, .webChallenge, .locationTag, .filamentTag, .backendLabelProblem:
+        case .loading, .parsingWebUrl, .webChallenge, .locationTag, .slotTag, .filamentTag, .backendLabelProblem:
             return nil
         }
     }
@@ -1352,6 +1356,10 @@ struct ScanResultHubView: View {
     private func performResolve() async {
         if let locationTag = result.locationTag {
             hubState = .locationTag(locationTag)
+            return
+        }
+        if let slotTag = result.slotTag {
+            hubState = .slotTag(slotTag)
             return
         }
 
@@ -1992,7 +2000,7 @@ struct ScanResultHubView: View {
             return
         }
 
-        if scan.locationTag == nil, let question = replaceQuestion(for: targetSpool, uid: scan.cardUID) {
+        if !scan.isSpoolKidRecord, let question = replaceQuestion(for: targetSpool, uid: scan.cardUID) {
             persistenceError = TagStoreText.filamanOneTagNote(existing: question.existing)
             replaceContinuation = .secondTag(scan)
             replaceRequest = question

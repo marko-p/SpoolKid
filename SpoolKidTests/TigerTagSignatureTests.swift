@@ -103,7 +103,7 @@ struct TigerTagSignatureTests {
     /// The embedded protocol key must parse — a malformed PEM would turn
     /// every genuine tag "unsigned" at runtime.
     @Test func embeddedPublicKeyParsesAndRejectsRogueSignatures() throws {
-        let key = try #require(TigerTagRegistry.publicKey())
+        _ = try #require(TigerTagRegistry.publicKey())
         let privateKey = P256.Signing.PrivateKey()
         let uid = Data(Array(repeating: 0x04, count: 7))
         let data = Self.sampleData

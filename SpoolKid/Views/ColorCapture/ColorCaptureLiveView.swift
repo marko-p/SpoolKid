@@ -59,6 +59,22 @@ struct ColorCaptureLiveControls: View {
                     .background(.black.opacity(0.6), in: Capsule())
                     .frame(height: 72)
             } else {
+                #if DEBUG
+                if model.canSwitchDepth {
+                    Button {
+                        model.toggleUsesDepth()
+                    } label: {
+                        Text(verbatim: model.usesDepth ? "Depth: on" : "Depth: off")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(.black.opacity(0.45), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("colorCapture.depth")
+                }
+                #endif
                 ColorCaptureSizeSlider(model: model)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)

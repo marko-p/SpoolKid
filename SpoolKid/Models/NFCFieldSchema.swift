@@ -1,6 +1,6 @@
 import Foundation
 
-enum NFCFieldInputType: Sendable, Hashable {
+nonisolated enum NFCFieldInputType: Sendable, Hashable {
     case text
     case multilineText
     case integer
@@ -12,7 +12,7 @@ enum NFCFieldInputType: Sendable, Hashable {
     case combo
 }
 
-struct NFCFieldDefinition: Sendable, Hashable, Identifiable {
+nonisolated struct NFCFieldDefinition: Sendable, Hashable, Identifiable {
     let id: String
     /// Display label, translated when read. The init takes a literal so the String Catalog extracts it.
     let labelResource: LocalizedStringResource
@@ -51,7 +51,7 @@ struct NFCFieldDefinition: Sendable, Hashable, Identifiable {
     }
 }
 
-enum NFCFieldCatalog {
+nonisolated enum NFCFieldCatalog {
     static func fields(for format: TagFormat) -> [NFCFieldDefinition] {
         switch format {
         case .openSpool:

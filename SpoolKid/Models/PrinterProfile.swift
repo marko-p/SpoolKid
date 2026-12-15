@@ -70,6 +70,20 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
         ]
     )
 
+    /// A Bambu Lab printer reached through BamBuddy: no toolheads, readers or material list of its own.
+    static let bambuLab = PrinterProfile(
+        name: "Bambu Lab", toolheadCount: 0, canLayerMix: false,
+        hasToolheadTagReaders: false, readsColorAlpha: true, chamberSensor: nil,
+        materials: [], subtypes: [:]
+    )
+
+    /// A Prusa printer reached through Prusa Connect Local: its heads come from PCL, no readers.
+    static let prusa = PrinterProfile(
+        name: "Prusa", toolheadCount: 0, canLayerMix: false,
+        hasToolheadTagReaders: false, readsColorAlpha: false, chamberSensor: nil,
+        materials: [], subtypes: [:]
+    )
+
     /// `name` as this printer spells it, or "" when it is not one of its
     /// materials — "NONE" (the firmware's empty toolhead), "PLA+" from a tag.
     func material(matching name: String?) -> String {

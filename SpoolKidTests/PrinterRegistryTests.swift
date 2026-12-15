@@ -15,11 +15,14 @@ private final class RegistryVault: @unchecked Sendable {
     var items: [String: String] = [:]
     /// False makes every delete fail and leave its item in place.
     var deleteSucceeds = true
+    /// False makes every save fail and store nothing.
+    var saveSucceeds = true
 
     var keychain: PrinterKeychain {
         PrinterKeychain(
             read: { [self] in self.items[$0] },
             save: { [self] account, value in
+                guard self.saveSucceeds else { return false }
                 self.items[account] = value
                 return true
             },
@@ -35,6 +38,7 @@ private final class RegistryVault: @unchecked Sendable {
 /// Every service the registry built, with the fake transport behind it.
 @MainActor
 private final class BuiltServices {
+    var keys: [String] = []
     private var entries: [(printer: SavedPrinter?, service: PrinterService, transport: FakeTransport)] = []
 
     func record(_ printer: SavedPrinter?, _ service: PrinterService, _ transport: FakeTransport) {
@@ -50,7 +54,7 @@ private final class BuiltServices {
 @MainActor
 struct PrinterRegistryTests {
     private func makeRegistry(_ defaults: UserDefaults, _ vault: RegistryVault, _ built: BuiltServices) -> PrinterRegistry {
-        PrinterRegistry(defaults: defaults, keychain: vault.keychain) { printer in
+        PrinterRegistry(defaults: defaults, keychain: vault.keychain, makeService: { printer in
             let transport = FakeTransport()
             transport.replies["printer.info"] = ["software_version": "2.0.0-paxx12-24"]
             transport.replies["printer.objects.subscribe"] = ["status": ["print_task_config": [String: Any]()]]
@@ -61,7 +65,10 @@ struct PrinterRegistryTests {
             )
             built.record(printer, service, transport)
             return service
-        }
+        }, makeBambuddy: { printer, key in
+            built.keys.append(key)
+            return BamBuddyPrinterService(printer: printer, client: BamBuddyClient(address: printer.address, apiKey: key))
+        })
     }
 
     private func addedID(_ result: PrinterRegistry.AddResult) -> UUID? {
@@ -320,5 +327,167 @@ struct PrinterRegistryTests {
         #expect(registry.printers.count == 2)
         #expect(registry.printers.contains { $0.id == first })
         #expect(SavedPrinterStore.load(defaults).contains { $0.id == first })
+    }
+
+    // MARK: - Bambu printers
+
+    private func summary(id: Int = 2, serial: String = "SN1") -> BamBuddyPrinterSummary {
+        BamBuddyPrinterSummary(id: id, name: "FakeX1C", serialNumber: serial, model: "X1C", isActive: true)
+    }
+
+    @Test func decodesOldSavedList() throws {
+        let json = #"[{"id":"\#(UUID().uuidString)","name":"U1","address":"http://10.0.0.5","model":"snapmakerU1","aceFirstSide":"left","aceFillOrder":"acrossFirst"}]"#
+        let printers = try JSONDecoder().decode([SavedPrinter].self, from: Data(json.utf8))
+        #expect(printers.count == 1)
+        #expect(printers[0].bambuddy == nil)
+    }
+
+    @Test func addBambuddyStoresKeyThenPrinter() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let vault = RegistryVault()
+        let registry = makeRegistry(defaults, vault, BuiltServices())
+        let id = try #require(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary())))
+        let stored = PrinterCredentials.decode(vault.items[KeychainStore.printerCredentialsAccount(for: id)], address: "https://bambuddy.local")
+        #expect(stored?.apiKey == "k1")
+        #expect(registry.printers[0].name == "FakeX1C")
+        #expect(registry.printers[0].model == .bambuLab)
+        #expect(registry.printers[0].bambuddy == BambuddyLink(printerID: 2, serial: "SN1", modelName: "X1C"))
+        #expect(SavedPrinterStore.load(defaults).count == 1)
+    }
+
+    @Test func failedKeySaveIsNotSavedAndListUnchanged() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let vault = RegistryVault()
+        vault.saveSucceeds = false
+        let registry = makeRegistry(defaults, vault, BuiltServices())
+        #expect(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary()) == .notSaved)
+        #expect(registry.printers.isEmpty)
+        #expect(SavedPrinterStore.load(defaults).isEmpty)
+    }
+
+    @Test func twoPrintersOneBamBuddy() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        #expect(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k", printer: summary(id: 1, serial: "A"))) != nil)
+        #expect(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k", printer: summary(id: 2, serial: "B"))) != nil)
+        #expect(addedID(registry.add(name: "", address: "https://bambuddy.local")) != nil)
+        #expect(registry.printers.count == 3)
+    }
+
+    @Test func sameSerialIsDuplicate() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        _ = registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k", printer: summary())
+        #expect(registry.addBambuddy(name: "", address: "https://bambuddy.local/", apiKey: "k", printer: summary()) == .duplicateAddress)
+        #expect(registry.printers.count == 1)
+    }
+
+    @Test func selectingBambuPrinterBuildsBamBuddyService() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let built = BuiltServices()
+        let registry = makeRegistry(defaults, RegistryVault(), built)
+        let u1 = try #require(addedID(registry.add(name: "U1", address: "http://10.0.0.5")))
+        let bambu = try #require(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary())))
+        #expect(registry.selected?.id == bambu)
+        #expect(registry.bambuddy != nil)
+        #expect(registry.service.printer == nil)
+        #expect(built.keys == ["k1"])
+        #expect(registry.select(u1))
+        #expect(registry.bambuddy == nil)
+        #expect(registry.service.printer?.id == u1)
+    }
+
+    @Test func switchRefusedWhileMounting() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        let u1 = try #require(addedID(registry.add(name: "U1", address: "http://10.0.0.5")))
+        _ = registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary())
+        registry.bambuddy?.setMountingForTesting(true)
+        #expect(registry.select(u1) == false)
+        #expect(registry.bambuddy != nil)
+        registry.bambuddy?.setMountingForTesting(false)
+        #expect(registry.select(u1))
+    }
+
+    @Test func bambuAddressEditKeepsKey() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let vault = RegistryVault()
+        let registry = makeRegistry(defaults, vault, BuiltServices())
+        let id = try #require(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary())))
+        let account = KeychainStore.printerCredentialsAccount(for: id)
+        #expect(registry.update(id, name: "X", address: "https://bambuddy2.local") == .added(id))
+        #expect(PrinterCredentials.decode(vault.items[account], address: "https://bambuddy2.local")?.apiKey == "k1")
+
+        vault.saveSucceeds = false
+        #expect(registry.update(id, name: "X", address: "https://bambuddy3.local") == .notSaved)
+        #expect(registry.printers[0].address == "https://bambuddy2.local")
+        #expect(SavedPrinterStore.load(defaults)[0].address == "https://bambuddy2.local")
+        #expect(PrinterCredentials.decode(vault.items[account], address: "https://bambuddy2.local")?.apiKey == "k1")
+    }
+
+    @Test func editRelinksToTheServersPrinterID() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let vault = RegistryVault()
+        let registry = makeRegistry(defaults, vault, BuiltServices())
+        let id = try #require(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary())))
+        let other = BamBuddyPrinterSummary(id: 7, name: "Shed", serialNumber: "SN1", model: "X1E", isActive: true)
+
+        #expect(registry.update(id, name: "X", address: "https://bambuddy2.local", relinkedTo: other) == .added(id))
+
+        #expect(registry.printers[0].bambuddy == BambuddyLink(printerID: 7, serial: "SN1", modelName: "X1E"))
+        #expect(SavedPrinterStore.load(defaults)[0].bambuddy?.printerID == 7)
+        #expect(registry.bambuddy?.printer.bambuddy?.printerID == 7)
+    }
+
+    @Test func editNeverRelinksToAnotherSerial() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        let id = try #require(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary())))
+        let stranger = BamBuddyPrinterSummary(id: 9, name: "Other", serialNumber: "ZZZ", model: nil, isActive: true)
+
+        _ = registry.update(id, name: "X", address: "https://bambuddy.local", relinkedTo: stranger)
+
+        #expect(registry.printers[0].bambuddy?.printerID == 2)
+    }
+
+    @Test func emptyNamesNeverBecomeSnapmakerU1ForABambuPrinter() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        let nameless = BamBuddyPrinterSummary(id: 2, name: "", serialNumber: "SN1", model: nil, isActive: true)
+        let id = try #require(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: nameless)))
+        #expect(registry.printers[0].name == "Bambu Lab")
+
+        _ = registry.update(id, name: "Shed", address: "https://bambuddy.local")
+        _ = registry.update(id, name: "  ", address: "https://bambuddy.local")
+        #expect(registry.printers[0].name == "Shed")
+    }
+
+    @Test func lastBambuddyCredentialsIsTheLastBambuPrinter() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        _ = registry.add(name: "U1", address: "http://10.0.0.5")
+        _ = registry.addBambuddy(name: "", address: "https://a.local", apiKey: "key-a", printer: summary(id: 1, serial: "A"))
+        _ = registry.add(name: "U1 2", address: "http://10.0.0.6")
+        _ = registry.addBambuddy(name: "", address: "https://b.local", apiKey: "key-b", printer: summary(id: 2, serial: "B"))
+
+        let credentials = try #require(registry.lastBambuddyCredentials())
+        #expect(credentials.address == "https://b.local")
+        #expect(credentials.apiKey == "key-b")
+    }
+
+    @Test func lastBambuddyCredentialsNilWithoutBambu() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        _ = registry.add(name: "U1", address: "http://10.0.0.5")
+        #expect(registry.lastBambuddyCredentials() == nil)
+    }
+
+    @Test func lastBambuddyCredentialsNilWhenKeyMissing() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let vault = RegistryVault()
+        let registry = makeRegistry(defaults, vault, BuiltServices())
+        let id = try #require(addedID(registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k1", printer: summary())))
+        vault.items[KeychainStore.printerCredentialsAccount(for: id)] = nil
+        #expect(registry.lastBambuddyCredentials() == nil)
     }
 }

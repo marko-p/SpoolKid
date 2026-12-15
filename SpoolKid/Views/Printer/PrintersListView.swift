@@ -31,7 +31,11 @@ struct PrintersListView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(printer.name)
-                            Text(printer.address)
+                            Text(printer.bambuddy != nil
+                                ? String(localized: "Bambu Lab · BamBuddy", comment: "Saved printers list, subtitle of a Bambu printer reached through BamBuddy. Bambu Lab and BamBuddy are names; keep them.")
+                                : printer.prusaConnect != nil
+                                ? "Prusa · Prusa Connect"
+                                : printer.address)
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }

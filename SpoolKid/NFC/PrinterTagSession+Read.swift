@@ -124,6 +124,18 @@ extension PrinterTagSession {
                 }
             }
 
+            // 0b. A slot tag is not filament data either.
+            for record in records {
+                if let data = payloadData(of: record),
+                   let slot = SlotTagPayload.decode(payload: data, mimeType: mimeType(of: record)) {
+                    let result = finish(ScanResult(cardUID: uid, tagData: nil, format: nil,
+                                                   slotTag: slot, tagSnapshot: snapshot))
+                    return rejectingLocationTags
+                        ? .refused(message: String(localized: "This tag labels \(slot.name).", comment: "Message when a slot tag was read where a spool tag was expected. %@ is the slot's name."), result: result)
+                        : .result(result)
+                }
+            }
+
             // 1. Structured decode first; on-tag data wins over a link.
             for record in records {
                 if let data = payloadData(of: record),

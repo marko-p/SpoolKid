@@ -12,6 +12,7 @@ import Foundation
 import Testing
 @testable import SpoolKid
 
+@MainActor
 struct FlexibleDateParserTests {
 
     /// 2026-08-25T10:30:00Z as a Unix interval, so every expectation below can

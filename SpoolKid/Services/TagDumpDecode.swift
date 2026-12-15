@@ -33,6 +33,7 @@ nonisolated enum TagDumpDecode {
     static let unrecognisedNDEF = "NDEF, but no format SpoolKid knows"
 
     static let locationTag = "SpoolKid location tag"
+    static let slotTag = "SpoolKid slot tag"
 
     /// Where a TLV chain can begin, by tag family.
     ///
@@ -161,6 +162,9 @@ nonisolated enum TagDumpDecode {
         // would be the same lie in a different place.
         if LocationTagPayload.decode(payload: payload, mimeType: mimeType) != nil {
             return locationTag
+        }
+        if SlotTagPayload.decode(payload: payload, mimeType: mimeType) != nil {
+            return slotTag
         }
 
         if let json = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],

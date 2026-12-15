@@ -39,7 +39,7 @@ struct NFCClearWriteTests {
         // The ACE scan captures pages 4-31 (`AnycubicACEPayload.totalPages`),
         // and those are the pages a clone proved writable on the owner's
         // cloned tag — the pages an erase must zero.
-        var bytes = [UInt8](repeating: 0xAB, count: 32 * 4)
+        let bytes = [UInt8](repeating: 0xAB, count: 32 * 4)
         let snapshot = TagSnapshot.capturingPages(
             bytes,
             firstPage: TagSnapshot.firstUserPage,

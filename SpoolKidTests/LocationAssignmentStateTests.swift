@@ -120,6 +120,86 @@ struct LocationAssignmentStateTests {
         #expect(state.statusLine == "Present a spool tag, or choose a spool")
     }
 
+    // MARK: - Printer slots (Mount)
+
+    private let printerSlot = LocationAssignmentState.LocationSlot(
+        name: "AMS 1 · Slot 3",
+        printerSlot: SlotTagPayload(serial: "S1", slot: BambuSlot(ams: 0, tray: 2), name: "AMS 1 · Slot 3")
+    )
+
+    @Test func aPrinterSlotCommitCarriesTheSlot() {
+        var state = LocationAssignmentState()
+        LocationAssignmentState.reduce(&state, .gotLocation(printerSlot))
+        let effect = LocationAssignmentState.reduce(&state, .gotSpool(spool))
+
+        guard case .commit(let assignment) = effect else { Issue.record("no commit"); return }
+        #expect(assignment.printerSlot == printerSlot.printerSlot)
+    }
+
+    /// Guided session: a spool's tag, then a slot tag; the slot arrives as the location and mounts.
+    @Test func aSpoolThenASlotTagCommitsAMount() {
+        var state = LocationAssignmentState()
+        #expect(LocationAssignmentState.reduce(&state, .gotSpool(spool)) == .startLocationScan)
+        LocationAssignmentState.reduce(&state, .beganScanning(.location))
+        let effect = LocationAssignmentState.reduce(&state, .gotLocation(printerSlot))
+
+        guard case .commit(let assignment) = effect else { Issue.record("no commit"); return }
+        #expect(assignment.spoolId == spool.id)
+        #expect(assignment.printerSlot == printerSlot.printerSlot)
+        #expect(state.scanning == nil)
+    }
+
+    /// A cancelled Mount popup puts the spool back, so the status line stops saying "Assigning".
+    @Test func aCancelledMountClearsTheSpoolAndKeepsTheSlot() {
+        var state = LocationAssignmentState()
+        LocationAssignmentState.reduce(&state, .gotLocation(printerSlot))
+        LocationAssignmentState.reduce(&state, .gotSpool(spool))
+        LocationAssignmentState.reduce(&state, .clearedSpool)
+
+        #expect(state.spool == nil)
+        #expect(state.location == printerSlot)
+        #expect(!state.statusLine.contains("Assigning"))
+    }
+
+    @Test func aShelfCommitCarriesNoSlot() {
+        var state = LocationAssignmentState()
+        LocationAssignmentState.reduce(&state, .gotLocation(shelf))
+        let effect = LocationAssignmentState.reduce(&state, .gotSpool(spool))
+
+        guard case .commit(let assignment) = effect else { Issue.record("no commit"); return }
+        #expect(assignment.printerSlot == nil)
+    }
+
+    @Test func aPrinterSlotDoesNotStayAfterSuccess() {
+        var state = LocationAssignmentState()
+        LocationAssignmentState.reduce(&state, .gotLocation(printerSlot))
+        LocationAssignmentState.reduce(&state, .gotSpool(spool))
+        LocationAssignmentState.reduce(&state, .assignmentSucceeded)
+
+        #expect(state.location == nil)
+        #expect(state.spool == nil)
+        #expect(state.assignments.count == 1)
+    }
+
+    @Test func aShelfStillStaysAfterSuccess() {
+        var state = LocationAssignmentState()
+        LocationAssignmentState.reduce(&state, .gotLocation(shelf))
+        LocationAssignmentState.reduce(&state, .gotSpool(spool))
+        LocationAssignmentState.reduce(&state, .assignmentSucceeded)
+
+        #expect(state.location == shelf)
+    }
+
+    @Test func aPrinterSlotAndItsSpoolStayAfterFailure() {
+        var state = LocationAssignmentState()
+        LocationAssignmentState.reduce(&state, .gotLocation(printerSlot))
+        LocationAssignmentState.reduce(&state, .gotSpool(spool))
+        LocationAssignmentState.reduce(&state, .assignmentFailed)
+
+        #expect(state.location == printerSlot)
+        #expect(state.spool == spool)
+    }
+
     // MARK: - Linking an unlinked spool tag (2026-09-24)
     //
     // A spool tag that matches no spool sends the user to pick the spool by

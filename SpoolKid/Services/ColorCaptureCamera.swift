@@ -6,7 +6,9 @@
 //  with fixed, color-faithful settings (sRGB, whole-frame metering), turns each
 //  sampled frame into a linear-light pixel grid, an EV100 light reading and
 //  optional reference-card candidates (Vision), and can lock exposure and white
-//  balance for the capture. Delivers finished frames on the main actor.
+//  balance for the capture. On a phone with a LiDAR depth camera it runs on that
+//  camera and adds a depth map to each processed frame. Delivers finished frames
+//  on the main actor.
 //
 
 //
@@ -34,6 +36,8 @@ nonisolated struct ColorCaptureFrame: Sendable {
     let cardCandidates: [Quad]?
     let timestamp: TimeInterval
     let image: CGImage?
+    /// The depth map, while the camera runs with depth.
+    var depth: DepthMap? = nil
 }
 
 // MARK: - ColorCaptureFrameSource
@@ -134,11 +138,21 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
 
     /// Live preview frames are processed every this many frames.
     nonisolated private static let liveFrameInterval = 6
-    /// Box size of the downscale: 4 × 4 source pixels per grid pixel.
+    /// Smallest box of the downscale: 4 × 4 source pixels per grid pixel (the 720-wide live frame).
     nonisolated private static let boxSize = 4
+    /// The grid's short side: a wider frame (a depth format) uses a larger box to keep it.
+    nonisolated private static let gridShortSide = 180
+
+    /// Whether color capture can run: a back camera, or a DEBUG fixture requested at launch.
+    static var isAvailable: Bool {
+        #if DEBUG
+        if ColorCaptureFixtureSource.requestedName(arguments: ProcessInfo.processInfo.arguments) != nil { return true }
+        #endif
+        return hasBackCamera
+    }
 
     /// Whether the device has a back camera. Read once.
-    static let isAvailable: Bool =
+    private static let hasBackCamera: Bool =
         AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
 
     var onFrame: ((ColorCaptureFrame) -> Void)?
@@ -155,7 +169,8 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
 
     nonisolated private let session = AVCaptureSession()
     nonisolated private let videoOutput = AVCaptureVideoDataOutput()
-    nonisolated private let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+    // Written on `sessionQueue` only while the session is stopped and the video queue drained.
+    nonisolated(unsafe) private var device: AVCaptureDevice?
     nonisolated private let state = CaptureState()
     nonisolated private let sessionQueue = DispatchQueue(label: "com.spoolkid.colorcapture.session")
     nonisolated private let videoQueue = DispatchQueue(label: "com.spoolkid.colorcapture.video")
@@ -164,6 +179,44 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
     // Confined to `sessionQueue`.
     nonisolated(unsafe) private var isSessionConfigured = false
     nonisolated(unsafe) private var isSessionRunning = false
+
+    #if DEBUG
+    /// Whether capture runs with depth: on a phone with a LiDAR depth camera, whose depth keeps card circles
+    /// off the room behind the card. DEBUG: the live view's Depth switch changes it for the app run.
+    static var usesDepthByDefault = ColorCaptureDepth.lidarDevice != nil
+    #else
+    /// Whether capture runs with depth: on a phone with a LiDAR depth camera, whose depth keeps card circles
+    /// off the room behind the card.
+    static let usesDepthByDefault = ColorCaptureDepth.lidarDevice != nil
+    #endif
+
+    nonisolated private let depthOutput = AVCaptureDepthDataOutput()
+    // Confined to `sessionQueue`.
+    nonisolated(unsafe) private var depthEnabled: Bool
+    // Confined to `videoQueue`, where both the video and the depth callbacks run.
+    nonisolated(unsafe) private var latestDepth: AVDepthData?
+
+    override init() {
+        let depthDevice = Self.usesDepthByDefault ? ColorCaptureDepth.device : nil
+        device = depthDevice ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+        depthEnabled = depthDevice != nil
+        #if DEBUG
+        usesDepth = depthDevice != nil
+        #endif
+        super.init()
+    }
+
+    #if DEBUG
+    /// DEBUG: runs capture on the depth camera with depth (the live view's Depth switch, for comparing colors
+    /// with and without it). Changing it reconfigures the session.
+    var usesDepth: Bool {
+        didSet {
+            guard usesDepth != oldValue else { return }
+            let uses = usesDepth
+            sessionQueue.async { [self] in reconfigureOnSessionQueue(withDepth: uses) }
+        }
+    }
+    #endif
 
     // MARK: Control
 
@@ -237,7 +290,8 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
             return
         }
 
-        if session.canSetSessionPreset(.hd1280x720) {
+        let withDepth = depthEnabled
+        if !withDepth, session.canSetSessionPreset(.hd1280x720) {
             session.sessionPreset = .hd1280x720
         }
         session.automaticallyConfiguresCaptureDeviceForWideColor = false
@@ -245,6 +299,9 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
 
         do {
             try device.lockForConfiguration()
+            if withDepth, let format = ColorCaptureDepth.videoFormat(of: device) {
+                device.activeFormat = format
+            }
             if device.activeFormat.supportedColorSpaces.contains(.sRGB) {
                 device.activeColorSpace = .sRGB
             }
@@ -277,8 +334,63 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
            connection.isVideoRotationAngleSupported(90) {
             connection.videoRotationAngle = 90
         }
+        if withDepth { addDepthOutputOnSessionQueue(device) }
         isSessionConfigured = true
     }
+
+    /// Adds the depth output in the largest Float32 depth format of the active video format.
+    nonisolated private func addDepthOutputOnSessionQueue(_ device: AVCaptureDevice) {
+        guard session.canAddOutput(depthOutput) else {
+            logger.error("Unable to add the depth output.")
+            return
+        }
+        session.addOutput(depthOutput)
+        depthOutput.isFilteringEnabled = true
+        depthOutput.alwaysDiscardsLateDepthData = true
+        depthOutput.setDelegate(self, callbackQueue: videoQueue)
+        if let depthFormat = ColorCaptureDepth.depthFormat(of: device.activeFormat) {
+            do {
+                try device.lockForConfiguration()
+                device.activeDepthDataFormat = depthFormat
+                device.unlockForConfiguration()
+            } catch {
+                logger.error("Cannot set the depth format: \(error.localizedDescription)")
+            }
+        }
+        if let connection = depthOutput.connection(with: .depthData),
+           connection.isVideoRotationAngleSupported(90) {
+            connection.videoRotationAngle = 90
+        }
+    }
+
+    #if DEBUG
+    /// Tears the session down and builds it again on the wide camera, or on the depth camera with depth.
+    nonisolated private func reconfigureOnSessionQueue(withDepth: Bool) {
+        let wasRunning = isSessionRunning
+        if wasRunning {
+            session.stopRunning()
+            isSessionRunning = false
+        }
+        restoreAutoModesOnSessionQueue()
+        session.beginConfiguration()
+        session.inputs.forEach(session.removeInput)
+        session.outputs.forEach(session.removeOutput)
+        session.commitConfiguration()
+        let wide = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+        let newDevice = withDepth ? (ColorCaptureDepth.device ?? wide) : wide
+        videoQueue.sync {
+            latestDepth = nil
+            device = newDevice
+        }
+        depthEnabled = withDepth && ColorCaptureDepth.device != nil
+        isSessionConfigured = false
+        configureSessionOnSessionQueue()
+        if wasRunning, isSessionConfigured {
+            session.startRunning()
+            isSessionRunning = true
+        }
+    }
+    #endif
 
     nonisolated private func restoreAutoModesOnSessionQueue() {
         guard let device else { return }
@@ -315,6 +427,9 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
                 cardCandidates: decision.detectsCards ? Self.cardCandidates(in: pixelBuffer) : nil,
                 timestamp: timestamp,
                 image: decision.full ? Self.image(from: pixelBuffer) : nil)
+            if let latestDepth, let name = device?.localizedName {
+                frame?.depth = ColorCaptureDepth.map(from: latestDepth, deviceName: name)
+            }
         }
         let completion = decision.completion
         let ready = frame
@@ -342,7 +457,8 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
     nonisolated private static let linearTable: [Double] = (0..<256).map { ColorMatching.linearized(Double($0) / 255) }
 
     /// 4 × 4 box average of a BGRA buffer, upright. A portrait buffer (720 × 1280)
-    /// gives 180 × 320; a landscape buffer is rotated a quarter turn clockwise while
+    /// gives 180 × 320 (a wider buffer, from a depth format, uses a larger box so the
+    /// short side stays about 180); a landscape buffer is rotated a quarter turn clockwise while
     /// downscaling so the grid is still portrait-upright. Each box averages the
     /// linearized bytes, not the sRGB ones. A channel with any byte at or above
     /// `clippedByte` in the box is set to 1.0, so the sampler and the card analysis
@@ -357,7 +473,7 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
         let sourceHeight = CVPixelBufferGetHeight(pixelBuffer)
         let stride = CVPixelBufferGetBytesPerRow(pixelBuffer)
         let landscape = sourceWidth > sourceHeight
-        let box = boxSize
+        let box = max(boxSize, min(sourceWidth, sourceHeight) / gridShortSide)
         let outWidth = (landscape ? sourceHeight : sourceWidth) / box
         let outHeight = (landscape ? sourceWidth : sourceHeight) / box
         guard outWidth > 0, outHeight > 0 else { return nil }
@@ -429,5 +545,14 @@ final class ColorCaptureCamera: NSObject, ColorCaptureFrameSource, AVCaptureVide
         var image = CIImage(cvPixelBuffer: pixelBuffer)
         if landscape { image = image.oriented(.right) }
         return ciContext.createCGImage(image, from: image.extent)
+    }
+}
+
+// MARK: - Depth (videoQueue)
+
+extension ColorCaptureCamera: AVCaptureDepthDataOutputDelegate {
+    nonisolated func depthDataOutput(_ output: AVCaptureDepthDataOutput, didOutput depthData: AVDepthData,
+                                     timestamp: CMTime, connection: AVCaptureConnection) {
+        latestDepth = depthData
     }
 }

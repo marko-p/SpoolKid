@@ -580,6 +580,15 @@ final class SpoolDataStore: ObservableObject, SpoolDataRepository {
         Set(filaments.flatMap(\.mappedTagUIDs))
     }
 
+    /// Every tag UID `owner(ofTagUID:)` answers for: a spool's, a filament's
+    /// or a location's. What a write that must not take an owned tag (a slot
+    /// tag) refuses.
+    var ownedTagUIDs: Set<String> {
+        var uids = tagMappedUIDs.union(filamentTagUIDs)
+        for record in locationRegistry?.records ?? [] { uids.formUnion(record.tagUIDs) }
+        return uids
+    }
+
     /// What this tag belongs to, across BOTH kinds of owner.
     ///
     /// The one place the global single-owner rule is evaluated. Spools are

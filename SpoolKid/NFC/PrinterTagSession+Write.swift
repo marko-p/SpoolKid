@@ -39,12 +39,17 @@ extension PrinterTagSession {
         String(localized: "This tag's type could not be identified, so SpoolKid won't format it. Use the iPhone.", comment: "Message when a U1 RFID reader meets a blank tag it cannot identify. SpoolKid stays as is.")
     }
 
+    private static var slotTagRefusal: String {
+        String(localized: "Slot tags are written with the iPhone.", comment: "Message when a slot tag write is attempted with a U1 RFID reader.")
+    }
+
     func perform(_ write: NFCManager.PendingWrite, blockedUIDs: Set<String>) async -> PrinterWriteOutcome {
         let kind: String = switch write {
         case .filament(_, let format, _): "write-\(format.rawValue)"
         case .clear: "clear"
         case .clone: "clone"
         case .location: "location"
+        case .slot: "slot"
         }
         trace("\(kind).start")
         let outcome = await run(write, blockedUIDs: blockedUIDs)
@@ -55,6 +60,7 @@ extension PrinterTagSession {
     private func run(_ write: NFCManager.PendingWrite, blockedUIDs: Set<String>) async -> PrinterWriteOutcome {
         if let error = notReadyError { return .failed(message: error.message(toolhead: toolhead)) }
         if case .location = write { return .refused(message: String(localized: "Location tags are written with the iPhone.", comment: "Message when a location tag write is attempted with a U1 RFID reader.")) }
+        if case .slot = write { return .refused(message: Self.slotTagRefusal) }
         // The printer reaches only 7-byte-UID (Type 2) tags, and the plugin refuses
         // to read a MIFARE Classic one, so the printer's own report decides first.
         if let reportedUID = reportedToolhead?.tagUID, reportedUID.count == 8 {
@@ -76,6 +82,8 @@ extension PrinterTagSession {
             return await writeFilament(data, format: format, read: read, blockedUIDs: blockedUIDs)
         case .location:
             return .refused(message: String(localized: "Location tags are written with the iPhone.", comment: "Message when a location tag write is attempted with a U1 RFID reader."))
+        case .slot:
+            return .refused(message: Self.slotTagRefusal)
         case .clear(let expectedUID, let zeroPages):
             return await clear(expectedUID: expectedUID, zeroPages: zeroPages, read: read)
         case .clone(let snapshot, let sourceUID, let cloneBlocked, let allowedUID):

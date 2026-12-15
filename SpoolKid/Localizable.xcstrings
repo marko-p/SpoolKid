@@ -2993,7 +2993,7 @@
       }
     },
     "%@ left" : {
-      "comment" : "Bay sheet: the Library spool's weight left. The placeholder is the weight such as 850 g.\nVoiceOver part of a spool row: the remaining weight. %@ is the weight spelled out, such as \"244 grams\".",
+      "comment" : "Bay sheet: the Library spool's weight left. The placeholder is the weight such as 850 g.\nPrusa head sheet: the remaining weight of the assigned spool. %@ is the weight, such as 244 g.\nVoiceOver part of a spool row: the remaining weight. %@ is the weight spelled out, such as \"244 grams\".",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7471,6 +7471,1127 @@
       "comment" : "Bluetooth Scale explorer (Help Improve SpoolKid). The live raw number the scale reports; never translated.",
       "shouldTranslate" : false
     },
+    "A card circle overlaps the sample circle, so it wasn't used." : {
+      "comment" : "Color capture review note: a card circle overlaps the sampled circle, so that card circle was not used.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kartenkreis überlappt den Messkreis, daher wurde er nicht verwendet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cerchio sul cartoncino si sovrappone al cerchio di campionamento, quindi non è stato usato."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krog na kartici se prekriva z vzorčnim krogom, zato ni bil uporabljen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片圆圈与取样圆圈重叠，因此未使用它。"
+          }
+        }
+      }
+    },
+    "Add black card circle" : {
+      "comment" : "VoiceOver label of the button that adds a circle on the black patch of the reference card in color capture.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreis auf dem schwarzen Feld der Karte hinzufügen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un cerchio sul nero del cartoncino"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj krog na črno ploskev kartice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在卡片黑色区域添加圆圈"
+          }
+        }
+      }
+    },
+    "Add grey card circle" : {
+      "comment" : "VoiceOver label of the button that adds a circle on the grey patch of the reference card in color capture.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreis auf dem grauen Feld der Karte hinzufügen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un cerchio sul grigio del cartoncino"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj krog na sivo ploskev kartice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在卡片灰色区域添加圆圈"
+          }
+        }
+      }
+    },
+    "Add white card circle" : {
+      "comment" : "VoiceOver label of the button that adds a circle on the white patch of the reference card in color capture.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreis auf dem weißen Feld der Karte hinzufügen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un cerchio sul bianco del cartoncino"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj krog na belo ploskev kartice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在卡片白色区域添加圆圈"
+          }
+        }
+      }
+    },
+    "Approve SpoolKid in Prusa Connect with this code:" : {
+      "comment" : "Add Printer, Prusa form: above the pairing code the person checks in Prusa Connect's web app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätige SpoolKid in Prusa Connect mit diesem Code:"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odobri SpoolKid v Prusa Connect s to kodo:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Prusa Connect 中用此代码批准 SpoolKid："
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approva SpoolKid in Prusa Connect con questo codice:"
+          }
+        }
+      }
+    },
+    "Assign after the print, or pause it in Spoolman Connect." : {
+      "comment" : "Prusa printer: why Assign is off while the printer prints. Spoolman Connect is the extension's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weise nach dem Druck zu oder pausiere ihn in Spoolman Connect."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodeli po tiskanju ali ga zaustavi v Spoolman Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在打印结束后分配，或在 Spoolman Connect 中暂停。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assegna dopo la stampa, oppure mettila in pausa in Spoolman Connect."
+          }
+        }
+      }
+    },
+    "Assign Spool…" : {
+      "comment" : "Prusa head sheet, MMU slot row: pick a Library spool for this slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spule zuweisen …"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodeli kolut …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分配料盘…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assegna bobina…"
+          }
+        }
+      }
+    },
+    "B" : {
+      "comment" : "Letter inside the camera color capture circle on the white / grey / black card. One letter.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Č"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑"
+          }
+        }
+      }
+    },
+    "BamBuddy %@ is too old. Update BamBuddy to %@ or later." : {
+      "comment" : "Error when connecting to a BamBuddy server: its version is older than SpoolKid supports. The first %@ is the version BamBuddy reports; the second is the minimum version, such as 1.3.2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy %1$@ ist zu alt. Aktualisieren Sie BamBuddy auf %2$@ oder neuer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy %@ is too old. Update BamBuddy to %@ or later."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy %1$@ è troppo vecchio. Aggiorna BamBuddy alla versione %2$@ o successiva."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy %1$@ je prestar. Posodobite BamBuddy na %2$@ ali novejšo različico."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy %1$@ 版本过旧。请将 BamBuddy 更新到 %2$@ 或更高版本。"
+          }
+        }
+      }
+    },
+    "BamBuddy couldn't find it: %@" : {
+      "comment" : "Error from a BamBuddy server: the thing asked for does not exist. %@ is BamBuddy's own explanation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy hat es nicht gefunden: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy couldn't find it: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non lo ha trovato: %@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy tega ni našel: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 找不到它：%@"
+          }
+        }
+      }
+    },
+    "BamBuddy didn't answer at that address. Check the address and that BamBuddy is running." : {
+      "comment" : "Error when connecting to a BamBuddy server: no answer at all from the address.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy antwortet unter dieser Adresse nicht. Prüfen Sie die Adresse und ob BamBuddy läuft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy didn't answer at that address. Check the address and that BamBuddy is running."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non risponde a questo indirizzo. Controlla l’indirizzo e che BamBuddy sia in esecuzione."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy na tem naslovu ne odgovarja. Preverite naslov in ali BamBuddy deluje."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该地址没有 BamBuddy 响应。请检查地址以及 BamBuddy 是否正在运行。"
+          }
+        }
+      }
+    },
+    "BamBuddy doesn't accept this API key. Check the key." : {
+      "comment" : "Error when connecting to a BamBuddy server: BamBuddy answered 401 to the API key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy akzeptiert diesen API-Schlüssel nicht. Prüfen Sie den Schlüssel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy doesn't accept this API key. Check the key."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non accetta questa chiave API. Controlla la chiave."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ne sprejme tega ključa API. Preverite ključ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 不接受此 API 密钥。请检查密钥。"
+          }
+        }
+      }
+    },
+    "BamBuddy has no printers yet. Add your printer in BamBuddy first." : {
+      "comment" : "Error when connecting to a BamBuddy server: it answers but lists no printers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy hat noch keine Drucker. Fügen Sie Ihren Drucker zuerst in BamBuddy hinzu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy has no printers yet. Add your printer in BamBuddy first."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non ha ancora stampanti. Aggiungi prima la tua stampante in BamBuddy."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy še nima tiskalnikov. Najprej dodajte svoj tiskalnik v BamBuddyju."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 还没有打印机。请先在 BamBuddy 中添加您的打印机。"
+          }
+        }
+      }
+    },
+    "BamBuddy refused the request (HTTP %lld)." : {
+      "comment" : "Error from a BamBuddy server: the request was refused. %lld is the HTTP status code.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy hat die Anfrage abgelehnt (HTTP %lld)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy refused the request (HTTP %lld)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ha rifiutato la richiesta (HTTP %lld)."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy je zahtevo zavrnil (HTTP %lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 拒绝了该请求（HTTP %lld）。"
+          }
+        }
+      }
+    },
+    "BamBuddy refused the request: %@" : {
+      "comment" : "Error from a BamBuddy server: the API key lacks the permission. %@ is BamBuddy's own explanation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy hat die Anfrage abgelehnt: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy refused the request: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ha rifiutato la richiesta: %@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy je zahtevo zavrnil: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 拒绝了该请求：%@"
+          }
+        }
+      }
+    },
+    "BamBuddy sent a reply SpoolKid doesn't understand." : {
+      "comment" : "Error from a BamBuddy server: a successful answer that does not have the expected data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy hat eine Antwort gesendet, die SpoolKid nicht versteht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy sent a reply SpoolKid doesn't understand."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ha inviato una risposta che SpoolKid non riconosce."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy je poslal odgovor, ki ga SpoolKid ne razume."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 发送了 SpoolKid 无法识别的回复。"
+          }
+        }
+      }
+    },
+    "Black card circle" : {
+      "comment" : "VoiceOver label of the circle on the black patch of the reference card in color capture.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreis auf dem schwarzen Feld der Karte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerchio sul nero del cartoncino"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krog na črni ploskvi kartice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片黑色圆圈"
+          }
+        }
+      }
+    },
+    "Bring the Printer Online" : {
+      "comment" : "Spoolman Connect setup guide, step 3 title: the printer must be connected to Prusa Connect for the extension to list it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drucker online bringen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porta online la stampante"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poveži tiskalnik"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让打印机上线"
+          }
+        }
+      }
+    },
+    "Can't Assign" : {
+      "comment" : "Alert title on a Prusa printer's Printer tab: Assign is off, with the reason.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuweisen nicht möglich"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodelitev ni mogoča"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法分配"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile assegnare"
+          }
+        }
+      }
+    },
+    "Check Again" : {
+      "comment" : "Spoolman Connect setup guide: button that reads Prusa Connect again to see whether the extension is set up now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut prüfen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla di nuovo"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preveri znova"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新检查"
+          }
+        }
+      }
+    },
+    "Clear %@?" : {
+      "comment" : "Confirmation title before clearing one MMU slot's spool assignment on a Prusa printer. The placeholder is the slot, such as Head 1 · Slot 3.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ leeren?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Počistiti %@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除%@吗？"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuoi svuotare %@?"
+          }
+        }
+      }
+    },
+    "Connect It to Your Spoolman" : {
+      "comment" : "Spoolman Connect setup guide, step 2 title: point the extension at the Spoolman SpoolKid uses.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit deinem Spoolman verbinden"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collegalo al tuo Spoolman"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poveži ga s svojim Spoolmanom"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将其连接到你的 Spoolman"
+          }
+        }
+      }
+    },
+    "Drag to move. Double-tap for options." : {
+      "comment" : "VoiceOver hint of a card circle in color capture.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Verschieben ziehen. Für Optionen doppeltippen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina per spostare. Tocca due volte per le opzioni."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povlecite za premik. Dvakrat tapnite za možnosti."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动可移动。双击查看选项。"
+          }
+        }
+      }
+    },
+    "Drying can't start while the printer is printing." : {
+      "comment" : "Why starting a Bambu AMS dryer is refused: the printer is printing and BamBuddy says it does not dry during a print.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trocknung kann nicht starten, während der Drucker druckt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'essiccazione non può iniziare mentre la stampante stampa."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sušenja ni mogoče začeti, medtem ko tiskalnik tiska."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机正在打印时无法开始烘干。"
+          }
+        }
+      }
+    },
+    "G" : {
+      "comment" : "Letter inside the camera color capture circle on the white / grey / black card. One letter.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "灰"
+          }
+        }
+      }
+    },
+    "Grey card circle" : {
+      "comment" : "VoiceOver label of the circle on the grey patch of the reference card in color capture.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreis auf dem grauen Feld der Karte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerchio sul grigio del cartoncino"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krog na sivi ploskvi kartice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片灰色圆圈"
+          }
+        }
+      }
+    },
+    "Head %lld" : {
+      "comment" : "Prusa printer: one print head, 1-based, such as Head 2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopf %lld"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glava %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印头 %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testina %lld"
+          }
+        }
+      }
+    },
+    "Head %lld · Slot %lld" : {
+      "comment" : "Prusa printer: one MMU slot of one head, both 1-based, such as Head 1 · Slot 3.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopf %1$lld · Steckplatz %2$lld"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glava %1$lld · Reža %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印头 %1$lld · 槽位 %2$lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testina %1$lld · Slot %2$lld"
+          }
+        }
+      }
+    },
+    "How to Set Up" : {
+      "comment" : "Button that opens the Spoolman Connect setup guide.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So richtest du es ein"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come configurarlo"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kako nastaviti"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何设置"
+          }
+        }
+      }
+    },
+    "In Prusa Connect, open Settings → Extensions, turn on Show community extensions, then install Spoolman Connect. Only an organization administrator can install extensions." : {
+      "comment" : "Spoolman Connect setup guide, step 1. Settings → Extensions and Show community extensions are Prusa Connect Local's own menu path and switch: keep them as Prusa Connect shows them, in English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne in Prusa Connect Settings → Extensions, schalte Show community extensions ein und installiere dann Spoolman Connect. Nur ein Administrator der Organisation kann Erweiterungen installieren."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Prusa Connect apri Settings → Extensions, attiva Show community extensions, poi installa Spoolman Connect. Solo un amministratore dell'organizzazione può installare le estensioni."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V Prusa Connect odpri Settings → Extensions, vklopi Show community extensions in nato namesti Spoolman Connect. Razširitve lahko namesti le skrbnik organizacije."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Prusa Connect 中打开 Settings → Extensions，开启 Show community extensions，然后安装 Spoolman Connect。只有组织管理员可以安装扩展。"
+          }
+        }
+      }
+    },
+    "In Spoolman Connect" : {
+      "comment" : "Prusa head sheet: section header for the spool the Spoolman Connect extension has at the head.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Spoolman Connect"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V Spoolman Connect"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Spoolman Connect 中"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Spoolman Connect"
+          }
+        }
+      }
+    },
+    "Install Spoolman Connect" : {
+      "comment" : "Spoolman Connect setup guide, step 1 title. Spoolman Connect is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect installieren"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installa Spoolman Connect"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namesti Spoolman Connect"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装 Spoolman Connect"
+          }
+        }
+      }
+    },
+    "Install Spoolman Connect on Prusa Connect to assign spools." : {
+      "comment" : "Prusa printer: why Assign is off. Spoolman Connect is the Prusa Connect Local extension that keeps the spool assignments; keep the name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiere Spoolman Connect in Prusa Connect, um Spulen zuzuweisen."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za dodeljevanje kolutov namesti Spoolman Connect v Prusa Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Prusa Connect 上安装 Spoolman Connect 以分配料盘。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installa Spoolman Connect su Prusa Connect per assegnare le bobine."
+          }
+        }
+      }
+    },
+    "Load %@ into %@?" : {
+      "comment" : "Confirmation title before Load on a Prusa printer. First placeholder is the material sent, such as PLA; second the head, such as Head 1.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ in %2$@ laden?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naložiti %1$@ v %2$@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要将 %1$@ 装入%2$@吗？"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caricare %1$@ in %2$@?"
+          }
+        }
+      }
+    },
+    "Load into %@?" : {
+      "comment" : "Confirmation title before Load on a Prusa printer when no material is known. The placeholder is the head, such as Head 1.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ laden?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naložiti v %@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要装入%@吗？"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caricare in %@?"
+          }
+        }
+      }
+    },
+    "Mount Unavailable" : {
+      "comment" : "Bambu printer Printer tab alert title: Scan Tag was tapped but spools can't be mounted on this printer; the message says why.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mounten nicht verfügbar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montaggio non disponibile"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pritrditev ni na voljo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法装载"
+          }
+        }
+      }
+    },
+    "No spool assigned" : {
+      "comment" : "Prusa head sheet: Spoolman Connect has no spool at this head or slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Spule zugewiesen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ni dodeljenega koluta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未分配料盘"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna bobina assegnata"
+          }
+        }
+      }
+    },
     "Not copied:" : {
       "comment" : "Heading in the Printer tab alert, above the tag links that could not be copied into the store SpoolKid switched on.",
       "localizations" : {
@@ -7500,6 +8621,1050 @@
         }
       }
     },
+    "Open Prusa Connect" : {
+      "comment" : "Add Printer, Prusa form: button that opens Prusa Connect's pairing page in the browser.\nSpoolman Connect setup guide: button that opens Prusa Connect Local's Extensions page in the browser. Prusa Connect is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect öffnen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpri Prusa Connect"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Prusa Connect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Prusa Connect"
+          }
+        }
+      }
+    },
+    "Or paste an operator key" : {
+      "comment" : "Add Printer, Prusa form: placeholder of the field for an API key made in Prusa Connect Local, the fallback to pairing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder einen Operator-Schlüssel einfügen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ali prilepi ključ operaterja"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或粘贴操作员密钥"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppure incolla una chiave operatore"
+          }
+        }
+      }
+    },
+    "Pair Again" : {
+      "comment" : "Edit Printer, Prusa form: button that pairs SpoolKid with Prusa Connect Local again, replacing the stored sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut koppeln"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponovno seznani"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新配对"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Associa di nuovo"
+          }
+        }
+      }
+    },
+    "Pair SpoolKid with Prusa Connect, or paste an operator key." : {
+      "comment" : "Add Printer, Prusa form: the server needs a sign-in before it lists printers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopple SpoolKid mit Prusa Connect oder füge einen Operator-Schlüssel ein."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznani SpoolKid s Prusa Connect ali prilepi ključ operaterja."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将 SpoolKid 与 Prusa Connect 配对，或粘贴操作员密钥。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Associa SpoolKid a Prusa Connect, oppure incolla una chiave operatore."
+          }
+        }
+      }
+    },
+    "Pair with Prusa Connect" : {
+      "comment" : "Add Printer, Prusa form: button that asks Prusa Connect Local for a pairing code to approve in its web app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Prusa Connect koppeln"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznani s Prusa Connect"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与 Prusa Connect 配对"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Associa a Prusa Connect"
+          }
+        }
+      }
+    },
+    "Pairing asks for operate access. You approve it in Prusa Connect's web app; the sign-in lasts 90 days." : {
+      "comment" : "Add Printer, Prusa form, footer under Pair with Prusa Connect.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kopplung fordert Bedienzugriff an. Du bestätigst sie in der Web-App von Prusa Connect; die Anmeldung gilt 90 Tage."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznanjanje zahteva dostop za upravljanje. Odobriš ga v spletni aplikaciji Prusa Connect; prijava velja 90 dni."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对会请求操作权限。请在 Prusa Connect 网页应用中批准；登录有效期为 90 天。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'associazione chiede l'accesso operativo. Lo approvi nell'app web di Prusa Connect; l'accesso dura 90 giorni."
+          }
+        }
+      }
+    },
+    "Pick this head on the printer first: Load and Unload act on the active head." : {
+      "comment" : "Prusa head sheet, footer: Load and Unload are off on a head the printer doesn't have active.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zuerst diesen Kopf am Drucker: Laden und Entladen wirken auf den aktiven Kopf."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najprej izberi to glavo na tiskalniku: nalaganje in praznjenje delujeta na aktivni glavi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在打印机上选择此打印头：装载和卸载作用于当前打印头。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima scegli questa testina sulla stampante: Carica e Scarica agiscono sulla testina attiva."
+          }
+        }
+      }
+    },
+    "Printer reports %@" : {
+      "comment" : "Printer tab, grey note under a Prusa head: the printer's own material for the head differs from the assigned spool's. %@ is a material such as PETG.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drucker meldet %@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik javlja %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机报告 %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante indica %@"
+          }
+        }
+      }
+    },
+    "Prusa Connect can't reach the printer." : {
+      "comment" : "Printer info card message: Prusa Connect Local answers, but the Prusa printer is not connected to it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect erreicht den Drucker nicht."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect ne doseže tiskalnika."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 无法连接打印机。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect non raggiunge la stampante."
+          }
+        }
+      }
+    },
+    "Prusa Connect didn't answer at that address. Check the address and that Prusa Connect is running." : {
+      "comment" : "Error when connecting to Prusa Connect Local: no answer at all from the address.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect hat unter dieser Adresse nicht geantwortet. Prüfe die Adresse und ob Prusa Connect läuft."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect se na tem naslovu ni odzval. Preveri naslov in ali Prusa Connect teče."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 在该地址没有响应。请检查地址以及 Prusa Connect 是否正在运行。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect non ha risposto a quell'indirizzo. Controlla l'indirizzo e che Prusa Connect sia in esecuzione."
+          }
+        }
+      }
+    },
+    "Prusa Connect doesn't accept SpoolKid's sign-in any more. Pair SpoolKid again in Printer Settings." : {
+      "comment" : "Error from Prusa Connect Local: the stored token or key was refused (expired or revoked).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect akzeptiert die Anmeldung von SpoolKid nicht mehr. Kopple SpoolKid in den Druckereinstellungen erneut."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect ne sprejema več prijave SpoolKida. V nastavitvah tiskalnika ponovno seznani SpoolKid."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 不再接受 SpoolKid 的登录。请在打印机设置中重新配对 SpoolKid。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect non accetta più l'accesso di SpoolKid. Associa di nuovo SpoolKid nelle impostazioni della stampante."
+          }
+        }
+      }
+    },
+    "Prusa Connect lists no printers you can operate. Add your printer in Prusa Connect first." : {
+      "comment" : "Add Printer, Prusa form: the server answered, but lists no printer this sign-in may operate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect listet keine Drucker, die du bedienen kannst. Füge deinen Drucker zuerst in Prusa Connect hinzu."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect ne navaja tiskalnikov, ki bi jih lahko upravljal. Najprej dodaj tiskalnik v Prusa Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 中没有你可以操作的打印机。请先在 Prusa Connect 中添加打印机。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect non elenca stampanti che puoi usare. Aggiungi prima la stampante in Prusa Connect."
+          }
+        }
+      }
+    },
+    "Prusa Connect no longer lists this printer." : {
+      "comment" : "Error from Prusa Connect Local: the printer (or the thing asked for) is gone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect listet diesen Drucker nicht mehr."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect tega tiskalnika ne navaja več."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 中已不再有此打印机。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect non elenca più questa stampante."
+          }
+        }
+      }
+    },
+    "Prusa Connect refused the request (HTTP %lld)." : {
+      "comment" : "Error from Prusa Connect Local: the request was refused. %lld is the HTTP status code.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect hat die Anfrage abgelehnt (HTTP %lld)."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect je zavrnil zahtevo (HTTP %lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 拒绝了请求（HTTP %lld）。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect ha rifiutato la richiesta (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "Prusa Connect reports no heads for this printer." : {
+      "comment" : "Prusa printer tab: the printer's tool list is empty.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect meldet für diesen Drucker keine Köpfe."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect za ta tiskalnik ne javlja nobene glave."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 未报告此打印机的打印头。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect non indica testine per questa stampante."
+          }
+        }
+      }
+    },
+    "Prusa Connect sent a reply SpoolKid doesn't understand." : {
+      "comment" : "Error from Prusa Connect Local: a successful answer without the expected data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect hat eine Antwort gesendet, die SpoolKid nicht versteht."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect je poslal odgovor, ki ga SpoolKid ne razume."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect 发送了 SpoolKid 无法理解的回复。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prusa Connect ha inviato una risposta che SpoolKid non capisce."
+          }
+        }
+      }
+    },
+    "Re-reading…" : {
+      "comment" : "Bambu printer bottom bar: the Refresh button's title while the printer is re-reading the RFID tags of its AMS slots.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest erneut…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilettura…"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponovno branje …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新读取中…"
+          }
+        }
+      }
+    },
+    "Replaces %@." : {
+      "comment" : "Assign popup line on a Prusa printer: the head holds another spool now. %@ is that spool's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt %@."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamenja %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换 %@。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisce %@."
+          }
+        }
+      }
+    },
+    "Replaces spool #%lld." : {
+      "comment" : "Assign popup line on a Prusa printer: the head holds a spool SpoolKid doesn't list. %lld is its Spoolman id.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt Spule #%lld."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamenja kolut #%lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换料盘 #%lld。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisce la bobina #%lld."
+          }
+        }
+      }
+    },
+    "Sending…" : {
+      "comment" : "Prusa head sheet: a command or assignment is being sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gesendet …"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pošiljanje …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在发送…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invio in corso…"
+          }
+        }
+      }
+    },
+    "Sent to the printer. Follow it on the printer's screen." : {
+      "comment" : "Prusa printer: Load or Unload was taken by Prusa Connect; the printer reports no result back, so its screen shows how it goes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An den Drucker gesendet. Verfolge es auf dem Display des Druckers."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslano tiskalniku. Potek spremljaj na zaslonu tiskalnika."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送到打印机。请在打印机屏幕上查看进度。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviato alla stampante. Seguilo sullo schermo della stampante."
+          }
+        }
+      }
+    },
+    "Set Up Spoolman Connect" : {
+      "comment" : "Title of the Spoolman Connect setup guide. Spoolman Connect is a product name.\nPrusa Printer tab: title of the reminder card shown while Spoolman Connect is missing or not set up. Spoolman Connect is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect einrichten"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura Spoolman Connect"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavi Spoolman Connect"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置 Spoolman Connect"
+          }
+        }
+      }
+    },
+    "Slot %lld" : {
+      "comment" : "Prusa printer: one slot of a head's MMU feeder, 1-based, such as Slot 3.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steckplatz %lld"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reža %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "槽位 %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot %lld"
+          }
+        }
+      }
+    },
+    "Someone changed this printer's spools meanwhile. Try again." : {
+      "comment" : "Error from Prusa Connect Local: the spool assignment changed between reading and writing it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jemand hat die Spulen dieses Druckers inzwischen geändert. Versuche es erneut."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nekdo je medtem spremenil kolute tega tiskalnika. Poskusi znova."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此打印机的料盘已被他人更改。请重试。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel frattempo qualcuno ha cambiato le bobine di questa stampante. Riprova."
+          }
+        }
+      }
+    },
+    "Spool #%lld isn't in the Library." : {
+      "comment" : "Printer tab, grey note under a Prusa head: Spoolman Connect assigns a spool id that SpoolKid's Library doesn't list. %lld is the Spoolman id.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spule #%lld ist nicht in der Bibliothek."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koluta #%lld ni v knjižnici."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "料盘 #%lld 不在资料库中。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bobina #%lld non è nella Libreria."
+          }
+        }
+      }
+    },
+    "SpoolKid keeps a Prusa printer's spool assignments in Spoolman Connect, an extension for Prusa Connect Local." : {
+      "comment" : "Spoolman Connect setup guide: opening sentence. Spoolman Connect and Prusa Connect Local are product names; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid speichert die Spulenzuordnungen eines Prusa-Druckers in Spoolman Connect, einer Erweiterung für Prusa Connect Local."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid conserva le assegnazioni delle bobine di una stampante Prusa in Spoolman Connect, un'estensione di Prusa Connect Local."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid hrani dodelitve kolutov tiskalnika Prusa v razširitvi Spoolman Connect za Prusa Connect Local."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 将 Prusa 打印机的料盘分配保存在 Spoolman Connect 中，它是 Prusa Connect Local 的扩展。"
+          }
+        }
+      }
+    },
+    "SpoolKid marks each card with a circle; drag, add or remove them after the photo" : {
+      "comment" : "Color capture guide, page 3: bullet point.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid markiert die Karte mit Kreisen; ziehen, ergänzen oder entfernen Sie sie nach dem Foto"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid segna il cartoncino con dei cerchi; trascinali, aggiungili o rimuovili dopo la foto"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid kartico označi s krogi; po fotografiji jih povlecite, dodajte ali odstranite"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 会用圆圈标出卡片；拍照后可拖动、添加或删除圆圈"
+          }
+        }
+      }
+    },
+    "SpoolKid reaches Prusa printers through Prusa Connect Local. Spool assignments live in its Spoolman Connect extension." : {
+      "comment" : "Add Printer, Prusa form footer. Prusa Connect Local and Spoolman Connect are product names; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid erreicht Prusa-Drucker über Prusa Connect Local. Spulenzuweisungen liegen in dessen Erweiterung Spoolman Connect."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid dostopa do tiskalnikov Prusa prek Prusa Connect Local. Dodelitve kolutov hrani njegova razširitev Spoolman Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 通过 Prusa Connect Local 连接 Prusa 打印机。料盘分配保存在其 Spoolman Connect 扩展中。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid raggiunge le stampanti Prusa tramite Prusa Connect Local. Le assegnazioni delle bobine stanno nella sua estensione Spoolman Connect."
+          }
+        }
+      }
+    },
+    "SpoolKid uses %@" : {
+      "comment" : "Spoolman Connect setup guide, step 2: the server address SpoolKid reads spools from, for Spoolman Connect's Spoolman address. The placeholder is the address.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid verwendet %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid usa %@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid uporablja %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 使用 %@"
+          }
+        }
+      }
+    },
+    "Spoolman Connect didn't show the change." : {
+      "comment" : "Why a Prusa spool assignment failed: the extension took the write, but its record never showed it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect hat die Änderung nicht angezeigt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect spremembe ni pokazal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect 未显示此更改。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect non ha mostrato la modifica."
+          }
+        }
+      }
+    },
+    "Spoolman Connect doesn't list this printer yet." : {
+      "comment" : "Prusa printer: why Assign is off. The extension has no assignment rows for this printer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect listet diesen Drucker noch nicht."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect tega tiskalnika še ne navaja."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect 中还没有此打印机。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect non elenca ancora questa stampante."
+          }
+        }
+      }
+    },
+    "Spoolman Connect forgets which spool is here. Usage is no longer booked to it." : {
+      "comment" : "Confirmation message before clearing a Prusa head's spool assignment in the Spoolman Connect extension.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect vergisst, welche Spule hier ist. Der Verbrauch wird ihr nicht mehr angerechnet."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect pozabi, kateri kolut je tukaj. Poraba se mu ne beleži več."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect 将忘记这里的料盘。用量不再计入该料盘。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect dimentica quale bobina c'è qui. Il consumo non le viene più addebitato."
+          }
+        }
+      }
+    },
+    "Spoolman Connect is ready." : {
+      "comment" : "Spoolman Connect setup guide: shown once the extension works and spools can be assigned.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect ist bereit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect è pronto."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect je pripravljen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect 已就绪。"
+          }
+        }
+      }
+    },
+    "Spoolman Connect isn't running on Prusa Connect." : {
+      "comment" : "Prusa printer: why Assign is off. The Spoolman Connect extension is installed but not running.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect läuft nicht auf Prusa Connect."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect ne teče v Prusa Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect 未在 Prusa Connect 上运行。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect non è in esecuzione su Prusa Connect."
+          }
+        }
+      }
+    },
+    "Spoolman Connect lists the printers connected to Prusa Connect. Turn the printer on, then check again." : {
+      "comment" : "Spoolman Connect setup guide, step 3.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect listet die mit Prusa Connect verbundenen Drucker. Schalte den Drucker ein und prüfe dann erneut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect elenca le stampanti collegate a Prusa Connect. Accendi la stampante, poi controlla di nuovo."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect navaja tiskalnike, povezane s Prusa Connect. Vklopi tiskalnik in nato preveri znova."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect 会列出已连接到 Prusa Connect 的打印机。请打开打印机，然后重新检查。"
+          }
+        }
+      }
+    },
+    "Spoolman Connect's Spoolman isn't SpoolKid's." : {
+      "comment" : "Prusa printer: why Assign is off. The Spoolman the extension uses holds other spools than the one SpoolKid shows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Spoolman von Spoolman Connect ist nicht das von SpoolKid."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman, ki ga uporablja Spoolman Connect, ni tisti od SpoolKida."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman Connect 使用的 Spoolman 与 SpoolKid 的不同。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo Spoolman di Spoolman Connect non è quello di SpoolKid."
+          }
+        }
+      }
+    },
     "Tag links copied: %lld" : {
       "comment" : "Line in the Printer tab alert after SpoolKid switched on a tag store: how many existing tag links it copied into that store.",
       "localizations" : {
@@ -7525,6 +9690,888 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已复制的标签关联：%lld"
+          }
+        }
+      }
+    },
+    "Tap a slot to load" : {
+      "comment" : "Bambu printer bottom bar: the line shown while picking which slot to Load. The user taps an AMS slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf einen Slot zum Laden"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca uno slot da caricare"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapnite režo za nalaganje"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按要装入的卡槽"
+          }
+        }
+      }
+    },
+    "That BamBuddy address can't be used." : {
+      "comment" : "Error when connecting to a BamBuddy server: the typed address is not usable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese BamBuddy-Adresse kann nicht verwendet werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "That BamBuddy address can't be used."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo indirizzo di BamBuddy non può essere usato."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tega naslova BamBuddy ni mogoče uporabiti."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该 BamBuddy 地址无法使用。"
+          }
+        }
+      }
+    },
+    "That Prusa Connect address can't be used." : {
+      "comment" : "Error when connecting to Prusa Connect Local: the typed address is not usable. Prusa Connect is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Prusa-Connect-Adresse kann nicht verwendet werden."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tega naslova Prusa Connect ni mogoče uporabiti."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用该 Prusa Connect 地址。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quell'indirizzo di Prusa Connect non si può usare."
+          }
+        }
+      }
+    },
+    "The address answered, but not with BamBuddy. Check that it is your BamBuddy address, not a page inside it." : {
+      "comment" : "Error when connecting to a BamBuddy server: the address sent a web page instead of BamBuddy's data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Adresse antwortet, aber nicht mit BamBuddy. Prüfen Sie, ob es Ihre BamBuddy-Adresse ist und keine Seite darin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The address answered, but not with BamBuddy. Check that it is your BamBuddy address, not a page inside it."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’indirizzo risponde, ma non con BamBuddy. Controlla che sia il tuo indirizzo BamBuddy, non una pagina al suo interno."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naslov odgovarja, vendar ne z BamBuddyjem. Preverite, ali je to vaš naslov BamBuddy, ne pa stran v njem."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该地址有应答，但不是 BamBuddy。请检查它是否为您的 BamBuddy 地址，而不是其中的某个页面。"
+          }
+        }
+      }
+    },
+    "Move the black circle fully onto the black card." : {
+      "comment" : "Color capture review note: the black card circle straddles a card edge or lies on something colored, so it was not used. Tells the user how to fix it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schieben Sie den schwarzen Kreis ganz auf die schwarze Karte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta il cerchio nero interamente sul cartoncino nero."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Črni krog premaknite v celoti na črno kartico."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将黑色圆圈完全移到黑色卡片上。"
+          }
+        }
+      }
+    },
+    "The address answered, but not with Prusa Connect. Check that it is your Prusa Connect address." : {
+      "comment" : "Error when connecting to Prusa Connect Local: the address sent a web page or something else instead of Prusa Connect's data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Adresse hat geantwortet, aber nicht als Prusa Connect. Prüfe, ob es deine Prusa-Connect-Adresse ist."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naslov se je odzval, vendar to ni Prusa Connect. Preveri, ali je to tvoj naslov Prusa Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该地址有响应，但不是 Prusa Connect。请确认这是你的 Prusa Connect 地址。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'indirizzo ha risposto, ma non è Prusa Connect. Verifica che sia il tuo indirizzo di Prusa Connect."
+          }
+        }
+      }
+    },
+    "The circle labels don't match their brightness." : {
+      "comment" : "Color capture review note: the black, grey and white card circles are not darkest to brightest in that order.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kreisbeschriftungen passen nicht zur Helligkeit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le etichette dei cerchi non corrispondono alla luminosità."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznake krogov se ne ujemajo s svetlostjo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圆圈的标签与亮度不符。"
+          }
+        }
+      }
+    },
+    "Move the grey circle fully onto the grey card." : {
+      "comment" : "Color capture review note: the grey card circle straddles a card edge or lies on something colored, so it was not used. Tells the user how to fix it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schieben Sie den grauen Kreis ganz auf die graue Karte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta il cerchio grigio interamente sul cartoncino grigio."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sivi krog premaknite v celoti na sivo kartico."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将灰色圆圈完全移到灰色卡片上。"
+          }
+        }
+      }
+    },
+    "Move the white circle fully onto the white card." : {
+      "comment" : "Color capture review note: the white card circle straddles a card edge or lies on something colored, so it was not used. Tells the user how to fix it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schieben Sie den weißen Kreis ganz auf die weiße Karte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta il cerchio bianco interamente sul cartoncino bianco."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beli krog premaknite v celoti na belo kartico."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将白色圆圈完全移到白色卡片上。"
+          }
+        }
+      }
+    },
+    "The heads are always shown." : {
+      "comment" : "Footer of a Prusa printer's Printer tab Customize list: the head cards can't be hidden.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Köpfe werden immer angezeigt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glave so vedno prikazane."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印头始终显示。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le testine sono sempre mostrate."
+          }
+        }
+      }
+    },
+    "The pairing expired. Start it again." : {
+      "comment" : "Add Printer, Prusa form: the pairing code timed out (ten minutes) or is unknown.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kopplung ist abgelaufen. Starte sie erneut."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznanjanje je poteklo. Začni znova."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对已过期。请重新开始。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'associazione è scaduta. Ricominciala."
+          }
+        }
+      }
+    },
+    "The pairing was denied in Prusa Connect." : {
+      "comment" : "Add Printer, Prusa form: the person denied SpoolKid's pairing request in the Prusa Connect web app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kopplung wurde in Prusa Connect abgelehnt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznanjanje je bilo v Prusa Connect zavrnjeno."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对在 Prusa Connect 中被拒绝。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'associazione è stata rifiutata in Prusa Connect."
+          }
+        }
+      }
+    },
+    "The printer is printing." : {
+      "comment" : "Why Load or Unload was refused on a Prusa printer: a print is running or paused.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Drucker druckt gerade."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik tiska."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机正在打印。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante sta stampando."
+          }
+        }
+      }
+    },
+    "The printer loads filament into its active head." : {
+      "comment" : "Confirmation message before Load on a Prusa printer: Prusa Connect's Load acts on the head the printer has active.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Drucker lädt Filament in seinen aktiven Kopf."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik naloži filament v svojo aktivno glavo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机会将耗材装入当前打印头。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante carica il filamento nella testina attiva."
+          }
+        }
+      }
+    },
+    "The printer refused the command." : {
+      "comment" : "Why Load or Unload failed on a Prusa printer: Prusa Connect sent it and the printer said no.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Drucker hat den Befehl abgelehnt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik je zavrnil ukaz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机拒绝了该命令。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante ha rifiutato il comando."
+          }
+        }
+      }
+    },
+    "The spool is no longer assigned anywhere on this printer." : {
+      "comment" : "Added to a failed Assign on a Prusa printer: the spool was cleared from its old head before the new write failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Spule ist diesem Drucker nirgends mehr zugewiesen."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kolut ni več dodeljen nikjer na tem tiskalniku."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此料盘已不再分配到此打印机的任何位置。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bobina non è più assegnata da nessuna parte su questa stampante."
+          }
+        }
+      }
+    },
+    "This is a location tag, not a spool tag." : {
+      "comment" : "Bambu printer Printer tab alert: the scanned tag is a location tag, but a spool's tag was needed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist ein Standort-Tag, kein Spulen-Tag."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo è un tag di posizione, non il tag di una bobina."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To je nalepka lokacije, ne nalepka kolute."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是位置标签，不是料盘标签。"
+          }
+        }
+      }
+    },
+    "This is a slot tag, not a spool tag." : {
+      "comment" : "Bambu printer Printer tab alert: the scanned tag is a SpoolKid slot tag, but a spool's tag was needed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist ein Slot-Tag, kein Spulen-Tag."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo è un tag di slot, non il tag di una bobina."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To je nalepka reže, ne nalepka kolute."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是卡槽标签，不是料盘标签。"
+          }
+        }
+      }
+    },
+    "This Prusa Connect is version %@. Update Prusa Connect to %@ or later." : {
+      "comment" : "Add Printer, Prusa form: the Prusa Connect Local server is too old. First placeholder is its version, second the minimum.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Prusa Connect hat Version %1$@. Aktualisiere Prusa Connect auf %2$@ oder neuer."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta Prusa Connect je različice %1$@. Posodobi Prusa Connect na %2$@ ali novejšo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Prusa Connect 的版本为 %1$@。请将 Prusa Connect 更新到 %2$@ 或更高版本。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Prusa Connect è la versione %1$@. Aggiorna Prusa Connect alla %2$@ o successiva."
+          }
+        }
+      }
+    },
+    "This spool isn't active in Spoolman Connect's Spoolman." : {
+      "comment" : "Error from Prusa Connect Local: the Spoolman Connect extension refused the spool (unknown or archived). Spoolman Connect and Spoolman are product names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Spule ist im Spoolman von Spoolman Connect nicht aktiv."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta kolut ni aktiven v Spoolmanu, ki ga uporablja Spoolman Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此料盘在 Spoolman Connect 使用的 Spoolman 中未启用。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa bobina non è attiva nello Spoolman di Spoolman Connect."
+          }
+        }
+      }
+    },
+    "Time Left" : {
+      "comment" : "Dryer sheet: label of the drying time still to run.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restzeit"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo rimanente"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preostali čas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余时间"
+          }
+        }
+      }
+    },
+    "Turn Spoolman Connect on and set its Spoolman address to the one SpoolKid uses." : {
+      "comment" : "Spoolman Connect setup guide, step 2: the extension's settings in Prusa Connect.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte Spoolman Connect ein und setze seine Spoolman-Adresse auf die, die SpoolKid verwendet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva Spoolman Connect e imposta come indirizzo di Spoolman quello usato da SpoolKid."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vklopi Spoolman Connect in za njegov naslov Spoolmana nastavi tistega, ki ga uporablja SpoolKid."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启用 Spoolman Connect，并将其 Spoolman 地址设为 SpoolKid 使用的地址。"
+          }
+        }
+      }
+    },
+    "Unload filament?" : {
+      "comment" : "Bambu printer Unload confirmation title when the loaded filament cannot be described.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filament entladen?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scaricare il filamento?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odstranim filament?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸载耗材？"
+          }
+        }
+      }
+    },
+    "Use Key" : {
+      "comment" : "Add Printer, Prusa form: button that checks the pasted Prusa Connect key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel verwenden"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uporabi ključ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用密钥"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa chiave"
+          }
+        }
+      }
+    },
+    "W" : {
+      "comment" : "Letter inside the camera color capture circle on the white / grey / black card. One letter.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "B"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "B"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白"
+          }
+        }
+      }
+    },
+    "Waiting for approval…" : {
+      "comment" : "Add Printer, Prusa form: SpoolKid polls Prusa Connect until the pairing is approved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warte auf Bestätigung …"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čakanje na odobritev …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待批准…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In attesa di approvazione…"
+          }
+        }
+      }
+    },
+    "Which head?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcher Kopf?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katera glava?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪个打印头？"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quale testina?"
+          }
+        }
+      },
+      "comment" : "Prusa printer tab: after a spool tag was scanned, the dialog asking which head or MMU slot to assign the spool to."
+    },
+    "Which slot?" : {
+      "comment" : "Bambu printer Printer tab: title of the dialog listing the printer's slots after scanning a spool's tag, to choose where to mount that spool.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcher Slot?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quale slot?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katera reža?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪个卡槽？"
+          }
+        }
+      }
+    },
+    "You can save now: Load, Unload and the camera work without Spoolman Connect." : {
+      "comment" : "Add Printer, Prusa form: footer when Spoolman Connect isn't set up on Prusa Connect. Spoolman Connect is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst jetzt speichern: Laden, Entladen und die Kamera funktionieren ohne Spoolman Connect."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puoi salvare ora: Carica, Scarica e la fotocamera funzionano senza Spoolman Connect."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shraniš lahko že zdaj: Naloži, Izvleci in kamera delujejo brez Spoolman Connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在即可保存：进料、退料和摄像头无需 Spoolman Connect 也能使用。"
+          }
+        }
+      }
+    },
+    "Your Prusa Connect sign-in isn't allowed to operate this printer." : {
+      "comment" : "Error from Prusa Connect Local: the token or key lacks the operate permission for this printer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Prusa-Connect-Anmeldung darf diesen Drucker nicht bedienen."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tvoja prijava v Prusa Connect nima dovoljenja za upravljanje tega tiskalnika."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Prusa Connect 登录无权操作此打印机。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo accesso a Prusa Connect non può usare questa stampante."
           }
         }
       }
@@ -9059,6 +12106,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ACE 标签仍会在其 SKU 中携带料盘 ID。"
+          }
+        }
+      }
+    },
+    "AMS HT %lld" : {
+      "comment" : "Bambu printer slot name for an AMS HT unit. %lld is its 1-based number among HT units.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS HT %lld"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS HT %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS HT %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS HT %lld"
+          }
+        }
+      }
+    },
+    "AMS %lld · Slot %lld" : {
+      "comment" : "Bambu printer slot name. The first %lld is the AMS unit's 1-based number, the second is the tray's 1-based slot number.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld · Steckplatz %lld"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld · Reža %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld · 槽位 %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld · Slot %lld"
           }
         }
       }
@@ -12386,7 +15491,7 @@
       }
     },
     "Black" : {
-      "comment" : "Color family name, a Library group header under Color grouping and a color filter label.",
+      "comment" : "Color capture: name of the black patch of the reference card, on its add chip and in the circle's menu.\nColor family name, a Library group header under Color grouping and a color filter label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13774,7 +16879,7 @@
       }
     },
     "Checking…" : {
-      "comment" : "Backend status in the Library backend row while the connection is being checked.",
+      "comment" : "Backend status in the Library backend row while the connection is being checked.\nEdit Printer, BamBuddy form: the Save button while a typed API key is checked.\nSpoolman Connect setup guide: the Check Again button while Prusa Connect is read.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14383,7 +17488,7 @@
       }
     },
     "Choose…" : {
-      "comment" : "Picker placeholder: nothing chosen yet.",
+      "comment" : "Add Printer, BamBuddy form: placeholder of the printer picker before one is chosen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15823,7 +18928,7 @@
       }
     },
     "Connect" : {
-      "comment" : "Welcome guide printer step: button that connects to the printer address entered above.",
+      "comment" : "Add Printer, BamBuddy form: button that checks the address and API key.\nAdd Printer, Prusa form: button that checks the Prusa Connect address.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16229,7 +19334,7 @@
       }
     },
     "Connecting…" : {
-      "comment" : "Printer info card badge: the app is reaching the printer.\nWelcome guide printer step: status while connecting to the printer.",
+      "comment" : "Add Printer, BamBuddy form: the Connect button while the check runs.\nPrinter info card badge: the app is reaching the printer.\nWelcome guide printer step: status while connecting to the printer.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20749,7 +23854,7 @@
       }
     },
     "Done" : {
-      "comment" : "Button that closes the tag copy screen once it has finished.\nPrinter tab, batch Load or Unload: close the finished batch and return to the toolheads.\nSpool form button after the spools were saved: closes the form.",
+      "comment" : "Alert title: a command to a Bambu printer took effect and the printer confirmed it.\nButton that closes the tag copy screen once it has finished.\nPrinter tab, batch Load or Unload: close the finished batch and return to the toolheads.\nSpool form button after the spools were saved: closes the form.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20901,7 +24006,7 @@
       }
     },
     "Dryer" : {
-      "comment" : "Dryer sheet alert title: a dryer change failed.\nDryer sheet: label of the dryer's state, such as Idle or Drying at 45 °C.\nPrinter tab alert title: an ACE 2 Pro dryer change failed or the unit has not shown it.",
+      "comment" : "Dryer sheet alert title: a dryer change failed.\nDryer sheet: label of the dryer's state, such as Idle or Drying at 45 °C.\nDryer sheet: label of the dryer's state, such as Idle or Drying.\nPrinter tab alert title: an ACE 2 Pro dryer change failed or the unit has not shown it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20930,7 +24035,7 @@
       }
     },
     "Drying" : {
-      "comment" : "Printer tab: the ACE 2 Pro dryer is drying and the temperature is not known. Also the ACE card's status badge while the dryer runs.",
+      "comment" : "Dryer sheet: the dryer is running.\nPrinter tab: the ACE 2 Pro dryer is drying and the temperature is not known. Also the ACE card's status badge while the dryer runs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23096,6 +26201,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外部"
+          }
+        }
+      }
+    },
+    "External (Bambu slot)" : {
+      "comment" : "Bambu printer slot: the external spool holder, which has no AMS unit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extern"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zunanje"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esterno"
           }
         }
       }
@@ -25780,7 +28914,7 @@
       }
     },
     "Grey" : {
-      "comment" : "Color family name, a Library group header under Color grouping and a color filter label.",
+      "comment" : "Color capture: name of the grey patch of the reference card, on its add chip and in the circle's menu.\nColor family name, a Library group header under Color grouping and a color filter label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25804,35 +28938,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "灰色"
-          }
-        }
-      }
-    },
-    "Grey card · drag to adjust" : {
-      "comment" : "Label on the grey card outline on the color capture screen.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Graukarte · zum Anpassen ziehen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartoncino grigio · trascina per regolare"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siva kartica · povlecite za prilagoditev"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "灰卡 · 拖动调整"
           }
         }
       }
@@ -26996,7 +30101,7 @@
       }
     },
     "Humidity" : {
-      "comment" : "Dryer sheet: dryer mode where the dryer runs by itself when the chamber gets humid.",
+      "comment" : "Dryer sheet: dryer mode where the dryer runs by itself when the chamber gets humid.\nDryer sheet: label of the AMS unit's humidity.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27112,7 +30217,7 @@
       }
     },
     "Idle" : {
-      "comment" : "Printer status shown as the Printer info card's status badge and on each toolhead card: not printing.\nPrinter tab: the ACE 2 Pro dryer is not running.",
+      "comment" : "Dryer sheet: the dryer is not running.\nPrinter status shown as the Printer info card's status badge and on each toolhead card: not printing.\nPrinter tab: the ACE 2 Pro dryer is not running.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29685,7 +32790,7 @@
       }
     },
     "Load" : {
-      "comment" : "Printer tab, batch Load: the bottom bar's run button before any toolhead is ticked (disabled).",
+      "comment" : "Bambu printer bottom bar icon button: pick a slot to load.\nPrinter tab, batch Load: the bottom bar's run button before any toolhead is ticked (disabled).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31335,7 +34440,7 @@
       }
     },
     "Material" : {
-      "comment" : "Label of a read-only row on the Filament page.\nName of a required filament field, listed when a filament cannot be uploaded yet.\nSpool list grouping option: group spools by material such as PLA.\nSpool list sort option: by material.\nTag capacity gauge legend: bytes used by the filament data on the tag. A number and B (bytes) follow.",
+      "comment" : "Label of a read-only row on the Filament page.\nName of a required filament field, listed when a filament cannot be uploaded yet.\nPrusa head sheet: the material the printer reports for the head.\nSpool list grouping option: group spools by material such as PLA.\nSpool list sort option: by material.\nTag capacity gauge legend: bytes used by the filament data on the tag. A number and B (bytes) follow.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35866,7 +38971,7 @@
       }
     },
     "Not connected" : {
-      "comment" : "Bay sheet: the ACE 2 Pro unit this bay belongs to is not connected or has gone.\nDryer sheet: the ACE unit cannot be reached or is not linked.\nPrinter tab: summary of an ACE 2 Pro unit the printer cannot reach or has not linked yet.",
+      "comment" : "Bay sheet: the ACE 2 Pro unit this bay belongs to is not connected or has gone.\nDryer sheet: the ACE unit cannot be reached or is not linked.\nDryer sheet: the AMS unit cannot be reached.\nPrinter tab: summary of an ACE 2 Pro unit the printer cannot reach or has not linked yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39030,7 +42135,7 @@
       }
     },
     "Printer" : {
-      "comment" : "Navigation title of the screen that edits a saved printer.",
+      "comment" : "Add Printer, BamBuddy form: picker of the printers BamBuddy lists.\nAdd Printer, Prusa form: picker of the printers Prusa Connect lists.\nAdd Printer: label of the picker that chooses between a Snapmaker U1 and a Bambu Lab printer through BamBuddy.\nNavigation title of the screen that edits a saved printer.\nPrinter tab, small label on a Prusa head: the material shown is the one the printer reports.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41497,35 +44602,6 @@
         }
       }
     },
-    "Remove grey card" : {
-      "comment" : "VoiceOver label of the button that removes the grey card outline on the color capture screen.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Graukarte entfernen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rimuovi cartoncino grigio"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odstrani sivo kartico"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除灰卡"
-          }
-        }
-      }
-    },
     "Remove Photo" : {
       "comment" : "Button in the Empty Spool editor that removes the photo.",
       "localizations" : {
@@ -42589,7 +45665,7 @@
       }
     },
     "Save" : {
-      "comment" : "Spool form save button.\nWeigh Spools bottom bar icon button (VoiceOver and caption): save the current reading.",
+      "comment" : "Add Printer, BamBuddy form: button that saves the picked Bambu printer.\nEdit Printer, BamBuddy form: button that saves the changes.\nSpool form save button.\nWeigh Spools bottom bar icon button (VoiceOver and caption): save the current reading.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45449,7 +48525,7 @@
       }
     },
     "Sign In" : {
-      "comment" : "Printer info card badge: the printer asks for a sign-in before the app can read it.",
+      "comment" : "Add Printer, Prusa form: section header for pairing with Prusa Connect Local.\nPrinter info card badge: the printer asks for a sign-in before the app can read it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46511,7 +49587,7 @@
       }
     },
     "Spool #%lld" : {
-      "comment" : "Fallback name of a spool in the weigh history when it has no filament name. %lld is the spool ID.\nFallback name of a spool on Weigh Spools when its filament has no name. %lld is the spool ID.\nFallback record name in a notice when the spool is not in the list. %lld is the spool ID.\nName of a spool that exists. %lld is the spool ID.\nName of a spool whose filament has neither a brand nor a name. %lld is the spool ID.\nTitle of the spool row on the Scan Result screen. %lld is the spool ID.",
+      "comment" : "Fallback name of a spool in the weigh history when it has no filament name. %lld is the spool ID.\nFallback name of a spool on Weigh Spools when its filament has no name. %lld is the spool ID.\nFallback record name in a notice when the spool is not in the list. %lld is the spool ID.\nName of a spool that exists. %lld is the spool ID.\nName of a spool whose filament has neither a brand nor a name. %lld is the spool ID.\nPrusa head sheet: the assigned spool, named by its Spoolman id because the Library doesn't list it. %lld is the id.\nTitle of the spool row on the Scan Result screen. %lld is the spool ID.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47609,35 +50685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SpoolKid 无法向 Spoolman 上报：%@"
-          }
-        }
-      }
-    },
-    "SpoolKid finds it on its own; drag the outline if it's wrong" : {
-      "comment" : "Color capture guide, page 3: bullet point.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid findet sie von selbst; ziehen Sie die Umrandung, wenn sie falsch liegt"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid lo trova da solo; trascina il contorno se è sbagliato"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid jo najde sam; povlecite obrobo, če je napačna"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid 会自动识别；如有偏差，请拖动轮廓"
           }
         }
       }
@@ -49327,7 +52374,7 @@
       }
     },
     "Status" : {
-      "comment" : "Label of a read-only row on the Spool page: the spool's status.",
+      "comment" : "Label of a read-only row on the Spool page: the spool's status.\nPrusa head sheet: the head's state row.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53025,7 +56072,7 @@
       }
     },
     "Temperature" : {
-      "comment" : "Dryer sheet: picker for the drying temperature.",
+      "comment" : "Dryer sheet: label of the AMS unit's temperature.\nDryer sheet: picker for the drying temperature.\nPrusa head sheet: the nozzle temperature now.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -55419,64 +58466,6 @@
         }
       }
     },
-    "The outline covers the sample circle, so no correction was applied." : {
-      "comment" : "Color capture review note: the grey card outline overlaps the sampled circle.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Umrandung deckt den Messkreis ab, daher wurde keine Korrektur angewendet."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il contorno copre il cerchio di campionamento, quindi non è stata applicata alcuna correzione."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obris pokriva vzorčni krog, zato popravek ni bil uporabljen."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轮廓覆盖了取样圆圈，因此未应用校正。"
-          }
-        }
-      }
-    },
-    "The outline isn't on a grey card, so no correction was applied." : {
-      "comment" : "Color capture review note: the grey card outline is not on a card.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Umrandung liegt nicht auf einer Graukarte, daher wurde keine Korrektur angewendet."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il contorno non è su una scheda grigia, quindi non è stata applicata alcuna correzione."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obris ni na sivi kartici, zato popravek ni bil uporabljen."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轮廓不在灰卡上，因此未应用校正。"
-          }
-        }
-      }
-    },
     "The phone's flash or torch (it adds glare and hot spots)" : {
       "comment" : "Color capture guide, page 1: bullet point under the heading Bad.",
       "localizations" : {
@@ -55942,7 +58931,7 @@
       }
     },
     "The printer is offline." : {
-      "comment" : "Dryer sheet footer: the printer cannot be reached, so the dryer cannot be changed.",
+      "comment" : "Dryer sheet footer: the printer cannot be reached, so the dryer cannot be changed.\nWhy Mounting a spool into a Bambu printer slot failed: BamBuddy reports the printer is not connected.\nWhy a Prusa printer command failed: the printer is not connected to Prusa Connect.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60760,7 +63749,7 @@
       }
     },
     "This tag labels %@." : {
-      "comment" : "Message in the system NFC sheet when a location tag was scanned where a spool tag was expected. %@ is the location's name.\nMessage when a location tag was read where a spool tag was expected. %@ is the location's name.",
+      "comment" : "Message in the system NFC sheet when a location tag was scanned where a spool tag was expected. %@ is the location's name.\nMessage in the system NFC sheet when a slot tag was scanned where a spool tag was expected. %@ is the slot's name.\nMessage when a location tag was read where a spool tag was expected. %@ is the location's name.\nMessage when a slot tag was read where a spool tag was expected. %@ is the slot's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -62813,7 +65802,7 @@
       }
     },
     "Unload" : {
-      "comment" : "Printer tab, batch Unload: the bottom bar's run button before any toolhead is ticked (disabled).",
+      "comment" : "Bambu printer bottom bar icon button: unload the loaded filament.\nPrinter tab, batch Unload: the bottom bar's run button before any toolhead is ticked (disabled).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -62900,7 +65889,7 @@
       }
     },
     "Unload %@?" : {
-      "comment" : "Printer tab, batch Unload confirmation title. The placeholder lists toolheads, such as T2 and T3.",
+      "comment" : "Confirmation title before Unload on a Prusa printer. The placeholder is the head, such as Head 1.\nPrinter tab, batch Unload confirmation title. The placeholder lists toolheads, such as T2 and T3.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65340,7 +68329,7 @@
       }
     },
     "White" : {
-      "comment" : "Color family name, a Library group header under Color grouping and a color filter label.",
+      "comment" : "Color capture: name of the white patch of the reference card, on its add chip and in the circle's menu.\nColor family name, a Library group header under Color grouping and a color filter label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65364,6 +68353,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "白色"
+          }
+        }
+      }
+    },
+    "White card circle" : {
+      "comment" : "VoiceOver label of the circle on the white patch of the reference card in color capture.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreis auf dem weißen Feld der Karte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerchio sul bianco del cartoncino"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krog na beli ploskvi kartice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片白色圆圈"
           }
         }
       }
@@ -67353,6 +70371,2223 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ΔE %@"
+          }
+        }
+      }
+    },
+    "BamBuddy isn't in Spoolman mode." : {
+      "comment" : "Why Mount is unavailable for a Bambu printer: BamBuddy's Spoolman mode is switched off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ist nicht im Spoolman-Modus."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ni v načinu Spoolman."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 未处于 Spoolman 模式。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non è in modalità Spoolman."
+          }
+        }
+      }
+    },
+    "BamBuddy isn't connected to Spoolman." : {
+      "comment" : "Why Mount is unavailable for a Bambu printer: BamBuddy has Spoolman mode on but cannot reach its Spoolman.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ist nicht mit Spoolman verbunden."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ni povezan s Spoolmanom."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 未连接到 Spoolman。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non è connesso a Spoolman."
+          }
+        }
+      }
+    },
+    "No spools to check yet." : {
+      "comment" : "Why Mount is unavailable for a Bambu printer: SpoolKid has no spool to compare against BamBuddy's Spoolman yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Spulen zum Prüfen."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Še ni kolutov za preverjanje."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有可检查的料盘。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nessuna bobina da controllare."
+          }
+        }
+      }
+    },
+    "BamBuddy's Spoolman isn't SpoolKid's." : {
+      "comment" : "Why Mount is unavailable for a Bambu printer: BamBuddy reads a different Spoolman than the one SpoolKid uses.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Spoolman von BamBuddy ist nicht das von SpoolKid."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoolman v BamBuddyju ni isti kot v SpoolKidu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 的 Spoolman 与 SpoolKid 使用的不是同一个。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo Spoolman di BamBuddy non è quello di SpoolKid."
+          }
+        }
+      }
+    },
+    "Already mounting a spool." : {
+      "comment" : "Why Mounting a spool into a Bambu printer slot was refused: another mount is still running.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird bereits eine Spule eingesetzt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spolo že nalagate."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在装载料盘。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una bobina è già in fase di montaggio."
+          }
+        }
+      }
+    },
+    "The printer didn't confirm the spool." : {
+      "comment" : "Why Mounting a spool into a Bambu printer slot failed: BamBuddy took the assignment but the printer's status never showed the spool in that slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Drucker hat die Spule nicht bestätigt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik ni potrdil tuljave."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机未确认该料盘。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante non ha confermato la bobina."
+          }
+        }
+      }
+    },
+    "Nozzle" : {
+      "comment" : "Printer info card tile: the hotend's temperature, on a Bambu printer reached through BamBuddy.\nPrusa head sheet: the head's nozzle diameter.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düse"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ugello"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Šoba"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喷嘴"
+          }
+        }
+      }
+    },
+    "BamBuddy can't reach the printer." : {
+      "comment" : "Printer info card message: BamBuddy answers, but it cannot reach the Bambu printer behind it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy kann den Drucker nicht erreichen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non riesce a raggiungere la stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy ne more doseči tiskalnika."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 无法连接打印机。"
+          }
+        }
+      }
+    },
+    "Time left: %@" : {
+      "comment" : "Printer info card: how long the running Bambu print has left, from BamBuddy's own estimate. %@ is a duration such as 3h 18m.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbleibend: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo rimanente: %@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preostalo: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余时间：%@"
+          }
+        }
+      }
+    },
+    "Leave empty to keep the current key" : {
+      "comment" : "Edit Printer, BamBuddy form: placeholder of the API key field; an empty key keeps the one already saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer lassen, um den aktuellen Schlüssel zu behalten"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lascia vuoto per mantenere la chiave attuale"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pustite prazno, da obdržite trenutni ključ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留空以保留当前密钥"
+          }
+        }
+      }
+    },
+    "Create a key in BamBuddy → Settings → API Keys with status, inventory and printer control access." : {
+      "comment" : "Add Printer, BamBuddy form footer: how to make the API key SpoolKid needs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstelle in BamBuddy unter Einstellungen → API-Schlüssel einen Schlüssel mit Zugriff auf Status, Inventar und Druckersteuerung."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In BamBuddy crea una chiave in Impostazioni → Chiavi API con accesso a stato, inventario e controllo della stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V BamBuddy v Nastavitve → API ključi ustvarite ključ z dostopom do stanja, zaloge in upravljanja tiskalnika."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 BamBuddy 的“设置 → API 密钥”中创建一个具有状态、库存和打印机控制访问权限的密钥。"
+          }
+        }
+      }
+    },
+    "Printer type" : {
+      "comment" : "Add Printer: accessibility label of the picker that chooses the printer type.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Druckertyp"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo di stampante"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrsta tiskalnika"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机类型"
+          }
+        }
+      }
+    },
+    "Bambu Lab · BamBuddy" : {
+      "comment" : "Saved printers list, subtitle of a Bambu printer reached through BamBuddy. Bambu Lab and BamBuddy are names; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bambu Lab · BamBuddy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bambu Lab · BamBuddy"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bambu Lab · BamBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bambu Lab · BamBuddy"
+          }
+        }
+      }
+    },
+    "Bambu printer with BamBuddy? Add it later in Settings → Printers." : {
+      "comment" : "Welcome guide printer step, footnote: Bambu printers are added in Settings, not here.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bambu-Drucker mit BamBuddy? Füge ihn später unter Einstellungen → Drucker hinzu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stampante Bambu con BamBuddy? Aggiungila più tardi in Impostazioni → Stampanti."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik Bambu z BamBuddyjem? Dodajte ga pozneje v Nastavitve → Tiskalniki."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 BamBuddy 的 Bambu 打印机？稍后可在“设置 → 打印机”中添加。"
+          }
+        }
+      }
+    },
+    "That BamBuddy doesn't list this printer. Check the address." : {
+      "comment" : "Error when changing a saved Bambu printer's BamBuddy address or key: the server answers, but this printer is not in its list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses BamBuddy listet diesen Drucker nicht. Prüfe die Adresse."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo BamBuddy non elenca questa stampante. Controlla l'indirizzo."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta BamBuddy ne navaja tega tiskalnika. Preverite naslov."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该 BamBuddy 的列表中没有此打印机。请检查地址。"
+          }
+        }
+      }
+    },
+    "AMS units" : {
+      "comment" : "Name of a Bambu printer's Printer tab cards, in its Customize list: the AMS filament units and the external spool holder. AMS is Bambu Lab's product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS-Einheiten"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unità AMS"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enote AMS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS 单元"
+          }
+        }
+      }
+    },
+    "AMS %lld" : {
+      "comment" : "Title of a Bambu printer's AMS unit card on the Printer tab. %lld is the unit's 1-based number. AMS is Bambu Lab's product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AMS %lld"
+          }
+        }
+      }
+    },
+    "The external spool holder is shown with the AMS units." : {
+      "comment" : "Footer of a Bambu printer's Printer tab Customize list: where the external spool holder card appears.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die externe Spulenhalterung wird bei den AMS-Einheiten angezeigt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il supporto bobina esterno viene mostrato con le unità AMS."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zunanji nosilec koluta je prikazan skupaj z enotami AMS."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置料盘与 AMS 单元一起显示。"
+          }
+        }
+      }
+    },
+    "Now in %@; it moves here." : {
+      "comment" : "Mount popup line: the spool is already assigned to another slot of this printer. %@ is that slot's name, for example AMS 1 · Slot 2.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt in %@; sie wird hierher verschoben."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zdaj v %@; premakne se sem."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前在%@;将移到此处。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora in %@; si sposta qui."
+          }
+        }
+      }
+    },
+    "Holds %@ now; it will be replaced." : {
+      "comment" : "Mount popup line: the chosen slot already holds filament. %@ is its material, for example PLA.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enthält jetzt %@; es wird ersetzt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenutno vsebuje %@; zamenjan bo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前装有%@;将被替换。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contiene %@; verrà sostituito."
+          }
+        }
+      }
+    },
+    "Mount in %@" : {
+      "comment" : "Mount popup title. %@ is the printer slot, for example AMS 1 · Slot 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ einlegen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vstavi v %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "装入%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monta in %@"
+          }
+        }
+      }
+    },
+    "Mount" : {
+      "comment" : "Button of the Mount popup that mounts the spool into the printer slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einlegen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vstavi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "装入"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monta"
+          }
+        }
+      }
+    },
+    "Couldn't Confirm" : {
+      "comment" : "Alert title: a Bambu printer did not confirm that a mounted spool is in its slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bestätigt"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrditev ni uspela"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确认"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile confermare"
+          }
+        }
+      }
+    },
+    "Mount a Spool…" : {
+      "comment" : "Menu item of a Bambu printer slot: opens the guided session to mount a spool into it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spule einlegen …"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vstavi tuljavo …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "装入料盘…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monta una bobina…"
+          }
+        }
+      }
+    },
+    "Write Slot Tag" : {
+      "comment" : "Menu item of a Bambu printer slot: writes an NFC tag that names the slot, to stick on the AMS.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot-Tag schreiben"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrivi tag dello slot"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapiši nalepko mesta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写入槽位标签"
+          }
+        }
+      }
+    },
+    "Hold your iPhone near the tag to make it a slot tag." : {
+      "comment" : "Instruction in the system NFC sheet when writing a tag that names a Bambu printer's AMS slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halten Sie Ihr iPhone an den Tag, um daraus einen Slot-Tag zu machen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvicina l’iPhone al tag per renderlo un tag di slot."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone pridržite ob nalepki, da jo spremenite v nalepko mesta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将 iPhone 靠近标签，将其设为槽位标签。"
+          }
+        }
+      }
+    },
+    "Slot tag read!" : {
+      "comment" : "Message in the system NFC sheet after reading a tag that names a Bambu printer's AMS slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot-Tag gelesen!"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag dello slot letto!"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nalepka mesta prebrana!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已读取槽位标签！"
+          }
+        }
+      }
+    },
+    "Slot tag written!" : {
+      "comment" : "Message in the system NFC sheet after writing a tag that names a Bambu printer's AMS slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot-Tag geschrieben!"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag dello slot scritto!"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nalepka mesta zapisana!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "槽位标签已写入！"
+          }
+        }
+      }
+    },
+    "No slot to write." : {
+      "comment" : "Message in the system NFC sheet when writing a slot tag without a slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Slot zum Schreiben."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno slot da scrivere."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ni mesta za zapis."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可写入的槽位。"
+          }
+        }
+      }
+    },
+    "The slot could not be encoded." : {
+      "comment" : "Message when a Bambu printer slot could not be encoded for the tag.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Slot konnte nicht kodiert werden."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile codificare lo slot."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesta ni bilo mogoče kodirati."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法对槽位进行编码。"
+          }
+        }
+      }
+    },
+    "This tag belongs to a spool, a filament or a location." : {
+      "comment" : "Message in the system NFC sheet when a slot tag cannot be written to a tag that already has an owner.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Tag gehört zu einer Spule, einem Filament oder einem Standort."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo tag appartiene a una bobina, a un filamento o a una posizione."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta nalepka pripada kolutu, filamentu ali lokaciji."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此标签属于某个料盘、耗材或位置。"
+          }
+        }
+      }
+    },
+    "That tag already belongs to something else. Release it there first." : {
+      "comment" : "Alert message when a slot tag cannot be written because the tag has an owner that could not be named.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Tag gehört bereits zu etwas anderem. Lösen Sie ihn dort zuerst."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo tag appartiene già a qualcos’altro. Liberalo prima da lì."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta nalepka že pripada nečemu drugemu. Najprej jo tam odstranite."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该标签已属于其他项目。请先在那里解除关联。"
+          }
+        }
+      }
+    },
+    "That tag belongs to %@. Release it there first." : {
+      "comment" : "Alert message when a slot tag cannot be written because the tag has an owner. %@ is the spool, filament or location that holds it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Tag gehört zu %@. Lösen Sie ihn dort zuerst."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo tag appartiene a %@. Liberalo prima da lì."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta nalepka pripada: %@. Najprej jo tam odstranite."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该标签属于 %@。请先在那里解除关联。"
+          }
+        }
+      }
+    },
+    "Tag Can't Be Used" : {
+      "comment" : "Alert title when a slot tag cannot be written onto a tag that has an owner.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag nicht verwendbar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag non utilizzabile"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nalepke ni mogoče uporabiti"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用该标签"
+          }
+        }
+      }
+    },
+    "Slot Tag Not Written" : {
+      "comment" : "Alert title when writing a slot tag failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot-Tag nicht geschrieben"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag dello slot non scritto"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nalepka mesta ni zapisana"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "槽位标签未写入"
+          }
+        }
+      }
+    },
+    "Slot tags are written with the iPhone." : {
+      "comment" : "Message when a slot tag write is attempted with a U1 RFID reader.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot-Tags werden mit dem iPhone geschrieben."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tag dello slot si scrivono con l’iPhone."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nalepke mest se zapisujejo z iPhonom."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "槽位标签需用 iPhone 写入。"
+          }
+        }
+      }
+    },
+    "Mount a Spool Here" : {
+      "comment" : "Button on the scan result for a Bambu slot tag of the showing printer: opens the guided session to mount a spool into that slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier eine Spule einlegen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vstavi tuljavo sem"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此装入料盘"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monta una bobina qui"
+          }
+        }
+      }
+    },
+    "Printer slot · %@" : {
+      "comment" : "Heading of the scan result for a Bambu slot tag. %@ is the slot's name, for example AMS 1 · Slot 2.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Druckerslot · %@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesto v tiskalniku · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机槽位 · %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot della stampante · %@"
+          }
+        }
+      }
+    },
+    "Still checking whether this printer can mount spools. Try again in a moment." : {
+      "comment" : "Note on the Spool page after scanning a Bambu slot tag while the printer's Mount availability is still being checked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird noch geprüft, ob dieser Drucker Spulen einlegen kann. Versuche es gleich noch einmal."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Še preverjam, ali ta tiskalnik lahko vstavi tuljave. Poskusi čez trenutek."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍在检查此打印机能否装入料盘。请稍后再试。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sto ancora verificando se questa stampante può montare bobine. Riprova tra un attimo."
+          }
+        }
+      }
+    },
+    "Switch to %@" : {
+      "comment" : "Button on the scan result for a Bambu slot tag whose printer is saved but not showing. %@ is that printer's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu %@ wechseln"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preklopi na %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa a %@"
+          }
+        }
+      }
+    },
+    "This slot is on %@." : {
+      "comment" : "Shown after scanning a Bambu slot tag whose printer is saved but not the one showing. %@ is that printer's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Slot gehört zu %@."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To mesto je v tiskalniku %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此槽位在%@上。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo slot è su %@."
+          }
+        }
+      }
+    },
+    "This slot tag is for a printer that isn't in SpoolKid." : {
+      "comment" : "Shown after scanning a Bambu slot tag whose printer is not saved in the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Slot-Tag gehört zu einem Drucker, der nicht in SpoolKid ist."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta nalepka mesta je za tiskalnik, ki ni v SpoolKid."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此槽位标签属于未添加到 SpoolKid 的打印机。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo tag di slot è di una stampante che non è in SpoolKid."
+          }
+        }
+      }
+    },
+    "That's a Slot Tag" : {
+      "comment" : "Alert title in the spool form when the scanned tag labels a Bambu printer slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist ein Slot-Tag"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To je oznaka reže"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是槽位标签"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo è un tag di slot"
+          }
+        }
+      }
+    },
+    "That tag labels %@. A slot tag can't also be a spool tag." : {
+      "comment" : "Error when linking a scanned tag that labels a Bambu printer slot. %@ is the slot's name, for example AMS 1 · Slot 2.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Tag kennzeichnet %@. Ein Slot-Tag kann nicht auch ein Spulen-Tag sein."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta oznaka označuje %@. Oznaka reže ne more biti hkrati oznaka tuljave."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该标签标记 %@。槽位标签不能同时作为料盘标签。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo tag indica %@. Un tag di slot non può essere anche un tag di bobina."
+          }
+        }
+      }
+    },
+    "Couldn't Mount" : {
+      "comment" : "Alert title: a spool could not be mounted into a Bambu printer slot (the printer is offline, BamBuddy refused, or its Spoolman is not SpoolKid's).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einlegen nicht möglich"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vstavljanje ni uspelo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法装入"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile montare"
+          }
+        }
+      }
+    },
+    "%@ is mounted in %@." : {
+      "comment" : "Note after a spool was mounted into a Bambu printer slot and the printer confirmed it. First %@ is the spool name, second the slot, for example AMS 1 · Slot 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ist in %2$@ eingelegt."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ je vstavljena v %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已装入 %2$@。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è montata in %2$@."
+          }
+        }
+      }
+    },
+    "%@ was not mounted in %@. %@" : {
+      "comment" : "Note after mounting a spool into a Bambu printer slot did not complete. First %@ is the spool name, second the slot, third the reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wurde nicht in %2$@ eingelegt. %3$@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ni bila vstavljena v %2$@. %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 未装入 %2$@。%3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ non è stata montata in %2$@. %3$@"
+          }
+        }
+      }
+    },
+    "Mounting the spool…" : {
+      "comment" : "Shown on the Spool page while a Mount into a Bambu printer slot waits for the printer to confirm.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spule wird eingelegt …"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vstavljam tuljavo …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在装入料盘…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montaggio della bobina…"
+          }
+        }
+      }
+    },
+    "Checking whether this printer can mount spools…" : {
+      "comment" : "Shown under Mount a Spool Here on the scan result for a Bambu slot tag while the printer's Mount availability is being checked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird geprüft, ob dieser Drucker Spulen einlegen kann …"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preverjam, ali ta tiskalnik lahko vstavi tuljave …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查此打印机能否装入料盘…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica se questa stampante può montare bobine…"
+          }
+        }
+      }
+    },
+    "The spool could not be mounted: it is no longer in the list." : {
+      "comment" : "Notice when mounting a spool into a Bambu printer slot could not start because the spool disappeared from the list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Spule konnte nicht eingelegt werden: Sie ist nicht mehr in der Liste."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuljave ni bilo mogoče vstaviti: ni je več na seznamu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法装入料盘：它已不在列表中。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile montare la bobina: non è più nell'elenco."
+          }
+        }
+      }
+    },
+    "Sent" : {
+      "comment" : "Alert title after Load or Unload on a Prusa printer: Prusa Connect took the command.\nAlert title: a command to a Bambu printer was sent; the printer gives no confirmation for this kind of command.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviato"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslano"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送"
+          }
+        }
+      }
+    },
+    "Sent, Not Confirmed" : {
+      "comment" : "Alert title: a command to a Bambu printer was sent but the printer's status never showed it take effect.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet, nicht bestätigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sent, Not Confirmed"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviato, non confermato"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslano, ni potrjeno"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送，未确认"
+          }
+        }
+      }
+    },
+    "Couldn't Send" : {
+      "comment" : "Alert title when Load or Unload on a Prusa printer was refused.\nAlert title: a command to a Bambu printer was not sent (the printer is offline or BamBuddy refused).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden nicht möglich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn't Send"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invio non riuscito"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pošiljanje ni uspelo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法发送"
+          }
+        }
+      }
+    },
+    "The printer doesn't confirm this. Check the slot on the printer." : {
+      "comment" : "Why a Bambu printer command is only 'sent': the printer gives no confirmation for it, for example re-reading an RFID tag.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Drucker bestätigt dies nicht. Prüfen Sie den Slot am Drucker."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The printer doesn't confirm this. Check the slot on the printer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante non lo conferma. Controlla lo slot sulla stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik tega ne potrdi. Preverite režo na tiskalniku."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机不会确认此操作。请在打印机上检查该槽位。"
+          }
+        }
+      }
+    },
+    "The printer didn't show the change. Check the printer." : {
+      "comment" : "Why a Bambu printer command is 'not confirmed': it was sent but the printer's status never showed it take effect.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Drucker hat die Änderung nicht angezeigt. Prüfen Sie den Drucker."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The printer didn't show the change. Check the printer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante non ha mostrato la modifica. Controlla la stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik spremembe ni pokazal. Preverite tiskalnik."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机未显示该更改。请检查打印机。"
+          }
+        }
+      }
+    },
+    "Couldn't re-read the tag in %@: %@" : {
+      "comment" : "Why re-reading a Bambu slot's RFID tag failed. First %@ is the slot, for example AMS 1 · Slot 3; second is the reason.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tag in %1$@ konnte nicht erneut gelesen werden: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn't re-read the tag in %@: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile rileggere il tag in %1$@: %2$@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznake v %1$@ ni bilo mogoče znova prebrati: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重新读取 %1$@ 中的标签：%2$@"
+          }
+        }
+      }
+    },
+    "BamBuddy has no spool recorded in this slot." : {
+      "comment" : "Why removing a spool from a Bambu printer slot was refused: BamBuddy holds no assignment for the slot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy hat für diesen Slot keine Spule gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "BamBuddy has no spool recorded in this slot."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy non ha nessuna bobina registrata in questo slot."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy v tej reži nima zabeležene tuljave."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 没有记录此槽位中的料盘。"
+          }
+        }
+      }
+    },
+    "The printer is busy with another command." : {
+      "comment" : "Why a command to a Bambu printer was refused: another command or a mount is still running.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Drucker ist mit einem anderen Befehl beschäftigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The printer is busy with another command."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La stampante è occupata con un altro comando."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik je zaseden z drugim ukazom."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印机正忙于执行另一条命令。"
+          }
+        }
+      }
+    },
+    "Your BamBuddy API key isn't allowed to control the printer." : {
+      "comment" : "Why a command to a Bambu printer was refused: BamBuddy answered 403, the API key lacks the printer-control permission.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihr BamBuddy-API-Schlüssel darf den Drucker nicht steuern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your BamBuddy API key isn't allowed to control the printer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tua chiave API di BamBuddy non può controllare la stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaš ključ API za BamBuddy nima dovoljenja za upravljanje tiskalnika."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您的 BamBuddy API 密钥无权控制打印机。"
+          }
+        }
+      }
+    },
+    "This printer isn't linked to BamBuddy." : {
+      "comment" : "Why a command to a Bambu printer was refused: the saved printer has no BamBuddy link.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Drucker ist nicht mit BamBuddy verknüpft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This printer isn't linked to BamBuddy."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa stampante non è collegata a BamBuddy."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta tiskalnik ni povezan z BamBuddy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此打印机未关联到 BamBuddy。"
+          }
+        }
+      }
+    },
+    "The external spool has no RFID tag to re-read." : {
+      "comment" : "Why re-reading a tag was refused: the external spool holder of a Bambu printer has no RFID reader.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die externe Spule hat kein RFID-Tag zum erneuten Lesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The external spool has no RFID tag to re-read."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bobina esterna non ha un tag RFID da rileggere."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zunanja tuljava nima oznake RFID za ponovno branje."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外挂料盘没有可重新读取的 RFID 标签。"
+          }
+        }
+      }
+    },
+    "Load %@ from %@?" : {
+      "comment" : "Bambu Load confirmation title. First %@ is the filament such as PLA Red, second is the slot such as AMS 1 · Slot 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ aus %2$@ laden?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naloži %1$@ iz %2$@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 %2$@ 装入 %1$@？"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caricare %1$@ da %2$@?"
+          }
+        }
+      }
+    },
+    "%@ is unloaded first." : {
+      "comment" : "Bambu Load confirmation: the filament that is loaded now, such as PLA Black, is unloaded before this one is loaded. %@ is that filament.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird zuerst entladen."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se najprej izloži."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 将先被卸载。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ viene scaricato per primo."
+          }
+        }
+      }
+    },
+    "The loaded filament is unloaded first." : {
+      "comment" : "Bambu Load confirmation: another slot's filament, which cannot be described, is unloaded before this one is loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das geladene Filament wird zuerst entladen."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naloženi filament se najprej izloži."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前已装入的耗材将先被卸载。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il filamento caricato viene scaricato per primo."
+          }
+        }
+      }
+    },
+    "filament" : {
+      "comment" : "Bambu Load confirmation, in 'Load filament from AMS 1 · Slot 3?', when the slot's filament is not described.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filament"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "filament"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耗材"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "filamento"
+          }
+        }
+      }
+    },
+    "Re-read Tag" : {
+      "comment" : "Button on a Bambu printer slot's sheet: the printer reads the slot's RFID tag again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag erneut lesen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znova preberi oznako"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新读取标签"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rileggi tag"
+          }
+        }
+      }
+    },
+    "Remove Spool" : {
+      "comment" : "Button on a Bambu printer slot's sheet: removes BamBuddy's record of the spool in the slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spule entfernen"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odstrani tuljavo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除料盘"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi bobina"
+          }
+        }
+      }
+    },
+    "BamBuddy forgets which spool is in this slot. The printer keeps the slot's filament settings." : {
+      "comment" : "Confirmation message when removing a spool's record from a Bambu printer slot: only BamBuddy's record goes, not the printer's tray settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy vergisst, welche Spule in diesem Slot liegt. Der Drucker behält die Filamenteinstellungen des Slots."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy pozabi, katera tuljava je v tem predalu. Tiskalnik obdrži nastavitve filamenta predala."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy 将不再记录此槽位中的料盘。打印机会保留该槽位的耗材设置。"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BamBuddy dimentica quale bobina è in questo slot. La stampante conserva le impostazioni del filamento dello slot."
+          }
+        }
+      }
+    },
+    "Remove Spool from This Slot?" : {
+      "comment" : "Confirmation title on a Bambu printer slot: forget which spool is in it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spule aus diesem Slot entfernen?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odstranim tuljavo iz tega predala?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从此槽位移除料盘？"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere la bobina da questo slot?"
+          }
+        }
+      }
+    },
+    "Nothing is loaded." : {
+      "comment" : "Why Unload on a Bambu printer was refused: the printer reports no filament loaded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist nichts geladen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non c'è nulla di caricato."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nič ni naloženo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前没有已装载的耗材。"
+          }
+        }
+      }
+    },
+    "The filament that was loaded before has been unloaded." : {
+      "comment" : "Added to the message when a Bambu printer's Load is refused after the earlier filament was already unloaded first.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das zuvor geladene Filament wurde entladen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il filamento caricato in precedenza è stato scaricato."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prej naloženi filament je bil odstranjen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之前装载的耗材已卸载。"
+          }
+        }
+      }
+    },
+    "Drying Target" : {
+      "comment" : "Dryer sheet of a Bambu AMS unit: label of the drying target temperature.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zieltemperatur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temperatura obiettivo"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciljna temperatura"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目标温度"
+          }
+        }
+      }
+    },
+    "Unload %@ from the printer?" : {
+      "comment" : "Bambu printer Unload confirmation title. %@ is the loaded filament such as PLA Red.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aus dem Drucker entladen?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scaricare %@ dalla stampante?"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odstranim %@ iz tiskalnika?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从打印机卸载 %@？"
           }
         }
       }

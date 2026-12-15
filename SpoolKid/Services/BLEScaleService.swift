@@ -8,7 +8,7 @@
 //  means by zero from the way it rests (`AiLinkScaleZero`: the weight is
 //  XORed with a per-scale mask, and the mask is the empty-pan reading). Plain-grams scales that zero themselves
 //  (`CAScaleFrame`, #21; `EtekcityScaleFrame`, #25; `EtekcityFFF1ScaleFrame`,
-//  #28) are read too.
+//  #28; `TimemoreScaleReader`, #32) are read too.
 //
 //  Lives at app level rather than inside a view: connecting takes seconds, and
 //  a scale that reconnects every time a screen appears is unusable on a bench.
@@ -103,6 +103,9 @@ final class BLEScaleService: NSObject, ObservableObject {
     /// called readable, or unreadable, on the strength of it.
     private var latestFrame: AiLinkScaleWeightFrame?
     private var packetsForDevice = 0
+    /// The TIMEMORE decoder judges steadiness across frames, so it is state
+    /// for the current device too.
+    private var timemore = TimemoreScaleReader()
     private var silenceWatch: Task<Void, Never>?
     private var lastDecodedGrams: Int?
     @Published private(set) var lastError: String?
@@ -230,6 +233,7 @@ final class BLEScaleService: NSObject, ObservableObject {
         if device?.id != discovery.id {
             latestFrame = nil
             packetsForDevice = 0
+            timemore = TimemoreScaleReader()
         }
         device = discovery
         // A scale is taught its zero once, not once per session. Restoring
@@ -757,7 +761,8 @@ extension BLEScaleService {
             frame = aiLink
         } else if let plain = CAScaleFrame.weightFrame(from: data)
                     ?? EtekcityScaleFrame.weightFrame(from: data)
-                    ?? EtekcityFFF1ScaleFrame.weightFrame(from: data) {
+                    ?? EtekcityFFF1ScaleFrame.weightFrame(from: data)
+                    ?? timemore.weightFrame(from: data) {
             // The scale zeroes itself, so nothing is learned for it. Its mask, 0,
             // is still persisted, so the next connection knows the zero before
             // the first frame instead of asking for an empty pan.
