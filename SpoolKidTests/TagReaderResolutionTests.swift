@@ -44,7 +44,6 @@ private final class StubTransport: PrinterTransport {
     private func printer(pluginReady: Bool, printing: Bool = false, uid: [Int] = [4, 1, 2, 3, 4, 5, 6]) async -> PrinterService {
         let transport = StubTransport()
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        defaults.set("http://10.0.0.5", forKey: AppConfig.printerAddressKey)
         transport.replies["printer.info"] = ["software_version": "2.0.0-paxx12-24"]
         transport.replies["printer.objects.list"] = ["objects": ["print_task_config", "spoolkid_rfid"]]
         let config: [String: Any] = [
@@ -58,7 +57,7 @@ private final class StubTransport: PrinterTransport {
         let detect: [String: Any] = ["info": [["CARD_UID": uid], 0, 0, 0] as [Any]]
         transport.replies["printer.objects.subscribe"] = ["status": ["print_task_config": config, "filament_detect": detect]]
         transport.replies["printer.objects.query"] = ["status": ["print_task_config": config, "filament_detect": detect]]
-        let printer = PrinterService(defaults: defaults, makeTransport: { _ in transport },
+        let printer = PrinterService(printer: .fixture(address: "http://10.0.0.5"), defaults: defaults, makeTransport: { _ in transport },
                                      fetchText: { _, _ in nil }, readCredentials: { nil },
                                      writeCredentials: { _ in true }, pause: {})
         await printer.connect()

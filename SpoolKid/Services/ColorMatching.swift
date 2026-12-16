@@ -21,20 +21,22 @@ nonisolated enum ColorMatching {
     // MARK: - Normalize
 
     /// Returns a canonical `RRGGBB` string (no `#`, uppercase) or nil for
-    /// invalid / nil input. Accepts optional `#` prefix and 3-char shorthand.
+    /// invalid / nil input. Accepts optional `#` prefix, 3-char shorthand and
+    /// `RRGGBBAA` (Spoolman's translucent color), whose alpha is dropped:
+    /// matching compares colors, not opacity.
     static func normalize(_ hex: String?) -> String? {
         guard var s = hex?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), !s.isEmpty else { return nil }
         if s.hasPrefix("#") { s.removeFirst() }
         if s.count == 3 { s = s.map { "\($0)\($0)" }.joined() }
-        guard s.count == 6, s.allSatisfy({ $0.isHexDigit }) else { return nil }
-        return s
+        guard s.count == 6 || s.count == 8, s.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return String(s.prefix(6))
     }
 
     // MARK: - Hex parsing
 
     /// Parses a hex color string to normalized RGB components (0...1).
-    /// Accepts optional `#` prefix, 3-char (expanded) and 6-char formats.
-    /// Returns nil for invalid input.
+    /// Accepts optional `#` prefix, 3-char (expanded), 6-char and 8-char
+    /// (`RRGGBBAA`, alpha ignored) formats. Returns nil for invalid input.
     static func parseHex(_ hex: String) -> (r: Double, g: Double, b: Double)? {
         let cleaned = hex
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -43,6 +45,8 @@ nonisolated enum ColorMatching {
         let expanded: String
         if cleaned.count == 3 {
             expanded = cleaned.map { "\($0)\($0)" }.joined()
+        } else if cleaned.count == 8, cleaned.allSatisfy(\.isHexDigit) {
+            expanded = String(cleaned.prefix(6))
         } else {
             expanded = cleaned
         }

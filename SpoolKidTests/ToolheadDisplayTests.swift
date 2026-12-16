@@ -71,3 +71,25 @@ private func head(_ index: Int = 3, material: String? = "PLA", subtype: String? 
     #expect(source != nil && d.sourceLabel == source)
     #expect(d.accessibilityLabel == "T4, PLA Silk, AzureFilm, \(source ?? "?"), Loaded")
 }
+@Test func spoolFoundReplacesTheSourceLabel() {
+    let d = ToolheadDisplay.make(toolhead: head(), extruder: nil, activeToolhead: nil, activity: .idle, weightLeftText: nil, attention: [], spoolFound: true)
+    #expect(d.sourceLabel == "Spool found" && d.sourceIsCue)
+    #expect(d.accessibilityLabel.contains("Spool found"))
+}
+@Test func sourceOverrideIsShown() {
+    let d = ToolheadDisplay.make(toolhead: head(), extruder: nil, activeToolhead: nil, activity: .idle, weightLeftText: nil, attention: [], source: .aceTag)
+    #expect(d.sourceLabel == "ACE tag" && !d.sourceIsCue)
+    #expect(d.accessibilityLabel.contains("ACE tag"))
+}
+@Test func informationalNotesDontWarn() {
+    let d = ToolheadDisplay.make(toolhead: head(), extruder: nil, activeToolhead: nil, activity: .idle, weightLeftText: nil,
+                                 attention: [], notes: [ToolheadNote.clearedWhenUnloaded.message, ToolheadNote.replacedByTag.message])
+    #expect(!d.showsWarning)
+    #expect(d.notes.count == 2)
+    #expect(d.accessibilityLabel.contains(ToolheadNote.clearedWhenUnloaded.message))
+}
+@Test func attentionWarns() {
+    let d = ToolheadDisplay.make(toolhead: head(), extruder: nil, activeToolhead: nil, activity: .idle, weightLeftText: nil,
+                                 attention: ["Tag not in Library"], notes: [ToolheadNote.changedOnPrinter.message])
+    #expect(d.showsWarning)
+}

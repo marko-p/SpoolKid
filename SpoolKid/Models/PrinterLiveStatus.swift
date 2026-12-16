@@ -27,33 +27,53 @@ nonisolated struct ExtruderState: Equatable, Sendable {
     var filamentDetected: Bool?
 }
 
+/// A heated bed: its temperature and target, whole degrees Celsius.
+nonisolated struct HeaterReading: Equatable, Sendable {
+    var temperature: Int
+    var target: Int?
+}
+
+/// Klipper's own state (`webhooks`), which decides whether the printer can print.
+nonisolated enum KlippyState: Equatable, Sendable {
+    case ready
+    case starting(String?)
+    case shutdown(String?)
+    case error(String?)
+}
+
+nonisolated enum PrintOutcome: Equatable, Sendable {
+    case complete
+    case cancelled
+    case error(String?)
+}
+
+/// The last print that ended, until the next one starts.
+nonisolated struct FinishedPrint: Equatable, Sendable {
+    var outcome: PrintOutcome
+    var filename: String?
+    var minutes: Int?
+}
+
 nonisolated struct PrintJob: Equatable, Sendable {
     var filename: String?
-    var printMinutes: Int?
     var currentLayer: Int?
     var totalLayer: Int?
-
-    /// "Layer 10 of 26 · 9h 50m · file", leaving out what is not known.
-    func summary() -> String {
-        var parts: [String] = []
-        if let currentLayer, let totalLayer {
-            parts.append(String(localized: "Layer \(currentLayer) of \(totalLayer)", comment: "Printer tab print summary: the layer being printed. First %lld is the current layer, second is the total, such as 10 of 26."))
-        }
-        if let printMinutes {
-            parts.append(Duration.seconds(printMinutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
-        }
-        if let filename {
-            let name = filename.lowercased().hasSuffix(".gcode") ? String(filename.dropLast(".gcode".count)) : filename
-            if !name.isEmpty { parts.append(name) }
-        }
-        return parts.joined(separator: " · ")
-    }
+    /// `print_duration` as printed, in seconds.
+    var printSeconds: Int?
+    /// `virtual_sdcard.progress`: the share of the whole file read, 0...1.
+    var fileProgress: Double? = nil
+    /// `virtual_sdcard.file_position`: the byte the printer has read up to.
+    var filePosition: Int? = nil
 }
 
 nonisolated struct PrinterLiveStatus: Equatable, Sendable {
     var extruders: [Int: ExtruderState] = [:]
     var activeToolhead: Int? = nil
     var job: PrintJob? = nil
+    var bed: HeaterReading?
+    var chamber: Int?
+    var klippy: KlippyState = .ready
+    var lastOutcome: FinishedPrint?
 
     static func extruderObject(_ index: Int) -> String {
         index == 0 ? "extruder" : "extruder\(index)"
@@ -64,17 +84,20 @@ nonisolated struct PrinterLiveStatus: Equatable, Sendable {
     }
 
     /// The objects to subscribe to with their fields, only those the printer has.
-    static func liveSubscription(toolheadCount: Int, available: [String]) -> [String: [String]] {
+    static func liveSubscription(toolheadCount: Int, chamberSensor: String?, available: [String]) -> [String: [String]] {
         var wanted: [String: [String]] = [:]
         for index in 0..<toolheadCount {
             wanted[extruderObject(index)] = ["temperature", "target", "state", "nozzle_diameter"]
             wanted[sensorObject(index)] = ["filament_detected", "enabled"]
         }
         wanted["toolhead"] = ["extruder"]
+        wanted["heater_bed"] = ["temperature", "target"]
+        if let chamberSensor { wanted[chamberSensor] = ["temperature"] }
+        wanted["webhooks"] = ["state", "state_message"]
         return wanted.filter { available.contains($0.key) }
     }
 
-    static func parse(status: [String: [String: Any]], toolheadCount: Int) -> PrinterLiveStatus {
+    static func parse(status: [String: [String: Any]], toolheadCount: Int, chamberSensor: String?) -> PrinterLiveStatus {
         var live = PrinterLiveStatus()
         for index in 0..<toolheadCount {
             guard let fields = status[extruderObject(index)] else { continue }
@@ -94,13 +117,62 @@ nonisolated struct PrinterLiveStatus: Equatable, Sendable {
         if let stats = status["print_stats"], let state = stats["state"] as? String, state == "printing" || state == "paused" {
             let info = stats["info"] as? [String: Any]
             live.job = PrintJob(
-                filename: stats["filename"] as? String,
-                printMinutes: number(stats["print_duration"]).map { Int($0 / 60) },
+                filename: nonEmpty(stats["filename"]),
                 currentLayer: layer(info?["current_layer"]),
-                totalLayer: layer(info?["total_layer"])
+                totalLayer: layer(info?["total_layer"]),
+                printSeconds: number(stats["print_duration"]).map { Int($0) },
+                fileProgress: number(status["virtual_sdcard"]?["progress"]),
+                filePosition: number(status["virtual_sdcard"]?["file_position"]).map { Int($0) }
             )
         }
+        if let bed = status["heater_bed"], let temperature = degrees(bed["temperature"]) {
+            live.bed = HeaterReading(temperature: temperature, target: degrees(bed["target"]))
+        }
+        if let chamberSensor, let temperature = degrees(status[chamberSensor]?["temperature"]) {
+            live.chamber = temperature
+        }
+        if let webhooks = status["webhooks"], let state = webhooks["state"] as? String {
+            let message = nonEmpty(webhooks["state_message"])
+            switch state {
+            case "ready": live.klippy = .ready
+            case "startup": live.klippy = .starting(message)
+            case "shutdown": live.klippy = .shutdown(message)
+            case "error": live.klippy = .error(message)
+            default: break
+            }
+        }
+        if let stats = status["print_stats"], let state = stats["state"] as? String {
+            let outcome: PrintOutcome? = switch state {
+            case "complete": .complete
+            case "cancelled": .cancelled
+            case "error": .error(nonEmpty(stats["message"]))
+            default: nil
+            }
+            if let outcome {
+                live.lastOutcome = FinishedPrint(
+                    outcome: outcome,
+                    filename: nonEmpty(stats["filename"]),
+                    minutes: number(stats["total_duration"]).map { Int($0 / 60) }
+                )
+            }
+        }
         return live
+    }
+
+    /// The outcome of the last print survives until the next one starts: a
+    /// printer's end G-code can reset the file to standby right away, which
+    /// would otherwise hide the result. A running or paused print clears it.
+    func carryingOutcome(from previous: PrinterLiveStatus) -> PrinterLiveStatus {
+        var carried = self
+        if job == nil {
+            carried.lastOutcome = lastOutcome ?? previous.lastOutcome
+        }
+        return carried
+    }
+
+    private static func nonEmpty(_ value: Any?) -> String? {
+        guard let text = value as? String, !text.isEmpty else { return nil }
+        return text
     }
 
     /// JSON numbers arrive as either integers or doubles.

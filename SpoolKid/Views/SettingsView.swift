@@ -28,8 +28,7 @@ struct SettingsView: View {
     @AppStorage(AppConfig.nfcTagFormatKey) private var nfcTagFormat: String = TagFormat.openSpool.rawValue
     @AppStorage(AppConfig.recentTagsKeepFormatKey) private var recentTagsKeepFormat: Bool = true
     @AppStorage(AppConfig.writeOpacityToTagsKey) private var writeOpacityToTags: Bool = true
-    @AppStorage(AppConfig.printerAddressKey) private var printerAddress = ""
-    @AppStorage(AppConfig.printerNameKey) private var printerName = PrinterProfile.snapmakerU1.name
+    @EnvironmentObject private var printers: PrinterRegistry
     @AppStorage(AppConfig.printerKindKey) private var printerKindRaw = PrinterKind.snapmakerU1.rawValue
     @AppStorage(AppConfig.bamBuddyURLKey) private var bamBuddyAddress = ""
     @AppStorage(AppConfig.bamBuddyPrinterNameKey) private var bamBuddyPrinterName = ""
@@ -39,23 +38,28 @@ struct SettingsView: View {
 
     private var printerKind: PrinterKind { PrinterKind(rawValue: printerKindRaw) ?? .snapmakerU1 }
 
-    private var printerRowValue: String {
-        let notSetUp = String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet.")
-        switch printerKind {
-        case .snapmakerU1:
-            return PrinterService.isConfigured(address: printerAddress) ? printerName : notSetUp
-        case .bambuddy:
-            guard BamBuddyService.isConfigured(address: bamBuddyAddress) else { return notSetUp }
-            return bamBuddyPrinterName.isEmpty ? "BamBuddy" : bamBuddyPrinterName
-        }
-    }
-
     private var appVersion: String {
         Bundle.main.appVersion ?? "—"
     }
 
     private var buildNumber: String {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
+    }
+
+    /// One printer: its name; several: how many; none: "Not set up". With
+    /// BamBuddy, the printer chosen there.
+    private var printerRowValue: String {
+        if printerKind == .bambuddy {
+            guard BamBuddyService.isConfigured(address: bamBuddyAddress) else {
+                return String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet.")
+            }
+            return bamBuddyPrinterName.isEmpty ? "BamBuddy" : bamBuddyPrinterName
+        }
+        return switch printers.printers.count {
+        case 0: String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet.")
+        case 1: printers.printers[0].name
+        case let count: String(localized: "\(count) printers", comment: "Settings row value when several printers are saved. %lld is how many; the catalog has plural forms.")
+        }
     }
 
     var body: some View {
@@ -83,7 +87,8 @@ struct SettingsView: View {
 
                 NavigationLink {
                     switch printerKind {
-                    case .snapmakerU1: PrinterSettingsView()
+                    // The list shows its own empty state, so removing the last printer does not flip this row to the Add form.
+                    case .snapmakerU1: PrintersListView()
                     case .bambuddy: BamBuddySettingsView()
                     }
                 } label: {
@@ -101,7 +106,7 @@ struct SettingsView: View {
                 case .snapmakerU1:
                     Text("Connect your Snapmaker U1 to see what each toolhead holds in the Printer tab.")
                 case .bambuddy:
-                    Text("Connect BamBuddy to see your Bambu printer's AMS slots in the Printer tab and mount spools by scanning a spool and then a slot's location tag.", comment: "Settings footer for the BamBuddy printer type.")
+                    Text("Connect BamBuddy to see your Bambu printer's AMS slots in the Printer tab and mount spools by scanning a spool and then a slot tag.", comment: "Settings footer for the BamBuddy printer type.")
                 }
             }
 

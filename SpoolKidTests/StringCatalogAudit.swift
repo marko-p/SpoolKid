@@ -21,6 +21,7 @@ nonisolated enum StringCatalogAudit {
         "de": ["one", "other"],
         "sl": ["one", "two", "few", "other"],
         "zh-Hans": ["other"],
+        "it": ["one", "other"],
     ]
 
     nonisolated enum AuditError: Error { case malformed }

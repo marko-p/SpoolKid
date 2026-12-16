@@ -20,8 +20,8 @@ import Foundation
 /// guarantee it, because the switch for that store is on.
 @MainActor
 enum TagStoreSync {
-    struct TagCopyResult: Equatable {
-        struct Failure: Hashable {
+    nonisolated struct TagCopyResult: Equatable, Sendable {
+        nonisolated struct Failure: Hashable, Sendable {
             let label: String
             let message: String
         }

@@ -220,10 +220,22 @@ enum WriteTagFormAssembler {
         data.spoolmanId = spoolIDToWrite(format: format, spoolID: spool.id, writeSpoolID: writesSpoolID)
         // Only OpenPrintTag has a consumed-weight field (as in `buildTagData`).
         if format != .openPrintTag { data.consumedWeight = nil }
+        let primary = splitPrimaryColor(data.colorHex)
+        data.colorHex = primary.rgb
         data.colorAlpha = FilamentOpacity.alphaToWrite(
-            td: data.transmissionDistance, carried: nil, format: format, enabled: writesOpacity
+            hexAlpha: primary.alpha, td: data.transmissionDistance, carried: nil,
+            format: format, enabled: writesOpacity
         )
         return data
+    }
+
+    /// A tag's primary color is six digits; an 8-digit color's alpha pair
+    /// (Spoolman's translucent filament, issue #30) goes to `colorAlpha`
+    /// instead, so no codec ever sees `RRGGBBAA`. Junk passes through for
+    /// `FilamentTagData.validate` to refuse.
+    static func splitPrimaryColor(_ hex: String) -> (rgb: String, alpha: Int?) {
+        guard let normalized = FilamentColors.normalizedHex(hex) else { return (hex, nil) }
+        return (String(normalized.prefix(6)), FilamentOpacity.hexAlpha(normalized))
     }
 
     static func buildTagData(
@@ -292,13 +304,14 @@ enum WriteTagFormAssembler {
         let brandToWrite = format == .elegoo ? "ELEGOO" : brand
 
         let spoolIdToWrite = spoolIDToWrite(format: format, spoolID: spoolmanId, writeSpoolID: writeSpoolID)
+        let primary = splitPrimaryColor(colorHex)
 
         return FilamentTagData(
             name: nameToWrite,
             material: material,
             subtype: subtypeToWrite,
             brand: brandToWrite,
-            colorHex: colorHex,
+            colorHex: primary.rgb,
             additionalColorHexes: additionalColorHexes,
             minNozzleTemp: minNozzleTemp,
             maxNozzleTemp: maxNozzleTemp,
@@ -322,7 +335,8 @@ enum WriteTagFormAssembler {
                 ? FilamentTagData.consumption(fullWeight: nominalNetWeight, remaining: remainingWeight.map(Double.init))
                 : nil,
             colorAlpha: FilamentOpacity.alphaToWrite(
-                td: transmissionDistance, carried: carriedAlpha, format: format, enabled: writesOpacity
+                hexAlpha: primary.alpha, td: transmissionDistance, carried: carriedAlpha,
+                format: format, enabled: writesOpacity
             )
         )
     }

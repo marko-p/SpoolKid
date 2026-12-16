@@ -129,6 +129,83 @@ nonisolated enum PrinterCommands {
         "/server/filaman/spool_id?extruder=\(extruderName(toolhead: toolhead))&spool_id=\(spoolID)"
     }
 
+    /// The dryer's temperature and time limits, enforced by clamping.
+    static let dryTempRange = 15...65
+    static let dryMinutesRange = 1...1440
+
+    /// ACE 2 Pro dryer and feed commands. A unit is an `ace2k` object's name.
+    /// Nil leaves `UNIT=` out (the printer then acts on every unit). Any
+    /// other unit always sends `UNIT=`, even when sanitising leaves it empty,
+    /// so the printer refuses the command instead of widening it.
+    static func dry(unit: String?, tempC: Int, minutes: Int) -> String {
+        let temp = min(max(tempC, dryTempRange.lowerBound), dryTempRange.upperBound)
+        let duration = min(max(minutes, dryMinutesRange.lowerBound), dryMinutesRange.upperBound)
+        return aceCommand("ACEK_DRY", unit: unit, "TEMP=\(temp)", "DURATION=\(duration)m")
+    }
+
+    static func dryStop(unit: String?) -> String {
+        aceCommand("ACEK_DRY_STOP", unit: unit)
+    }
+
+    static func dryClear(unit: String?) -> String {
+        aceCommand("ACEK_DRY_CLEAR", unit: unit)
+    }
+
+    static func dryMode(unit: String?, mode: AceDryerMode) -> String {
+        aceCommand("ACEK_DRY_MODE", unit: unit, "MODE=\(mode.rawValue)")
+    }
+
+    static func load(toolhead: Int) -> String {
+        "AUTO_FEEDING EXTRUDER=\(toolhead) LOAD=1"
+    }
+
+    static func unload(toolhead: Int) -> String {
+        "AUTO_FEEDING EXTRUDER=\(toolhead) UNLOAD=1"
+    }
+
+    // The batch Load and Unload the U1 screen runs (Loading Mode, Unloading
+    // Mode), as captured from it on 2026-12-02. Undocumented: the screen sends
+    // each step itself, so the app does too (`PrinterService.runBatch`).
+    // NEXT_EXTRUDER is the next chosen toolhead; the last step has none.
+
+    static let batchStart = "AUTO_FEEDING_BATCH ACTION=START"
+    static let batchStop = "AUTO_FEEDING_BATCH ACTION=STOP"
+
+    static func batchLoad(toolhead: Int, next: Int?) -> String {
+        "AUTO_FEEDING_BATCH ACTION=DOING EXTRUDER=\(toolhead)\(nextExtruder(next)) LOAD=1"
+    }
+
+    static func batchUnloadPrepare(toolhead: Int, next: Int?) -> String {
+        "AUTO_FEEDING_BATCH ACTION=DOING STAGE=prepare EXTRUDER=\(toolhead)\(nextExtruder(next)) UNLOAD=1"
+    }
+
+    static func batchUnloadDoing(toolhead: Int) -> String {
+        "AUTO_FEEDING_BATCH ACTION=DOING STAGE=doing EXTRUDER=\(toolhead) UNLOAD=1"
+    }
+
+    private static func nextExtruder(_ next: Int?) -> String {
+        next.map { " NEXT_EXTRUDER=\($0)" } ?? ""
+    }
+
+    static func eject(unit: String?, lane: Int) -> String {
+        aceCommand("ACEK_EJECT", unit: unit, "LANE=\(lane)", "WAIT=0")
+    }
+
+    static func stopLane(unit: String?, lane: Int) -> String {
+        aceCommand("ACEK_STOP", unit: unit, "LANE=\(lane)")
+    }
+
+    private static func aceCommand(_ name: String, unit: String?, _ arguments: String...) -> String {
+        var parts = [name]
+        if let unit {
+            // Whitespace inside a token would split the G-code parameters.
+            let token = String(sanitized(unit).unicodeScalars.filter { !$0.properties.isWhitespace })
+            parts.append("UNIT=\(token)")
+        }
+        parts += arguments
+        return parts.joined(separator: " ")
+    }
+
     static func reRead(toolhead: Int) -> String { "FILAMENT_DT_UPDATE CHANNEL=\(toolhead)" }
 
     static func clear(toolhead: Int) -> String { "FILAMENT_DT_CLEAR CHANNEL=\(toolhead)" }

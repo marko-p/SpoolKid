@@ -1,9 +1,10 @@
 //
-//  DashboardCustomizeView.swift
+//  CardCustomizeView.swift
 //  SpoolKid
 //
-//  Purpose: In-app show/hide for optional dashboard cards (fixed order). Writes
-//  through to `DashboardLayoutStore`. Spool status is always shown and not listed.
+//  Purpose: In-app show/hide for a screen's optional cards (fixed order),
+//  Home's and the Printer tab's. Writes through to `CardLayoutStore`. The
+//  screen's always-shown card is named in the footer, not listed.
 //
 
 //
@@ -14,10 +15,10 @@
 
 import SwiftUI
 
-/// In-app show/hide for optional dashboard cards (fixed order). Writes through to
-/// `DashboardLayoutStore`. Spool status is always shown and not listed here.
-struct DashboardCustomizeView: View {
-    let store: DashboardLayoutStore
+struct CardCustomizeView<Kind: CustomizableCard>: View {
+    let store: CardLayoutStore<Kind>
+    /// Which cards are always shown.
+    let footer: Text
     let onDone: () -> Void
 
     @State private var visibility: [String: Bool] = [:]
@@ -26,7 +27,7 @@ struct DashboardCustomizeView: View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(DashboardCardKind.allCases) { kind in
+                    ForEach(Kind.allCases) { kind in
                         Toggle(kind.title, isOn: Binding(
                             get: { visibility[kind.rawValue] ?? store.isVisible(kind) },
                             set: { newValue in
@@ -36,7 +37,7 @@ struct DashboardCustomizeView: View {
                         ))
                     }
                 } footer: {
-                    Text("Spool status is always shown.")
+                    footer
                 }
             }
             .navigationTitle("Customize")
@@ -47,7 +48,7 @@ struct DashboardCustomizeView: View {
                 }
             }
             .onAppear {
-                for kind in DashboardCardKind.allCases { visibility[kind.rawValue] = store.isVisible(kind) }
+                for kind in Kind.allCases { visibility[kind.rawValue] = store.isVisible(kind) }
             }
         }
     }

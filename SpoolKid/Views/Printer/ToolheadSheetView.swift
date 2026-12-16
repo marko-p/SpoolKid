@@ -2,8 +2,8 @@
 //  ToolheadSheetView.swift
 //  SpoolKid
 //
-//  Purpose: One toolhead's detail and actions, and the confirmation an
-//  assignment goes through. Every printer write is disabled during a print.
+//  Purpose: One toolhead's detail and actions; an assignment goes through
+//  the Assign Spool popup (`AssignSpoolConfirmation`). Every printer write is disabled during a print.
 //  A tag the printer read that no spool claims can be added to the Library
 //  or linked to a spool, then assigned here (`ToolheadTagImport`).
 //
@@ -48,7 +48,7 @@ struct ToolheadSheetView: View {
     @State private var pendingSpoolForm: ImportRoute?
     @Environment(\.serverLink) private var serverLink
     @Environment(\.readerAvailability) private var readers
-    @AppStorage(AppConfig.printerNameKey) private var savedPrinterName = ""
+    @EnvironmentObject private var registry: PrinterRegistry
 
     private enum ImportRoute: Hashable {
         case filament(uid: String)
@@ -57,9 +57,15 @@ struct ToolheadSheetView: View {
     }
 
     private var toolhead: ToolheadState? { printer.toolheads.first { $0.index == index } }
+    /// The ACE bay that feeds this toolhead, when the printer has one.
+    private var feedingBay: AceBay? { printer.ace.bay(feeding: index) }
     private var writesBlocked: Bool { printer.activity.blocksWrites || printer.connection != .online || working }
     /// Saving and linking go ahead during a print; only the assignment waits.
     private var importBlocked: Bool { printer.connection != .online || working || serverLink.isDown }
+    /// The spool the feeding ACE bay's tag offers (`AceSpoolOffer`).
+    private var aceOffered: Spool? {
+        toolhead.flatMap { AceSpoolOffer.spool(for: $0, printer: printer, store: store) }
+    }
     private var offer: ToolheadTagImport.Offer {
         toolhead.map { ToolheadTagImport.offer(for: $0, printer: printer, store: store) } ?? .none
     }
@@ -70,9 +76,14 @@ struct ToolheadSheetView: View {
                 if let toolhead {
                     if let note = printer.notes[index] {
                         Section {
-                            Label(note.message, systemImage: "info.circle").foregroundStyle(.orange)
+                            Label(note.message, systemImage: "info.circle").foregroundStyle(.secondary)
                         }
                     }
+                    AceSpoolOfferSection(
+                        offered: aceOffered, toolhead: toolhead, bay: feedingBay, isEnabled: !writesBlocked
+                    ) { picked = $0 }
+                    FeedControls(toolhead: toolhead, bay: feedingBay, linkedSpool: feedingBay?.tagUID.flatMap { SpoolMappingService.spool(in: store.spools, claiming: $0) }) { if !working { picked = $0 } }
+
                     Section("On the Printer") {
                         if toolhead.hasData {
                             HStack(spacing: 12) {
@@ -89,7 +100,7 @@ struct ToolheadSheetView: View {
                         } else {
                             Text("Nothing set").foregroundStyle(.secondary)
                         }
-                        LabeledContent("Filament", value: toolhead.isLoaded
+                        LabeledContent("Filament", value: FeedControlsPlan.headLoaded(channel: printer.feed[index], sensorLoaded: toolhead.isLoaded)
                             ? String(localized: "Loaded", comment: "Toolhead sheet, value of the Filament row: filament is at the toolhead.")
                             : String(localized: "Not loaded", comment: "Toolhead sheet, value of the Filament row: no filament is at the toolhead."))
                         if let id = toolhead.spoolID { LabeledContent("Spoolman Spool", value: "#\(id)") }
@@ -212,7 +223,7 @@ struct ToolheadSheetView: View {
                 guard !isLinking else { return }
                 assignImported()
             }
-            .sheet(item: $picked) { AssignSpoolView(pending: $0) }
+            .assignSpoolConfirmation($picked, working: $working)
             .sheet(item: $correcting) { item in
                 NavigationStack {
                     FilamentFormView(store: store, filamentToEdit: item.filament, correction: item.correction)
@@ -292,13 +303,14 @@ struct ToolheadSheetView: View {
                 ToolheadBigButton(title: String(localized: "Add Spool", comment: "Toolhead sheet big button: create a Library spool from the toolhead's tag."), systemImage: "plus", prominent: true) { addSpool(uid: uid) }
                     .disabled(importBlocked)
             } else {
-                ToolheadBigButton(title: String(localized: "Assign Spool", comment: "Toolhead sheet big button: pick a Library spool for the toolhead."), systemImage: "arrow.left.arrow.right", prominent: true) { picking = true }
+                // Not prominent beside the ACE offer's Assign: one primary action.
+                ToolheadBigButton(title: String(localized: "Assign Spool", comment: "Toolhead sheet big button: pick a Library spool for the toolhead."), systemImage: "arrow.left.arrow.right", prominent: aceOffered == nil) { picking = true }
                     .disabled(writesBlocked)
             }
         }
     }
 
-    private var printerName: String { savedPrinterName.isEmpty ? printer.profile.name : savedPrinterName }
+    private var printerName: String { registry.selected?.name ?? printer.profile.name }
 
     private func addSpool(uid: String) {
         notice = nil
@@ -537,73 +549,4 @@ private struct CorrectingFilament: Identifiable {
     let id = UUID()
     let filament: Filament
     let correction: FilamentCorrection
-}
-
-/// Says what will happen, then sends the spool. Stays open on any outcome but
-/// a confirmed one.
-struct AssignSpoolView: View {
-    let pending: PendingAssignment
-    @EnvironmentObject private var printer: PrinterService
-    @EnvironmentObject private var store: SpoolDataStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var working = false
-    @State private var problem: String?
-
-    private var toolhead: ToolheadState? { printer.toolheads.first { $0.index == pending.toolhead } }
-    private var sharesSpoolman: Bool {
-        PrinterService.sharesSpoolman(printerServer: printer.spoolmanServer, connectionTarget: store.connectionTarget)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if let toolhead, let capabilities = printer.capabilities {
-                    let warning = ToolheadAssignmentWarning.lines(
-                        toolhead: toolhead, tag: pending.tag, capabilities: capabilities,
-                        spoolLinkResolves: sharesSpoolman && capabilities.assignsSpoolID
-                            && !pending.spool.cardUIDs.isEmpty
-                    )
-                    Section {
-                        HStack(spacing: 12) {
-                            FilamentSwatch(colors: pending.spool.filament.colors, size: 44)
-                            Text(pending.spool.listTitle)
-                        }
-                    }
-                    Section("What Happens Next") {
-                        ForEach(warning.lines, id: \.self) { Text($0) }
-                        if !sharesSpoolman, capabilities.assignsSpoolID {
-                            Text("The printer uses a different Spoolman, so it gets the color and material but won't track this spool.")
-                        }
-                    }
-                    Section {
-                        Button("Assign to \(toolhead.name)") { assign(to: toolhead, force: warning.needsForce) }
-                            .disabled(working || printer.activity.blocksWrites)
-                    }
-                    if let problem {
-                        Text(problem).font(.body).foregroundStyle(.red)
-                    }
-                }
-            }
-            .navigationTitle("Assign Spool")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            }
-        }
-    }
-
-    private func assign(to toolhead: ToolheadState, force: Bool) {
-        working = true
-        problem = nil
-        // This button is the confirmation, so a forced write is sent as is.
-        let step = ToolheadImportAssignment.send(
-            spool: pending.spool, route: printer.usageRoute(connectionTarget: store.connectionTarget),
-            assignsSpoolID: printer.capabilities?.assignsSpoolID == true
-        )
-        Task {
-            let outcome = await ToolheadImportAssignment.perform(step, toolhead: toolhead.index, force: force, printer: printer)
-            working = false
-            if outcome == .confirmed { dismiss() } else { problem = outcome?.message }
-        }
-    }
 }

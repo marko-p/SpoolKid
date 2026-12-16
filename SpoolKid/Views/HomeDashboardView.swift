@@ -97,7 +97,7 @@ struct HomeDashboardView: View {
                 layout = DashboardLayoutStore()
                 Task { await load() }
             }) {
-                DashboardCustomizeView(store: layout, onDone: { showCustomize = false })
+                CardCustomizeView(store: layout, footer: Text("Spool status is always shown."), onDone: { showCustomize = false })
             }
         }
         .task { await load() }

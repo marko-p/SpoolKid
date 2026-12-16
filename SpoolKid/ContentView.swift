@@ -79,10 +79,11 @@ struct ContentView: View {
     /// must not hide the first-run tips for the rest of the session.
     @State private var messageSheetOnScreen = false
     @State private var selectedTab: AppTab
-    @StateObject private var printerService = PrinterService()
-    /// Whether the Printer tab is shown follows the stored address.
-    @AppStorage(AppConfig.printerAddressKey) private var printerAddress = ""
-    /// Snapmaker U1 or BamBuddy: which one the Printer tab shows (issue #1).
+    /// The saved printers and the service for the selected one; the Printer tab
+    /// is shown while any printer is saved.
+    @StateObject private var printers = PrinterRegistry()
+    /// The saved Snapmaker printers or BamBuddy: which one the Printer tab
+    /// shows (issue #1).
     @AppStorage(AppConfig.printerKindKey) private var printerKindRaw = PrinterKind.snapmakerU1.rawValue
     @AppStorage(AppConfig.bamBuddyURLKey) private var bamBuddyAddress = ""
     /// Whether the filament server can be reached right now.
@@ -172,15 +173,14 @@ struct ContentView: View {
         return tab == .printer && !printerConfigured ? .home : tab
     }
 
-    /// The readers on hand: the device's NFC and the set-up printer's toolhead
+    /// The readers on hand: the device's NFC and the saved printer's toolhead
     /// readers. Without a service (at launch) the printer is not yet usable.
     nonisolated static func readerAvailability(
-        deviceReadsNFC: Bool, address: String, plugin: PrinterTagPlugin?, isOnline: Bool,
+        deviceReadsNFC: Bool, hasPrinter: Bool, plugin: PrinterTagPlugin?, isOnline: Bool,
         kind: PrinterKind = .snapmakerU1
     ) -> ReaderAvailability {
         // Bambu printers' RFID readers are not reachable through BamBuddy.
-        let configured = kind == .snapmakerU1
-            && PrinterService.isConfigured(address: address)
+        let configured = kind == .snapmakerU1 && hasPrinter
             && PrinterProfile.snapmakerU1.hasToolheadTagReaders
         return ReaderAvailability(
             deviceReadsNFC: deviceReadsNFC,
@@ -190,23 +190,23 @@ struct ContentView: View {
 
     private var readers: ReaderAvailability {
         Self.readerAvailability(
-            deviceReadsNFC: DeviceNFC.current, address: printerAddress,
-            plugin: printerService.tagPlugin, isOnline: printerService.connection == .online,
+            deviceReadsNFC: DeviceNFC.current, hasPrinter: printers.hasPrinters,
+            plugin: printers.service.tagPlugin, isOnline: printers.service.connection == .online,
             kind: printerKind)
     }
 
     private var printerKind: PrinterKind { PrinterKind(rawValue: printerKindRaw) ?? .snapmakerU1 }
 
     /// Whether the Printer tab has something to show: the chosen kind is set up.
-    nonisolated static func printerConfigured(kind: PrinterKind, u1Address: String, bamBuddyAddress: String) -> Bool {
+    nonisolated static func printerConfigured(kind: PrinterKind, hasSnapmaker: Bool, bamBuddyAddress: String) -> Bool {
         switch kind {
-        case .snapmakerU1: PrinterService.isConfigured(address: u1Address)
+        case .snapmakerU1: hasSnapmaker
         case .bambuddy: BamBuddyService.isConfigured(address: bamBuddyAddress)
         }
     }
 
     private var isPrinterConfigured: Bool {
-        Self.printerConfigured(kind: printerKind, u1Address: printerAddress, bamBuddyAddress: bamBuddyAddress)
+        Self.printerConfigured(kind: printerKind, hasSnapmaker: printers.hasPrinters, bamBuddyAddress: bamBuddyAddress)
     }
 
     /// Whether the stored backend differs from the one now running.
@@ -328,15 +328,18 @@ struct ContentView: View {
         let savedTab = UserDefaults.standard.object(forKey: AppConfig.lastSelectedTabKey) == nil
             ? nil : AppTab(rawValue: UserDefaults.standard.integer(forKey: AppConfig.lastSelectedTabKey))
         _welcomeCoverGone = State(initialValue: UserDefaults.standard.bool(forKey: AppConfig.hasCompletedWelcomeKey))
+        // The first tab is chosen before any view exists, so the old single
+        // printer is moved into the list here; the registry's own upgrade then
+        // finds nothing left to move.
+        _ = SavedPrinterStore.upgradeLegacy(defaults: .standard, keychain: .live)
+        let hasPrinter = !SavedPrinterStore.load(.standard).isEmpty
         _selectedTab = State(initialValue: Self.startTab(
             uiStartOnSpoolman: shouldStartOnSpoolman, restored: restoredTab, saved: savedTab,
             printerConfigured: Self.printerConfigured(
-                kind: PrinterKind.stored(),
-                u1Address: UserDefaults.standard.string(forKey: AppConfig.printerAddressKey) ?? "",
+                kind: PrinterKind.stored(), hasSnapmaker: hasPrinter,
                 bamBuddyAddress: UserDefaults.standard.string(forKey: AppConfig.bamBuddyURLKey) ?? ""),
             tagsVisible: Self.readerAvailability(
-                deviceReadsNFC: DeviceNFC.current,
-                address: UserDefaults.standard.string(forKey: AppConfig.printerAddressKey) ?? "",
+                deviceReadsNFC: DeviceNFC.current, hasPrinter: hasPrinter,
                 plugin: nil, isOnline: false, kind: PrinterKind.stored()).showsTagsTab
         ))
 
@@ -421,7 +424,7 @@ struct ContentView: View {
                     .reportsTabSafeArea(to: $tabRootInsets)
             }
 
-            // Hidden until a printer is set up (in Settings or the welcome
+            // Hidden until a printer is saved (in Settings or the welcome
             // guide): without one the tab had nothing to show.
             if isPrinterConfigured {
                 Tab("Printer", systemImage: "printer", value: .printer) {
@@ -524,7 +527,8 @@ struct ContentView: View {
         .environmentObject(dataStore)
         .environmentObject(bleScale)
         .environmentObject(emptySpools)
-        .environmentObject(printerService)
+        .environmentObject(printers)
+        .environmentObject(printers.service)
         .environmentObject(changelog)
         .environmentObject(messages)
         .fullScreenCover(isPresented: Binding(
@@ -559,8 +563,9 @@ struct ContentView: View {
             )
             // The environment objects above are applied before this modifier,
             // so they do not reach the cover's content. The printer step reads
-            // `PrinterService`; without it a fresh install traps on launch.
-            .environmentObject(printerService)
+            // `PrinterRegistry`; without it a fresh install traps on launch.
+            .environmentObject(printers)
+            .environmentObject(printers.service)
         }
         .sheet(isPresented: Binding(
             get: { migrationOffer == .shown },
@@ -751,12 +756,16 @@ struct ContentView: View {
         }
         .onAppear {
             // The toolhead readers of every NFCManager reach the printer through this.
-            NFCManager.printerTagGateway = printerService
+            NFCManager.printerTagGateway = printers.service
             // Capture initial snapshot if connection is already valid on launch
             if isConnectionValid {
                 lastValidatedSettings = ConnectionSettingsSnapshot.current()
             }
             reconcileSpoolLink()
+        }
+        // A switch builds a new service; the gateway must follow it.
+        .onChange(of: ObjectIdentifier(printers.service)) {
+            NFCManager.printerTagGateway = printers.service
         }
     }
 }

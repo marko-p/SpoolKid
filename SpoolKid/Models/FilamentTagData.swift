@@ -172,7 +172,7 @@ nonisolated struct FilamentTagData: Codable, Identifiable, Sendable {
             switch self {
             case .emptyMaterial:        return String(localized: "Material type is required.", comment: "Write Tag validation error.")
             case .emptyBrand:           return String(localized: "Brand name is required.", comment: "Write Tag validation error.")
-            case .invalidColorHex:      return String(localized: "Color hex must be a valid 6-character hex code (e.g. FF0000).", comment: "Write Tag validation error. Hex is the color's hexadecimal code.")
+            case .invalidColorHex:      return String(localized: "Color hex must be a valid 6- or 8-character hex code (e.g. FF0000).", comment: "Write Tag validation error. Hex is the color's hexadecimal code.")
             case .nozzleTempInverted:   return String(localized: "Min nozzle temp cannot be higher than max nozzle temp.", comment: "Write Tag validation error.")
             case .bedTempInverted:      return String(localized: "Min bed temp cannot be higher than max bed temp.", comment: "Write Tag validation error.")
             case .nozzleTempOutOfRange: return String(localized: "Nozzle temperatures must be between 0 and 500°C.", comment: "Write Tag validation error. The range is in degrees Celsius.")
@@ -252,9 +252,12 @@ nonisolated struct FilamentTagData: Codable, Identifiable, Sendable {
         colorAlpha.flatMap(FilamentOpacity.stated(alpha:)).map(FilamentOpacity.displayText(alpha:))
     }
 
-    /// Every color the tag carries, primary first.
+    /// Every color the tag carries, primary first. A translucent tag's
+    /// primary carries its alpha as `RRGGBBAA`, the form Spoolman keeps, so a
+    /// filament made or edited from the tag keeps its opacity (issue #30).
     nonisolated var colors: FilamentColors {
-        FilamentColors(hexes: [colorHex] + (additionalColorHexes ?? []), pattern: .coextruded)
+        let primary = FilamentOpacity.hex(rgb: colorHex, alpha: colorAlpha)
+        return FilamentColors(hexes: [primary] + (additionalColorHexes ?? []), pattern: .coextruded)
     }
 
     /// The valid colors of the tag, first `max`, as RGB (six digits: an alpha

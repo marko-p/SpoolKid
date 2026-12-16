@@ -38,15 +38,20 @@ struct BottomBarButton: View {
 
     var body: some View {
         if large {
+            // The button is as wide as its circle, whatever its name: a name
+            // wider than the circle ("Empty Spools") made its column wider,
+            // and the circles sat differently on the Library and Printer
+            // tabs (owner, 2026-12-04). A blank line keeps the name's height;
+            // the name itself is an overlay, so it never sets the width.
             VStack(spacing: 4) {
                 circle
+                nameText(" ").hidden()
+            }
+            .overlay(alignment: .bottom) {
                 // Under the circle, not inside it: glass would wrap it into
-                // the button. Tapping it taps the button.
-                Text(verbatim: title)
-                    .font(.caption)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                // the button. Tapping it taps the button. It may reach a
+                // little past the circle before it shrinks.
+                nameText(title)
                     .foregroundStyle(isEnabled ? .primary : .secondary)
                     // A halo in the background colour keeps the name
                     // readable over the rows scrolling under it, in light
@@ -56,6 +61,7 @@ struct BottomBarButton: View {
                     .contentShape(Rectangle())
                     .onTapGesture(perform: action)
                     .allowsHitTesting(isEnabled)
+                    .padding(.horizontal, -4)
             }
             // One element, the button: `accessibilityHidden` on the name
             // still left it in the tree as a second "Scan Tag".
@@ -68,6 +74,14 @@ struct BottomBarButton: View {
         } else {
             circle
         }
+    }
+
+    private func nameText(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var circle: some View {
@@ -194,6 +208,15 @@ private struct FloatingBottomBarModifier<Bar: View>: ViewModifier {
 nonisolated enum FloatingBottomBarMetrics {
     static let floatingTabBarWidth: CGFloat = 273
     static let standardMargin: CGFloat = 16
+    /// Between the large buttons of the Library, Tags and Printer bars: a
+    /// 24-pt gap, the Printer tab's, which the owner preferred (2026-12-04).
+    /// Glass adds about 12 pt of its own on iOS 26 and none on iOS 27, so 24
+    /// there pushed four buttons off a 390-pt iPhone 17e on 26.5.
+    static var largeButtonSpacing: CGFloat {
+        if #available(iOS 27.0, *) { return 24 }
+        if #available(iOS 26.0, *) { return 12 }
+        return 24
+    }
     /// Above a bottom tab bar the bar keeps the gap the Tags and Library bars
     /// have always had.
     static let aboveBottomTabBarPadding: CGFloat = 16

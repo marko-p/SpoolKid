@@ -112,17 +112,17 @@ struct PrinterSlotTagTests {
 
 struct PrinterKindGatingTests {
     @Test func theTabFollowsTheChosenKind() {
-        #expect(ContentView.printerConfigured(kind: .snapmakerU1, u1Address: "http://10.0.0.5", bamBuddyAddress: ""))
-        #expect(!ContentView.printerConfigured(kind: .snapmakerU1, u1Address: "", bamBuddyAddress: "http://10.0.0.6:8000"))
-        #expect(ContentView.printerConfigured(kind: .bambuddy, u1Address: "", bamBuddyAddress: "http://10.0.0.6:8000"))
-        #expect(!ContentView.printerConfigured(kind: .bambuddy, u1Address: "http://10.0.0.5", bamBuddyAddress: ""))
+        #expect(ContentView.printerConfigured(kind: .snapmakerU1, hasSnapmaker: true, bamBuddyAddress: ""))
+        #expect(!ContentView.printerConfigured(kind: .snapmakerU1, hasSnapmaker: false, bamBuddyAddress: "http://10.0.0.6:8000"))
+        #expect(ContentView.printerConfigured(kind: .bambuddy, hasSnapmaker: false, bamBuddyAddress: "http://10.0.0.6:8000"))
+        #expect(!ContentView.printerConfigured(kind: .bambuddy, hasSnapmaker: true, bamBuddyAddress: ""))
     }
 
     @Test func u1ReadersAreOffWhileBamBuddyIsChosen() {
         let u1 = ContentView.readerAvailability(
-            deviceReadsNFC: false, address: "http://10.0.0.5", plugin: nil, isOnline: false, kind: .snapmakerU1)
+            deviceReadsNFC: false, hasPrinter: true, plugin: nil, isOnline: false, kind: .snapmakerU1)
         let bambu = ContentView.readerAvailability(
-            deviceReadsNFC: false, address: "http://10.0.0.5", plugin: nil, isOnline: false, kind: .bambuddy)
+            deviceReadsNFC: false, hasPrinter: true, plugin: nil, isOnline: false, kind: .bambuddy)
         #expect(u1.printerReadersConfigured)
         #expect(!bambu.printerReadersConfigured)
     }

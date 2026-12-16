@@ -53,14 +53,41 @@ nonisolated struct ToolheadAssignmentWatch: Codable, Equatable, Sendable {
         return result
     }
 
-    static func load(address: String, defaults: UserDefaults) -> ToolheadAssignmentWatch {
-        guard let data = defaults.data(forKey: AppConfig.printerAssignmentWatchKey),
-              let stored = try? JSONDecoder().decode(ToolheadAssignmentWatch.self, from: data),
-              stored.address == address else { return ToolheadAssignmentWatch(address: address) }
+    /// The watch for one saved printer, scoped to its address.
+    static func load(printerID: UUID, address: String, defaults: UserDefaults) -> ToolheadAssignmentWatch {
+        guard let stored = loadAll(defaults)[printerID.uuidString], ServerAddress.identity(of: stored.address) == ServerAddress.identity(of: address) else {
+            return ToolheadAssignmentWatch(address: address)
+        }
         return stored
     }
 
-    func save(to defaults: UserDefaults) {
-        defaults.set(try? JSONEncoder().encode(self), forKey: AppConfig.printerAssignmentWatchKey)
+    /// False when the watches could not be encoded; the stored watches are left as they were.
+    @discardableResult
+    func save(printerID: UUID, to defaults: UserDefaults) -> Bool {
+        var all = Self.loadAll(defaults)
+        all[printerID.uuidString] = self
+        return Self.storeAll(all, in: defaults)
+    }
+
+    /// False when the watches could not be encoded; the stored watches are left as they were.
+    @discardableResult
+    static func remove(printerID: UUID, from defaults: UserDefaults) -> Bool {
+        var all = loadAll(defaults)
+        all[printerID.uuidString] = nil
+        return storeAll(all, in: defaults)
+    }
+
+    private static func storeAll(_ all: [String: ToolheadAssignmentWatch], in defaults: UserDefaults) -> Bool {
+        guard let data = try? JSONEncoder().encode(all) else { return false }
+        defaults.set(data, forKey: AppConfig.printerAssignmentWatchesKey)
+        return true
+    }
+
+    private static func loadAll(_ defaults: UserDefaults) -> [String: ToolheadAssignmentWatch] {
+        guard let data = defaults.data(forKey: AppConfig.printerAssignmentWatchesKey),
+              let all = try? JSONDecoder().decode([String: ToolheadAssignmentWatch].self, from: data) else {
+            return [:]
+        }
+        return all
     }
 }

@@ -10,31 +10,6 @@ import Testing
 import Foundation
 @testable import SpoolKid
 
-@MainActor
-private final class FakeTransport: PrinterTransport {
-    var onNotification: ((String, [Any]) -> Void)?
-    var onClosed: (() -> Void)?
-    var replies: [String: Any] = [:]
-    var failures: [String: Error] = [:]
-    var scripts: [String] = []
-    /// Successive answers to a query, before `replies` takes over.
-    var queryReplies: [[String: Any]] = []
-    /// The `objects` of the last `printer.objects.subscribe`.
-    var subscribedObjects: [String: Any]?
-
-    func call(_ method: String, params: [String: Any]) async throws -> MoonrakerValue {
-        if let failure = failures[method] { throw failure }
-        if method == "printer.objects.subscribe" { subscribedObjects = params["objects"] as? [String: Any] }
-        if method == "printer.objects.query", !queryReplies.isEmpty {
-            return MoonrakerValue(value: queryReplies.removeFirst())
-        }
-        if method == "printer.gcode.script" { scripts.append(params["script"] as? String ?? "") }
-        return MoonrakerValue(value: replies[method] ?? [String: Any]())
-    }
-
-    func close() {}
-}
-
 private func config(types: [String] = ["NONE", "NONE", "NONE", "PETG"], spoolIDs: [Int] = [0, 0, 0, 4], official: [Bool] = [false, false, false, true]) -> [String: Any] {
     [
         "filament_type": types,
@@ -184,7 +159,12 @@ struct ToolheadStateTests {
     @Test func aPrintBlocksWrites() {
         #expect(PrinterActivity.parse(status: ["print_stats": ["state": "printing"], "virtual_sdcard": ["progress": 0.42]]) == .printing(percent: 42))
         #expect(PrinterActivity.parse(status: ["print_stats": ["state": "paused"]]).blocksWrites)
+        #expect(PrinterActivity.parse(status: ["print_stats": ["state": "paused"], "virtual_sdcard": ["progress": 0.42]]) == .paused(percent: 42))
         #expect(!PrinterActivity.parse(status: ["print_stats": ["state": "standby"]]).blocksWrites)
+    }
+
+    @Test func activityPercentRoundsDownLikeTheU1() {
+        #expect(PrinterActivity.parse(status: ["print_stats": ["state": "printing"], "virtual_sdcard": ["progress": 0.0296]]) == .printing(percent: 2))
     }
 }
 
@@ -294,6 +274,12 @@ struct FilamentCorrectionTests {
         #expect(correction.note == nil)
     }
 
+    /// Issue #30: the toolhead's alpha rides on the primary as RRGGBBAA.
+    @Test func aTranslucentTagKeepsItsAlphaOnThePrimary() {
+        let translucent = ToolheadTagData(vendor: "Snapmaker", material: "PETG", subtype: nil, colorHexes: ["F45900", "00FF00"], alpha: 179)
+        #expect(FilamentCorrection.from(tag: translucent, spool: spool(), spools: [spool()]).colorHexes == ["F45900B3", "00FF00"])
+    }
+
     @Test func countsOtherSpoolsOfTheFilament() {
         let spools = [spool(id: 9), spool(id: 10), spool(id: 11)]
         #expect(FilamentCorrection.from(tag: tag, spool: spool(id: 9), spools: spools).note
@@ -377,90 +363,112 @@ struct ToolheadTagDataTests {
 struct ToolheadAssignmentWarningTests {
     private let builtIn = PrinterCapabilities.of(.extendedFirmware, readerMode: .builtIn, hasSpoolman: true)
     private let emptyHead = ToolheadState(index: 0, colorHexes: [], alpha: 255, isLoaded: false, isOfficial: false)
+    private let polarHead = ToolheadState(index: 1, material: "PLA", vendor: "Polar", colorHexes: ["FF0000"], alpha: 255, isLoaded: true, isOfficial: false)
+    private let spoolLinkHead = ToolheadState(index: 3, material: "PETG", colorHexes: ["E1E1E1"], alpha: 255, isLoaded: true, isOfficial: true, spoolID: 4)
 
-    private func lines(_ head: ToolheadState, _ tag: ToolheadAssignmentWarning.SpoolTag) -> [String] {
-        ToolheadAssignmentWarning.lines(toolhead: head, tag: tag, capabilities: builtIn).lines
+    private func line(_ head: ToolheadState, _ tag: ToolheadAssignmentWarning.SpoolTag, otherSpoolman: Bool = false) -> String {
+        ToolheadAssignmentWarning.line(toolhead: head, tag: tag, capabilities: builtIn, otherSpoolman: otherSpoolman).line
     }
 
     @Test func noTagIsKept() {
-        #expect(lines(emptyHead, .none) == ["Kept when you load this spool.", "Unloading clears the toolhead."])
+        #expect(line(emptyHead, .none) == "Kept when you load this spool.")
     }
 
     @Test func aTagThisReaderCannotReadIsKept() {
-        #expect(lines(emptyHead, .scanned(format: .tigerTag, differsAs: nil)).first == "Kept when you load this spool.")
+        #expect(line(emptyHead, .scanned(format: .tigerTag, differsAs: nil)) == "Kept when you load this spool.")
     }
 
     @Test func aReadableMatchingTagSetsIt() {
-        #expect(lines(emptyHead, .scanned(format: .openSpool, differsAs: nil)).first == "Its tag sets this toolhead when you load it.")
+        #expect(line(emptyHead, .scanned(format: .openSpool, differsAs: nil)) == "Its tag sets this toolhead when you load it.")
     }
 
     @Test func aReadableDifferingTagReplacesIt() {
-        #expect(lines(emptyHead, .scanned(format: .openSpool, differsAs: "PLA FF0000")).first
+        #expect(line(emptyHead, .scanned(format: .openSpool, differsAs: "PLA FF0000"))
             == "Its tag will replace this with PLA FF0000 when loaded. Rewrite the tag first?")
     }
 
     @Test func anUnknownReaderAssumesTheTagIsRead() {
         let unknown = PrinterCapabilities.of(.extendedFirmware, readerMode: .unknown, hasSpoolman: true)
-        let result = ToolheadAssignmentWarning.lines(
+        let result = ToolheadAssignmentWarning.line(
             toolhead: emptyHead, tag: .scanned(format: .tigerTag, differsAs: nil), capabilities: unknown
         )
-        #expect(result.lines.first == "Its tag sets this toolhead when you load it.")
+        #expect(result.line == "Its tag sets this toolhead when you load it.")
     }
 
     @Test func aLoadedToolheadSaysSo() {
-        let head = ToolheadState(index: 1, material: "PLA", vendor: "Polar", colorHexes: ["FF0000"], alpha: 255, isLoaded: true, isOfficial: false)
-        #expect(lines(head, .none).first == "T2 holds Polar PLA. Unloading it will clear this.")
+        #expect(line(polarHead, .none) == "T2 holds Polar PLA. Unloading it will clear this.")
     }
 
     @Test func anOfficialToolheadNeedsForce() {
         let head = ToolheadState(index: 0, material: "PLA", vendor: "Snapmaker", colorHexes: ["FF0000"], alpha: 255, isLoaded: true, isOfficial: true)
-        let result = ToolheadAssignmentWarning.lines(toolhead: head, tag: .none, capabilities: builtIn)
+        let result = ToolheadAssignmentWarning.line(toolhead: head, tag: .none, capabilities: builtIn)
         #expect(result.needsForce)
-        #expect(result.lines.first == "Replaces the Snapmaker spool's data.")
+        #expect(result.line == "Replaces the Snapmaker spool's data.")
     }
 
     @Test func aTagSpoolLinkResolvesUsesSpoolmanData() {
-        let readable = ToolheadAssignmentWarning.lines(
+        let readable = ToolheadAssignmentWarning.line(
             toolhead: emptyHead, tag: .scanned(format: .openSpool, differsAs: "PLA FF0000"), capabilities: builtIn, spoolLinkResolves: true
         )
-        #expect(readable.lines.first == "When you load it, the printer reads its tag and uses this spool's Spoolman data.")
-        let picked = ToolheadAssignmentWarning.lines(toolhead: emptyHead, tag: .unknownFormat, capabilities: builtIn, spoolLinkResolves: true)
-        #expect(picked.lines.first == "If the printer can read this spool's tag, it uses this spool's Spoolman data when you load it.")
+        #expect(readable.line == "When you load it, the printer reads its tag and uses this spool's Spoolman data.")
+        let picked = ToolheadAssignmentWarning.line(toolhead: emptyHead, tag: .unknownFormat, capabilities: builtIn, spoolLinkResolves: true)
+        #expect(picked.line == "If the printer can read this spool's tag, it uses this spool's Spoolman data when you load it.")
     }
 
     @Test func aTagTheReaderCannotReadStaysKeptEvenWithSpoolLink() {
-        let result = ToolheadAssignmentWarning.lines(
+        let result = ToolheadAssignmentWarning.line(
             toolhead: emptyHead, tag: .scanned(format: .tigerTag, differsAs: nil), capabilities: builtIn, spoolLinkResolves: true
         )
-        #expect(result.lines.first == "Kept when you load this spool.")
+        #expect(result.line == "Kept when you load this spool.")
     }
 
     @Test func anOpenSpoolTagIsNotCalledSnapmaker() {
         let head = ToolheadState(index: 0, material: "PLA", vendor: "AzureFilm", colorHexes: ["CCBC55"], alpha: 255, isLoaded: true, isOfficial: true, tagUID: "048D1356C92A81")
-        let result = ToolheadAssignmentWarning.lines(toolhead: head, tag: .none, capabilities: builtIn)
+        let result = ToolheadAssignmentWarning.line(toolhead: head, tag: .none, capabilities: builtIn)
         #expect(result.needsForce)
-        #expect(result.lines.first == "Replaces what this toolhead's tag set.")
+        #expect(result.line == "Replaces what this toolhead's tag set.")
     }
 
     @Test func aSpoolLinkToolheadNamesItsSpool() {
-        let head = ToolheadState(index: 3, material: "PETG", colorHexes: ["E1E1E1"], alpha: 255, isLoaded: true, isOfficial: true, spoolID: 4)
-        #expect(lines(head, .none).first == "Replaces Spoolman spool #4 on T4.")
+        #expect(line(spoolLinkHead, .none) == "Replaces Spoolman spool #4 on T4.")
+    }
+
+    // The popup has room for one line: the most important wins (owner, 2026-12-06).
+
+    @Test func aDifferingTagBeatsWhatItReplaces() {
+        #expect(line(polarHead, .scanned(format: .openSpool, differsAs: "PLA FF0000"))
+            == "Its tag will replace this with PLA FF0000 when loaded. Rewrite the tag first?")
+    }
+
+    @Test func whatItReplacesBeatsAnotherSpoolman() {
+        #expect(line(spoolLinkHead, .none, otherSpoolman: true) == "Replaces Spoolman spool #4 on T4.")
+    }
+
+    @Test func anotherSpoolmanBeatsTheLoadLine() {
+        #expect(line(emptyHead, .none, otherSpoolman: true)
+            == "The printer uses a different Spoolman, so it gets the color and material but won't track this spool.")
+    }
+
+    @Test func unloadingIsNeverTheLine() {
+        #expect(line(emptyHead, .none) != "Unloading clears the toolhead.")
     }
 }
 
 @MainActor
 struct PrinterServiceTests {
-    private func service(_ fake: FakeTransport, address: String = "http://10.0.0.5") -> PrinterService {
+    private func service(
+        _ fake: FakeTransport, address: String = "http://10.0.0.5",
+        sleep: @escaping (Duration) async -> Void = { _ in try? await Task.sleep(for: .seconds(3600)) }
+    ) -> PrinterService {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        defaults.set(address, forKey: AppConfig.printerAddressKey)
         fake.replies["printer.info"] = ["software_version": "2.0.0-paxx12-24"]
         fake.replies["printer.objects.list"] = ["objects": ["print_task_config"]]
         fake.replies["server.config"] = ["config": ["spoolman": ["server": "http://192.168.20.33:7912"]]]
         fake.replies["printer.objects.subscribe"] = ["status": ["print_task_config": config()]]
         fake.replies["printer.objects.query"] = ["status": ["print_task_config": config()]]
         return PrinterService(
-            defaults: defaults, makeTransport: { _ in fake },
-            fetchText: { _, _ in "[components]\nrfid: snapmaker" }, readCredentials: { nil }, writeCredentials: { _ in true }, pause: {}
+            printer: .fixture(address: address), defaults: defaults, makeTransport: { _ in fake },
+            fetchText: { _, _ in "[components]\nrfid: snapmaker" }, readCredentials: { nil }, writeCredentials: { _ in true }, pause: {}, sleep: sleep
         )
     }
 
@@ -472,7 +480,19 @@ struct PrinterServiceTests {
         #expect(printer.capabilities?.stack == .extendedFirmware)
         #expect(printer.capabilities?.tagFormatsRead == [.openSpool])
         #expect(printer.spoolmanServer == "http://192.168.20.33:7912")
+        #expect(printer.spoolLinkTagStore == .cardUIDs)
         #expect(printer.toolheads.count == 4)
+    }
+
+    @Test func connectingReadsTheSpoolLinkTagStore() async {
+        let fake = FakeTransport()
+        let printer = service(fake)
+        fake.replies["server.config"] = ["config": [
+            "spoolman": ["server": "http://192.168.20.33:7912"],
+            "spoollink": ["tag_store": "native"]
+        ]]
+        await printer.connect()
+        #expect(printer.spoolLinkTagStore == .spoolmanTags)
     }
 
     private func connectedWithLiveObjects(_ fake: FakeTransport) async -> PrinterService {
@@ -492,6 +512,115 @@ struct PrinterServiceTests {
         #expect(fake.subscribedObjects?["print_task_config"] is NSNull)
         #expect(printer.live.extruders[0]?.temperature == 32)
         #expect(printer.live.activeToolhead == 0)
+    }
+
+    private static let aceObjects = ["print_task_config", "ace2k_units", "ace2k a", "ace2k_u1", "filament_feed left", "filament_feed right"]
+
+    private static func aceLane(insert: Bool) -> [String: Any] {
+        ["insert": insert, "mode": "idle", "tag": ["state": "unknown", "uid": NSNull()], "error": NSNull()]
+    }
+
+    private static func aceDryer(_ state: String) -> [String: Any] {
+        ["state": state, "target": NSNull(), "remaining": NSNull(), "duration": NSNull(), "fault": NSNull(),
+         "mode": "print", "humidity_allowed": false, "profile": ["temp": 45, "minutes": 360]]
+    }
+
+    private static func feedChannel(_ action: String) -> [String: Any] {
+        ["channel_action_state": action, "channel_error": NSNull(), "filament_detected": true]
+    }
+
+    private func connectedToAce(_ fake: FakeTransport) async -> PrinterService {
+        let printer = service(fake)
+        fake.replies["printer.objects.list"] = ["objects": Self.aceObjects]
+        fake.replies["printer.objects.subscribe"] = ["status": [
+            "print_task_config": config(),
+            "ace2k_units": ["units": ["ace2k a"]],
+            "ace2k a": ["chamber": 25.8, "humidity": 16.8, "env_valid": true, "link_proven": true,
+                        "dryer": Self.aceDryer("idle"), "lanes": (0..<4).map { Self.aceLane(insert: $0 == 0) }],
+            "filament_feed left": ["extruder0": Self.feedChannel("load_finish")],
+        ]]
+        await printer.connect()
+        return printer
+    }
+
+    @Test func connectingSubscribesToTheACEAndTheFeeders() async {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        for key in ["print_task_config", "ace2k_units", "ace2k a", "ace2k_u1", "filament_feed left", "filament_feed right"] {
+            #expect(fake.subscribedObjects?[key] is NSNull)
+        }
+        #expect(printer.ace.units.count == 1)
+    }
+
+    @Test func aPrinterWithoutAnACEHasNoUnits() async {
+        let fake = FakeTransport()
+        let printer = service(fake)
+        await printer.connect()
+        #expect(printer.ace.units.isEmpty)
+        #expect(fake.subscribedObjects?["ace2k_units"] == nil)
+    }
+
+    @Test func aDryerUpdateReachesAce() async {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        let bays = printer.ace.units[0].bays
+        fake.onNotification?("notify_status_update", [["ace2k a": ["dryer": Self.aceDryer("heating")]], 1.0])
+        #expect(printer.ace.units[0].dryer.state == .heating)
+        #expect(printer.ace.units[0].bays == bays)
+    }
+
+    @Test func aFeedUpdateReachesFeed() async {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        fake.onNotification?("notify_status_update", [["filament_feed right": ["extruder3": Self.feedChannel("unload_doing")]], 1.0])
+        #expect(printer.feed[3]?.phase == .unloading)
+    }
+
+    @Test func consoleLinesAreKept() async {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        fake.onNotification?("notify_gcode_response", ["// ace2k_u1: lane 4: the filament does not move"])
+        #expect(printer.console.last?.text == "ace2k_u1: lane 4: the filament does not move")
+        fake.onNotification?("notify_gcode_response", ["!! extruder[3]: state: load_feeding, error: distance"])
+        #expect(printer.console.last?.text == "extruder[3]: state: load_feeding, error: distance")
+        fake.onNotification?("notify_gcode_response", ["B:25.4 /0.0 C:25.7 /0.0 T0:27.1 /0.0"])
+        #expect(printer.console.count == 2)
+        for index in 0..<60 { fake.onNotification?("notify_gcode_response", ["// line \(index)"]) }
+        #expect(printer.console.count == 50)
+        #expect(printer.console.last?.text == "line 59")
+    }
+
+    @Test func latestConsoleLineTakesTheNewestMatchSinceThen() async {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        fake.onNotification?("notify_gcode_response", ["// lane 1: old"])
+        fake.onNotification?("notify_gcode_response", ["// lane 1: new"])
+        fake.onNotification?("notify_gcode_response", ["// other"])
+        #expect(printer.latestConsoleLine(matching: { $0.hasPrefix("lane") }, since: .distantPast) == "lane 1: new")
+        #expect(printer.latestConsoleLine(matching: { $0.hasPrefix("lane") }, since: .distantFuture) == nil)
+        #expect(printer.latestConsoleLine(matching: { $0 == "nope" }, since: .distantPast) == nil)
+    }
+
+    @Test func consoleLinesDoNotSurviveAReconnect() async {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        fake.onNotification?("notify_gcode_response", ["// lane 1: before"])
+        fake.onClosed?()
+        #expect(printer.console.isEmpty)
+        await printer.connect()
+        #expect(printer.latestConsoleLine(matching: { _ in true }, since: .distantPast) == nil)
+        fake.onNotification?("notify_gcode_response", ["// lane 1: after"])
+        printer.disconnect()
+        #expect(printer.console.isEmpty)
+    }
+
+    @Test func losingTheConnectionClearsAceAndFeed() async {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        #expect(!printer.ace.units.isEmpty)
+        fake.onClosed?()
+        #expect(printer.ace.units.isEmpty)
+        #expect(printer.feed.isEmpty)
     }
 
     @Test func aTemperatureUpdateReachesLive() async {
@@ -668,6 +797,435 @@ struct PrinterServiceTests {
         #expect(!PrinterService.sharesSpoolman(printerServer: nil, connectionTarget: target))
         #expect(!PrinterService.sharesSpoolman(printerServer: "http://192.168.20.33:7912", connectionTarget: "local"))
     }
+
+    // MARK: - ACE and feed actions
+
+    private func connectedToU1(
+        _ fake: FakeTransport, sleep: @escaping (Duration) async -> Void = { _ in try? await Task.sleep(for: .seconds(3600)) }
+    ) async -> PrinterService {
+        let printer = service(fake, sleep: sleep)
+        fake.replies["printer.objects.list"] = ["objects": Self.aceObjects + ["print_stats"]]
+        fake.replies["printer.objects.subscribe"] = ["status": [
+            "print_task_config": config(),
+            "ace2k_units": ["units": ["ace2k a"]],
+            "ace2k a": ["chamber": 25.8, "humidity": 16.8, "env_valid": true, "link_proven": true,
+                        "dryer": Self.aceDryer("idle"), "lanes": (0..<4).map { Self.aceLane(insert: $0 == 3) }],
+            "filament_feed right": ["extruder3": Self.feedChannel("load_finish")],
+        ]]
+        await printer.connect()
+        return printer
+    }
+
+    private func push(_ fake: FakeTransport, _ update: [String: Any]) {
+        fake.onNotification?("notify_status_update", [update])
+    }
+
+    private func pushFeed(_ fake: FakeTransport, _ action: String, error: Any = NSNull()) {
+        push(fake, ["filament_feed right": ["extruder3": [
+            "channel_action_state": action, "channel_error": error, "filament_detected": true]]])
+    }
+
+    /// Lets a started action reach its send.
+    private func waitForScripts(_ fake: FakeTransport, _ count: Int) async {
+        for _ in 0..<200 where fake.scripts.count < count { await Task.yield() }
+    }
+
+    @Test func aLoadIsDoneOnlyAfterItFinishes() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let load = Task { await printer.load(toolhead: 3) }
+        await waitForScripts(fake, 1)
+        #expect(fake.scripts.last == "AUTO_FEEDING EXTRUDER=3 LOAD=1")
+        #expect(printer.runningFeed == [3])
+        pushFeed(fake, "load_finish")
+        await Task.yield()
+        #expect(printer.runningFeed == [3])
+        pushFeed(fake, "load_feeding")
+        pushFeed(fake, "load_finish")
+        #expect(await load.value == .done)
+        #expect(printer.runningFeed.isEmpty)
+    }
+
+    /// Waits out a long sleep (the action timeout) but returns at once from a short one (a grace).
+    private static let graceSleep: (Duration) async -> Void = { duration in
+        if duration < .seconds(1) { await Task.yield() } else { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
+    @Test func aFailedLoadCarriesTheConsoleReason() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake, sleep: Self.graceSleep)
+        let load = Task { await printer.load(toolhead: 3) }
+        await waitForScripts(fake, 1)
+        fake.onNotification?("notify_gcode_response", ["!! extruder[3]: state: load_feeding, error: general!raw msg:ace2k_u1: lane 4: no material set — set it with Edit spool: its load refused"])
+        pushFeed(fake, "load_fail", error: "general")
+        let outcome = await load.value
+        guard case .failed(let reason) = outcome else { Issue.record("expected failed, got \(outcome)"); return }
+        #expect(reason.contains("no material set"))
+        #expect(printer.runningFeed.isEmpty)
+    }
+
+    @Test func aFailedLoadWithoutAConsoleLineCarriesTheCode() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake, sleep: Self.graceSleep)
+        let load = Task { await printer.load(toolhead: 3) }
+        await waitForScripts(fake, 1)
+        pushFeed(fake, "load_fail", error: "general")
+        #expect(await load.value == .failed("general"))
+    }
+
+    @Test func aFailedLoadReportsTheNewestLineForItsOwnToolhead() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake, sleep: Self.graceSleep)
+        let load = Task { await printer.load(toolhead: 3) }
+        await waitForScripts(fake, 1)
+        fake.onNotification?("notify_gcode_response", ["!! extruder[3]: state: load_feeding, error: general!raw msg:ace2k_u1: lane 4: no material set"])
+        fake.onNotification?("notify_gcode_response", ["// ace2k_u1: head 1: the push of 1 stopped blocked after 1 mm"])
+        fake.onNotification?("notify_gcode_response", ["!! extruder[0]: state: load_feeding, error: distance"])
+        pushFeed(fake, "load_fail", error: "general")
+        guard case .failed(let reason) = await load.value else { Issue.record("expected failed"); return }
+        #expect(reason.contains("no material set"))
+    }
+
+    @Test func aFailedLoadWaitsForTheConsoleLineThatArrivesJustAfter() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake, sleep: { duration in
+            if duration < .seconds(1) {
+                fake.onNotification?("notify_gcode_response", ["// ace2k_u1: head 4: the push of 4 stopped blocked after 1 mm"])
+            } else {
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        })
+        let load = Task { await printer.load(toolhead: 3) }
+        await waitForScripts(fake, 1)
+        pushFeed(fake, "load_fail", error: "distance")
+        guard case .failed(let reason) = await load.value else { Issue.record("expected failed"); return }
+        #expect(reason.contains("stopped blocked after 1 mm"))
+    }
+
+    @Test func consoleLinesAreMatchedToTheirToolheadAndLanes() {
+        func matches(_ text: String, toolhead: Int = 3, lanes: [Int] = [4]) -> Bool {
+            PrinterService.consoleLine(text, concerns: toolhead, lanes: lanes)
+        }
+        #expect(matches("extruder[3]: state: load_feeding, error: distance!raw msg:ace2k_u1: lane 4 push to e3: distance"))
+        #expect(matches("ace2k_u1: head 4: the push of 4 stopped blocked after 1 mm"))
+        #expect(matches("ace2k_u1: lane 4: no material set"))
+        #expect(matches("ace2k: lane 4 snag (feeding) — the tip caught"))
+        #expect(!matches("extruder[0]: state: load_feeding, error: distance"))
+        #expect(!matches("ace2k_u1: head 1: the push of 1 stopped blocked"))
+        #expect(!matches("ace2k_u1: lane 1: no material set"))
+        #expect(!matches("ace2k_u1: lane 14: no material set"))
+        #expect(!matches("ace2k_u1: head 41: x"))
+        #expect(!matches("lane 4: not from ace2k"))
+        #expect(!matches("ace2k_u1: lane 4: no material set", lanes: []))
+    }
+
+    @Test func aRefusedCommandFails() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        fake.failures["printer.gcode.script"] = MoonrakerError.rejected("ace2k: dryer start refused: busy")
+        let unit = printer.ace.units[0]
+        #expect(await printer.startDrying(unit, tempC: 45, minutes: 360) == .failed("ace2k: dryer start refused: busy"))
+        #expect(printer.dryerBusy.isEmpty)
+    }
+
+    @Test func aSecondFeedOnTheSameToolheadIsRefused() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let load = Task { await printer.load(toolhead: 3) }
+        await waitForScripts(fake, 1)
+        let sent = fake.scripts.count
+        guard case .failed = await printer.unload(toolhead: 3) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.count == sent)
+        #expect(printer.runningFeed == [3])
+        load.cancel()
+        pushFeed(fake, "load_feeding")
+        pushFeed(fake, "load_finish")
+        _ = await load.value
+    }
+
+    @Test func feedActionsAreRefusedWhilePrinting() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        push(fake, ["print_stats": ["state": "printing"]])
+        #expect(await printer.load(toolhead: 3) == .failed(String(localized: "The printer is busy with a print.", comment: "Printer error: a toolhead can't be changed while a print runs.")))
+        #expect(fake.scripts.isEmpty)
+        let bay = printer.ace.units[0].bays[3]
+        guard case .failed = await printer.eject(bay, of: printer.ace.units[0]) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.isEmpty)
+
+        let drying = Task { await printer.startDrying(printer.ace.units[0], tempC: 45, minutes: 360) }
+        await waitForScripts(fake, 1)
+        #expect(fake.scripts.count == 1)
+        push(fake, ["ace2k a": ["dryer": Self.aceDryer("starting")]])
+        #expect(await drying.value == .done)
+    }
+
+    @Test func aDroppedConnectionLeavesTheFeedNotConfirmed() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unload = Task { await printer.unload(toolhead: 3) }
+        await waitForScripts(fake, 1)
+        fake.onClosed?()
+        let outcome = await unload.value
+        #expect(outcome == .notConfirmed(String(localized: "Lost the connection to the printer.", comment: "Printer tab error: the connection to the printer dropped.")))
+        #expect(printer.runningFeed.isEmpty)
+    }
+
+    @Test func ejectIsDoneWhenTheBayEmpties() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let eject = Task { await printer.eject(unit.bays[3], of: unit) }
+        await waitForScripts(fake, 1)
+        #expect(fake.scripts.last == "ACEK_EJECT UNIT=a LANE=4 WAIT=0")
+        var lanes = (0..<4).map { Self.aceLane(insert: $0 == 3) }
+        lanes[3] = Self.aceLane(insert: false)
+        push(fake, ["ace2k a": ["lanes": lanes]])
+        #expect(await eject.value == .done)
+    }
+
+    @Test func aDroppedLinkIsNotAnEject() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        var settled = false
+        let eject = Task {
+            let outcome = await printer.eject(unit.bays[3], of: unit)
+            settled = true
+            return outcome
+        }
+        await waitForScripts(fake, 1)
+        push(fake, ["ace2k a": ["link_proven": false, "lanes": (0..<4).map { _ in Self.aceLane(insert: false) }]])
+        for _ in 0..<20 { await Task.yield() }
+        #expect(!settled)
+        push(fake, ["ace2k a": ["link_proven": true]])
+        #expect(await eject.value == .done)
+    }
+
+    @Test func aDroppedLinkIsNotADryerChange() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let start = Task { await printer.startDrying(unit, tempC: 45, minutes: 360) }
+        await waitForScripts(fake, 1)
+        push(fake, ["ace2k a": ["link_proven": false, "dryer": Self.aceDryer("starting")]])
+        await Task.yield()
+        #expect(printer.dryerBusy == ["ace2k a"])
+        push(fake, ["ace2k a": ["link_proven": true]])
+        #expect(await start.value == .done)
+    }
+
+    @Test func anEjectInFlightIsNotAFeedAndASecondTapIsRefused() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let eject = Task { await printer.eject(unit.bays[3], of: unit) }
+        await waitForScripts(fake, 1)
+        #expect(printer.runningFeed.isEmpty)
+        #expect(printer.ejecting.count == 1)
+        guard case .failed = await printer.eject(unit.bays[3], of: unit) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.count == 1)
+        push(fake, ["ace2k a": ["lanes": (0..<4).map { _ in Self.aceLane(insert: false) }]])
+        #expect(await eject.value == .done)
+        #expect(printer.ejecting.isEmpty)
+    }
+
+    @Test func ejectNotSeenEmptyIsNotConfirmed() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake, sleep: { _ in })
+        let unit = printer.ace.units[0]
+        guard case .notConfirmed = await printer.eject(unit.bays[3], of: unit) else { Issue.record("expected notConfirmed"); return }
+    }
+
+    @Test func stoppingALaneIsDoneOnceAccepted() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        #expect(await printer.stopLane(unit.bays[3], of: unit) == .done)
+        #expect(fake.scripts.last == "ACEK_STOP UNIT=a LANE=4")
+        fake.failures["printer.gcode.script"] = MoonrakerError.rejected("no")
+        #expect(await printer.stopLane(unit.bays[3], of: unit) == .failed("no"))
+    }
+
+    @Test func aStopEndsAnEjectInFlightAsStopped() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let eject = Task { await printer.eject(unit.bays[3], of: unit) }
+        await waitForScripts(fake, 1)
+        #expect(await printer.stopLane(unit.bays[3], of: unit) == .done)
+        #expect(await eject.value == .stopped)
+        #expect(printer.ejecting.isEmpty)
+    }
+
+    @Test func aStopOnAnotherBayLeavesTheEjectRunning() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let eject = Task { await printer.eject(unit.bays[3], of: unit) }
+        await waitForScripts(fake, 1)
+        #expect(await printer.stopLane(unit.bays[0], of: unit) == .done)
+        #expect(printer.ejecting.count == 1)
+        push(fake, ["ace2k a": ["lanes": (0..<4).map { _ in Self.aceLane(insert: false) }]])
+        #expect(await eject.value == .done)
+    }
+
+    @Test func ejectFromTheBayInALoadedToolheadIsRefusedWithNothingSent() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let heads: [[[String: Any]]] = [[], [], [], [["unit": "a", "lane": 4]]]
+        push(fake, [
+            "ace2k_u1": ["heads": heads],
+            "filament_feed right": ["extruder3": ["channel_state": "load_finish", "channel_action_state": "load_finish"]],
+        ])
+        let unit = printer.ace.units[0]
+        #expect(unit.bays[3].toolhead == 3)
+        guard case .failed = await printer.eject(unit.bays[3], of: unit) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.isEmpty)
+        #expect(printer.ejecting.isEmpty)
+    }
+
+    @Test func dryingIsDoneWhenTheStateChanges() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let start = Task { await printer.startDrying(unit, tempC: 45, minutes: 360) }
+        await waitForScripts(fake, 1)
+        #expect(printer.dryerBusy == ["ace2k a"])
+        push(fake, ["ace2k a": ["dryer": Self.aceDryer("starting")]])
+        #expect(await start.value == .done)
+        #expect(printer.dryerBusy.isEmpty)
+    }
+
+    @Test func dryingWithoutAChangeIsNotConfirmed() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake, sleep: { _ in })
+        let unit = printer.ace.units[0]
+        guard case .notConfirmed = await printer.startDrying(unit, tempC: 45, minutes: 360) else { Issue.record("expected notConfirmed"); return }
+        #expect(printer.dryerBusy.isEmpty)
+    }
+
+    /// Field case 2026-12-04: bed leveling at a print's start held Klipper's
+    /// queue for 3.5 min; the dryer command ran only after it. Until the
+    /// printer runs it, the change waits and no second one is sent.
+    @Test func aDryerChangeWaitsWhileThePrinterHoldsItsQueue() async {
+        let fake = FakeTransport()
+        fake.holdsScripts = true
+        let printer = await connectedToU1(fake, sleep: { _ in })
+        let unit = printer.ace.units[0]
+        let start = Task { await printer.startDrying(unit, tempC: 60, minutes: 360) }
+        await waitForScripts(fake, 1)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(printer.dryerBusy == ["ace2k a"])
+        #expect(printer.dryerQueued == ["ace2k a"])
+        guard case .failed = await printer.startDrying(unit, tempC: 60, minutes: 360) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.count == 1)
+        // The printer runs it and the unit reports the change with the reply
+        // (the clock here is instant, so the limit would end it right after).
+        fake.releaseScripts()
+        push(fake, ["ace2k a": ["dryer": Self.aceDryer("starting")]])
+        #expect(await start.value == .done)
+        #expect(printer.dryerBusy.isEmpty)
+        #expect(printer.dryerQueued.isEmpty)
+    }
+
+    @Test func aDryerChangeTheQueueRanIsNotConfirmedWithoutAChange() async {
+        let fake = FakeTransport()
+        fake.holdsScripts = true
+        let printer = await connectedToU1(fake, sleep: { _ in })
+        let unit = printer.ace.units[0]
+        let stop = Task { await printer.stopDrying(unit) }
+        await waitForScripts(fake, 1)
+        fake.releaseScripts()
+        guard case .notConfirmed = await stop.value else { Issue.record("expected notConfirmed"); return }
+        #expect(printer.dryerBusy.isEmpty)
+        #expect(printer.dryerQueued.isEmpty)
+    }
+
+    @Test func aDroppedConnectionEndsAQueuedDryerChange() async {
+        let fake = FakeTransport()
+        fake.holdsScripts = true
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let start = Task { await printer.startDrying(unit, tempC: 60, minutes: 360) }
+        await waitForScripts(fake, 1)
+        fake.onClosed?()
+        guard case .notConfirmed = await start.value else { Issue.record("expected notConfirmed"); return }
+        #expect(printer.dryerBusy.isEmpty)
+        #expect(printer.dryerQueued.isEmpty)
+        fake.releaseScripts()
+    }
+
+    @Test func ejectOfAnEmptyBayFailsWithNothingSent() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        guard case .failed = await printer.eject(unit.bays[0], of: unit) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.isEmpty)
+        #expect(printer.runningFeed.isEmpty)
+    }
+
+    @Test func aLoadWhileAlreadyLoadingIsRefusedWithNothingSent() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        pushFeed(fake, "load_feeding")
+        guard case .failed = await printer.load(toolhead: 3) else { Issue.record("expected failed"); return }
+        guard case .failed = await printer.unload(toolhead: 3) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.isEmpty)
+    }
+
+    @Test func aDryerActionForAMissingUnitFailsWithNothingSent() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        fake.onClosed?()
+        guard case .failed = await printer.stopDrying(unit) else { Issue.record("expected failed"); return }
+        #expect(fake.scripts.isEmpty)
+        #expect(printer.dryerBusy.isEmpty)
+    }
+
+    @Test func stoppingStaysPendingThroughStartingAndHeating() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let stop = Task { await printer.stopDrying(unit) }
+        await waitForScripts(fake, 1)
+        push(fake, ["ace2k a": ["dryer": Self.aceDryer("starting")]])
+        push(fake, ["ace2k a": ["dryer": Self.aceDryer("heating")]])
+        await Task.yield()
+        #expect(printer.dryerBusy == ["ace2k a"])
+        push(fake, ["ace2k a": ["dryer": Self.aceDryer("cooldown")]])
+        #expect(await stop.value == .done)
+    }
+
+    @Test func aDryerModeIsNotDoneByAnotherMode() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let change = Task { await printer.setDryerMode(unit, .humidity) }
+        await waitForScripts(fake, 1)
+        var dryer = Self.aceDryer("idle")
+        dryer["mode"] = "manual"
+        push(fake, ["ace2k a": ["dryer": dryer]])
+        await Task.yield()
+        #expect(printer.dryerBusy == ["ace2k a"])
+        dryer["mode"] = "humidity"
+        push(fake, ["ace2k a": ["dryer": dryer]])
+        #expect(await change.value == .done)
+    }
+
+    @Test func aDryerModeIsDoneWhenTheModeChanges() async {
+        let fake = FakeTransport()
+        let printer = await connectedToU1(fake)
+        let unit = printer.ace.units[0]
+        let change = Task { await printer.setDryerMode(unit, .manual) }
+        await waitForScripts(fake, 1)
+        #expect(fake.scripts.last == "ACEK_DRY_MODE UNIT=a MODE=manual")
+        var dryer = Self.aceDryer("idle")
+        dryer["mode"] = "manual"
+        push(fake, ["ace2k a": ["dryer": dryer]])
+        #expect(await change.value == .done)
+    }
 }
 
 @MainActor
@@ -698,18 +1256,10 @@ struct ToolheadAssignmentWatchTests {
         #expect(ToolheadAssignmentWatch.note(for: sent, state: state(colors: ["FF0000"])) == .changedOnPrinter)
     }
 
-    @Test func anotherPrintersWatchIsNotLoaded() {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        ToolheadAssignmentWatch(address: "http://a", assignments: [0: sent]).save(to: defaults)
-        #expect(ToolheadAssignmentWatch.load(address: "http://a", defaults: defaults).assignments[0] == sent)
-        #expect(ToolheadAssignmentWatch.load(address: "http://b", defaults: defaults).assignments.isEmpty)
-    }
-
-    private func connected(_ fake: FakeTransport, defaults: UserDefaults) async -> PrinterService {
-        defaults.set("http://10.0.0.5", forKey: AppConfig.printerAddressKey)
+    private func connected(_ fake: FakeTransport, defaults: UserDefaults, saved: SavedPrinter = .fixture(address: "http://10.0.0.5")) async -> PrinterService {
         fake.replies["printer.info"] = ["software_version": "2.0.0-paxx12-24"]
         fake.replies["printer.objects.subscribe"] = ["status": ["print_task_config": config()]]
-        let printer = PrinterService(defaults: defaults, makeTransport: { _ in fake }, fetchText: { _, _ in nil }, readCredentials: { nil }, writeCredentials: { _ in true }, pause: {})
+        let printer = PrinterService(printer: saved, defaults: defaults, makeTransport: { _ in fake }, fetchText: { _, _ in nil }, readCredentials: { nil }, writeCredentials: { _ in true }, pause: {})
         await printer.connect()
         return printer
     }
@@ -737,16 +1287,18 @@ struct ToolheadAssignmentWatchTests {
 
     @Test func aNoteSurvivesARestart() async {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        ToolheadAssignmentWatch(address: "http://10.0.0.5", assignments: [0: sent]).save(to: defaults)
-        let printer = await connected(FakeTransport(), defaults: defaults)
+        let saved = SavedPrinter.fixture(address: "http://10.0.0.5")
+        ToolheadAssignmentWatch(address: "http://10.0.0.5", assignments: [0: sent]).save(printerID: saved.id, to: defaults)
+        let printer = await connected(FakeTransport(), defaults: defaults, saved: saved)
         #expect(printer.notes[0] == .clearedWhenUnloaded)
     }
 
     @Test func theUsersOwnClearLeavesNoNote() async {
         let fake = FakeTransport()
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        ToolheadAssignmentWatch(address: "http://10.0.0.5", assignments: [3: sent]).save(to: defaults)
-        let printer = await connected(fake, defaults: defaults)
+        let saved = SavedPrinter.fixture(address: "http://10.0.0.5")
+        ToolheadAssignmentWatch(address: "http://10.0.0.5", assignments: [3: sent]).save(printerID: saved.id, to: defaults)
+        let printer = await connected(fake, defaults: defaults, saved: saved)
         fake.replies["printer.objects.query"] = ["status": ["print_task_config": config(types: ["NONE", "NONE", "NONE", "NONE"])]]
         #expect(await printer.clear(toolhead: 3) == .confirmed)
         #expect(printer.notes.isEmpty)
@@ -799,9 +1351,8 @@ struct PrinterSignInTests {
 
     private func service(_ fake: AuthFake, _ box: CredentialBox) -> PrinterService {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        defaults.set(address, forKey: AppConfig.printerAddressKey)
         return PrinterService(
-            defaults: defaults, makeTransport: { _ in fake }, fetchText: { _, _ in nil },
+            printer: .fixture(address: address), defaults: defaults, makeTransport: { _ in fake }, fetchText: { _, _ in nil },
             readCredentials: { box.json }, writeCredentials: { box.json = $0; return true }, pause: {}
         )
     }
@@ -909,11 +1460,27 @@ struct AppTabRestoreTests {
         #expect(ContentView.startTab(uiStartOnSpoolman: false, restored: nil, saved: .tags, printerConfigured: false, tagsVisible: true) == .tags)
     }
 
-    @Test func aPrinterIsConfiguredOnceItHasAUsableAddress() {
-        #expect(!PrinterService.isConfigured(address: ""))
-        #expect(!PrinterService.isConfigured(address: "   "))
-        #expect(PrinterService.isConfigured(address: "192.168.20.70"))
-        #expect(PrinterService.isConfigured(address: "http://u1.local:7125"))
+    @Test func readerAvailabilityNeedsASavedPrinter() {
+        let none = ContentView.readerAvailability(
+            deviceReadsNFC: false, hasPrinter: false, plugin: .ready(version: "1"), isOnline: true)
+        #expect(!none.printerReadersConfigured)
+        #expect(!none.printerReadersUsable)
+        let saved = ContentView.readerAvailability(
+            deviceReadsNFC: false, hasPrinter: true, plugin: .ready(version: "1"), isOnline: true)
+        #expect(saved.printerReadersConfigured)
+        #expect(saved.printerReadersUsable)
+    }
+
+    @Test func aSavedPrinterIsConfiguredButNotUsableUntilReadyAndOnline() {
+        let offline = ContentView.readerAvailability(
+            deviceReadsNFC: false, hasPrinter: true, plugin: .ready(version: "1"), isOnline: false)
+        #expect(offline.printerReadersConfigured && !offline.printerReadersUsable)
+        let missing = ContentView.readerAvailability(
+            deviceReadsNFC: false, hasPrinter: true, plugin: .notInstalled, isOnline: true)
+        #expect(missing.printerReadersConfigured && !missing.printerReadersUsable)
+        let launch = ContentView.readerAvailability(
+            deviceReadsNFC: false, hasPrinter: true, plugin: nil, isOnline: false)
+        #expect(launch.printerReadersConfigured && !launch.printerReadersUsable)
     }
 }
 
@@ -944,13 +1511,12 @@ struct FilaManComponentTests {
     private func service(status: Int?, posted: @escaping (URL) -> Void = { _ in }) -> PrinterService {
         let fake = FakeTransport()
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        defaults.set("http://10.0.0.5", forKey: AppConfig.printerAddressKey)
         fake.replies["printer.info"] = ["software_version": "2.0.0-paxx12-24"]
         fake.replies["printer.objects.list"] = ["objects": ["print_task_config"]]
         fake.replies["server.config"] = ["config": ["filaman": ["server": "http://192.168.20.40:8000", "api_key": "secret"]]]
         fake.replies["printer.objects.subscribe"] = ["status": ["print_task_config": config()]]
         return PrinterService(
-            defaults: defaults, makeTransport: { _ in fake }, fetchText: { _, _ in nil },
+            printer: .fixture(address: "http://10.0.0.5"), defaults: defaults, makeTransport: { _ in fake }, fetchText: { _, _ in nil },
             post: { url, _ in posted(url); return status },
             readCredentials: { nil }, writeCredentials: { _ in true }, pause: {}
         )
@@ -1105,5 +1671,319 @@ struct FilaManComponentTests {
         let toolhead = ToolheadState(index: 0, colorHexes: [], alpha: 255, isLoaded: true, isOfficial: true, tagUID: "0A1B2C3D")
         let actions = ToolheadTagActions.available(connection: .online, plugin: ready, toolhead: toolhead, hasLibrarySpool: true, isPrinterBusy: true)
         #expect(actions.write == .disabled(reason: TagReaderOption.busyNote))
+    }
+}
+
+// MARK: - Batch Load and Unload
+
+/// The batch runs as the U1 screen ran it on 2026-12-02
+/// (.planning/2026-12-02-batch-feed/u1-batch-protocol.md).
+extension PrinterServiceTests {
+    private static let start = "AUTO_FEEDING_BATCH ACTION=START"
+    private static let stop = "AUTO_FEEDING_BATCH ACTION=STOP"
+
+    /// Short waits (the wait to see whether the printer starts a step itself,
+    /// the console grace) end at once; timeouts never do.
+    private static let batchSleep: (Duration) async -> Void = { duration in
+        if duration <= .seconds(1) { await Task.yield() } else { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
+    /// A U1 with all four feed channels: 0 and 2 waiting at the feeder, 1 and 3 loaded.
+    private func connectedForBatch(
+        _ fake: FakeTransport, sleep: @escaping (Duration) async -> Void = PrinterServiceTests.batchSleep
+    ) async -> PrinterService {
+        let printer = service(fake, sleep: sleep)
+        fake.replies["printer.objects.list"] = ["objects": Self.aceObjects + ["print_stats"]]
+        fake.replies["printer.objects.subscribe"] = ["status": [
+            "print_task_config": config(),
+            "filament_feed left": ["extruder0": Self.feedChannel("unload_finish"), "extruder1": Self.feedChannel("load_finish")],
+            "filament_feed right": ["extruder2": Self.feedChannel("unload_finish"), "extruder3": Self.feedChannel("load_finish")],
+        ]]
+        await printer.connect()
+        return printer
+    }
+
+    private func pushChannel(_ fake: FakeTransport, _ toolhead: Int, _ action: String, error: Any = NSNull()) {
+        let object = toolhead < 2 ? "filament_feed left" : "filament_feed right"
+        let channel: [String: Any] = ["channel_action_state": action, "channel_error": error, "filament_detected": true]
+        let update: [String: Any] = [object: ["extruder\(toolhead)": channel]]
+        fake.onNotification?("notify_status_update", [update])
+    }
+
+    /// Lets the batch reach its next send.
+    /// Real time, not yields: a later step waits out the printer-starts check
+    /// first, which a busy parallel run can delay past any yield count.
+    private func waitForBatchScripts(_ fake: FakeTransport, _ count: Int) async {
+        for _ in 0..<500 where fake.scripts.count < count { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    private func load(_ fake: FakeTransport, _ toolhead: Int) {
+        for action in ["load_picking", "load_feeding", "load_heating", "load_extruding", "load_flushing", "load_finish"] {
+            pushChannel(fake, toolhead, action)
+        }
+    }
+
+    @Test func aBatchLoadWalksEveryChosenToolhead() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.load, toolheads: [2, 0]) }
+        await waitForBatchScripts(fake, 2)
+        #expect(fake.scripts == [Self.start, "AUTO_FEEDING_BATCH ACTION=DOING EXTRUDER=0 NEXT_EXTRUDER=2 LOAD=1"])
+        #expect(printer.batch?.current == 0)
+        #expect(printer.runningFeed == [0, 2])
+        load(fake, 0)
+        await waitForBatchScripts(fake, 3)
+        #expect(fake.scripts.last == "AUTO_FEEDING_BATCH ACTION=DOING EXTRUDER=2 LOAD=1")
+        #expect(printer.batch?.finished == [0])
+        load(fake, 2)
+        #expect(await batch.value == .done)
+        #expect(fake.scripts.last == Self.stop)
+        #expect(fake.scripts.count == 4)
+        #expect(printer.batch?.outcome == .done)
+        #expect(printer.runningFeed.isEmpty)
+        printer.dismissBatch()
+        #expect(printer.batch == nil)
+    }
+
+    @Test func isBusyOnlyWhileABatchRuns() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        #expect(!printer.isBusy)
+        let batch = Task { await printer.runBatch(.load, toolheads: [0]) }
+        await waitForBatchScripts(fake, 2)
+        #expect(printer.isBusy)
+        load(fake, 0)
+        #expect(await batch.value == .done)
+        #expect(!printer.isBusy)
+    }
+
+    @Test func aBatchUnloadSendsDoingAtHeatFinish() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.unload, toolheads: [3, 1]) }
+        await waitForBatchScripts(fake, 2)
+        #expect(fake.scripts.last == "AUTO_FEEDING_BATCH ACTION=DOING STAGE=prepare EXTRUDER=1 NEXT_EXTRUDER=3 UNLOAD=1")
+        pushChannel(fake, 1, "unload_homing")
+        pushChannel(fake, 1, "unload_heating")
+        #expect(fake.scripts.count == 2)
+        pushChannel(fake, 1, "unload_heat_finish")
+        await waitForBatchScripts(fake, 3)
+        #expect(fake.scripts.last == "AUTO_FEEDING_BATCH ACTION=DOING STAGE=doing EXTRUDER=1 UNLOAD=1")
+        #expect(printer.batch?.finished == [])
+        pushChannel(fake, 1, "unload_doing")
+        pushChannel(fake, 1, "unload_finish")
+        await waitForBatchScripts(fake, 4)
+        #expect(fake.scripts.last == "AUTO_FEEDING_BATCH ACTION=DOING STAGE=prepare EXTRUDER=3 UNLOAD=1")
+        #expect(printer.batch?.finished == [1])
+        pushChannel(fake, 3, "unload_picking")
+        pushChannel(fake, 3, "unload_heat_finish")
+        await waitForBatchScripts(fake, 5)
+        pushChannel(fake, 3, "unload_doing")
+        pushChannel(fake, 3, "unload_finish")
+        #expect(await batch.value == .done)
+        #expect(fake.scripts.last == Self.stop)
+    }
+
+    /// Live pass 2026-12-03: the U1 screen sent the doing stage itself at
+    /// heat_finish, the app sent it again, and the second one failed T1.
+    @Test func aStepThePrinterStartsItselfIsNotSentAgain() async {
+        let fake = FakeTransport()
+        // No wait ever runs out: only the printer can start the doing stage.
+        let printer = await connectedForBatch(fake, sleep: { _ in try? await Task.sleep(for: .seconds(3600)) })
+        let batch = Task { await printer.runBatch(.unload, toolheads: [1]) }
+        await waitForBatchScripts(fake, 2)
+        pushChannel(fake, 1, "unload_heating")
+        pushChannel(fake, 1, "unload_heat_finish")
+        pushChannel(fake, 1, "unload_doing")
+        try? await Task.sleep(for: .milliseconds(200))
+        pushChannel(fake, 1, "unload_finish")
+        #expect(await batch.value == .done)
+        #expect(fake.scripts == [Self.start, "AUTO_FEEDING_BATCH ACTION=DOING STAGE=prepare EXTRUDER=1 UNLOAD=1", Self.stop])
+    }
+
+    @Test func unloadDoingWaitsForItsOwnFinish() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.unload, toolheads: [1]) }
+        await waitForBatchScripts(fake, 2)
+        pushChannel(fake, 1, "unload_heating")
+        pushChannel(fake, 1, "unload_heat_finish")
+        await waitForBatchScripts(fake, 3)
+        // The same heat_finish again is not the doing step's activity.
+        pushChannel(fake, 1, "unload_heat_finish")
+        for _ in 0..<50 { await Task.yield() }
+        #expect(printer.batch?.outcome == nil)
+        pushChannel(fake, 1, "unload_doing")
+        pushChannel(fake, 1, "unload_finish")
+        #expect(await batch.value == .done)
+    }
+
+    @Test func loadStepIgnoresStaleFinish() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        // Toolhead 1 is already load_finish: a re-sent load_finish is not this step's end.
+        let batch = Task { await printer.runBatch(.load, toolheads: [1]) }
+        await waitForBatchScripts(fake, 2)
+        pushChannel(fake, 1, "load_finish")
+        for _ in 0..<50 { await Task.yield() }
+        #expect(printer.batch?.outcome == nil)
+        load(fake, 1)
+        #expect(await batch.value == .done)
+    }
+
+    @Test func aFailedStepStopsTheBatch() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake, sleep: Self.graceSleep)
+        let batch = Task { await printer.runBatch(.load, toolheads: [0, 2]) }
+        await waitForBatchScripts(fake, 2)
+        pushChannel(fake, 0, "load_feeding")
+        fake.onNotification?("notify_gcode_response", ["!! extruder[0]: state: load_feeding, error: general!raw msg:ace2k_u1: lane 1: no material set"])
+        pushChannel(fake, 0, "load_fail", error: "general")
+        let outcome = await batch.value
+        guard case .failed(let toolhead, let reason) = outcome else { Issue.record("expected failed, got \(outcome)"); return }
+        #expect(toolhead == 0)
+        #expect(reason.contains("no material set"))
+        #expect(fake.scripts.last == Self.stop)
+        #expect(!fake.scripts.contains { $0.contains("EXTRUDER=2") && !$0.contains("NEXT") })
+        #expect(printer.runningFeed.isEmpty)
+    }
+
+    @Test func cancelStopsAfterTheRunningStep() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.load, toolheads: [0, 2]) }
+        await waitForBatchScripts(fake, 2)
+        printer.cancelBatch()
+        #expect(printer.batch?.stopping == true)
+        load(fake, 0)
+        #expect(await batch.value == .stopped(after: 0))
+        #expect(fake.scripts == [Self.start, "AUTO_FEEDING_BATCH ACTION=DOING EXTRUDER=0 NEXT_EXTRUDER=2 LOAD=1", Self.stop])
+    }
+
+    @Test func cancelBetweenUnloadStagesFinishesTheToolhead() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.unload, toolheads: [1, 3]) }
+        await waitForBatchScripts(fake, 2)
+        printer.cancelBatch()
+        pushChannel(fake, 1, "unload_heating")
+        pushChannel(fake, 1, "unload_heat_finish")
+        await waitForBatchScripts(fake, 3)
+        #expect(fake.scripts.last == "AUTO_FEEDING_BATCH ACTION=DOING STAGE=doing EXTRUDER=1 UNLOAD=1")
+        pushChannel(fake, 1, "unload_doing")
+        pushChannel(fake, 1, "unload_finish")
+        #expect(await batch.value == .stopped(after: 1))
+        #expect(fake.scripts.last == Self.stop)
+    }
+
+    @Test func cancelDuringTheLastStepStillFinishes() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.load, toolheads: [0]) }
+        await waitForBatchScripts(fake, 2)
+        printer.cancelBatch()
+        load(fake, 0)
+        #expect(await batch.value == .done)
+    }
+
+    @Test func aBatchLocksEveryChosenToolhead() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.load, toolheads: [0, 2]) }
+        await waitForBatchScripts(fake, 2)
+        let refused = await printer.load(toolhead: 2)
+        guard case .failed = refused else { Issue.record("expected a refusal, got \(refused)"); return }
+        #expect(fake.scripts.count == 2)
+        let second = await printer.runBatch(.unload, toolheads: [3])
+        guard case .failed(nil, _) = second else { Issue.record("expected a refusal, got \(second)"); return }
+        #expect(fake.scripts.count == 2)
+        load(fake, 0)
+        await waitForBatchScripts(fake, 3)
+        load(fake, 2)
+        #expect(await batch.value == .done)
+    }
+
+    @Test func aDroppedBatchSendsStopAfterReconnect() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.load, toolheads: [0, 2]) }
+        await waitForBatchScripts(fake, 2)
+        fake.onClosed?()
+        #expect(await batch.value == .interrupted)
+        #expect(!fake.scripts.contains(Self.stop))
+        #expect(printer.runningFeed.isEmpty)
+        await printer.connect()
+        #expect(fake.scripts.last == Self.stop)
+        await printer.connect()
+        #expect(fake.scripts.filter { $0 == Self.stop }.count == 1)
+    }
+
+    @Test func aRejectedDoingFailsTheBatch() async {
+        let fake = FakeTransport()
+        fake.rejectScript = { $0.contains("ACTION=DOING") ? MoonrakerError.rejected("Printer busy") : nil }
+        let printer = await connectedForBatch(fake)
+        let outcome = await printer.runBatch(.load, toolheads: [0, 2])
+        guard case .failed(let toolhead, let reason) = outcome else { Issue.record("expected failed, got \(outcome)"); return }
+        #expect(toolhead == 0)
+        #expect(reason.contains("Printer busy"))
+        #expect(fake.scripts.last == Self.stop)
+    }
+
+    @Test func aRejectedStartSendsNothingElse() async {
+        let fake = FakeTransport()
+        fake.rejectScript = { $0 == Self.start ? MoonrakerError.rejected("Unknown command") : nil }
+        let printer = await connectedForBatch(fake)
+        let outcome = await printer.runBatch(.load, toolheads: [0])
+        // Nothing ran on T1, so the failure names no toolhead.
+        guard case .failed(nil, _) = outcome else { Issue.record("expected failed with no toolhead, got \(outcome)"); return }
+        #expect(fake.scripts == [Self.start])
+    }
+
+    @Test func aRefusedToolheadBeforeStartNamesNoToolhead() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        pushChannel(fake, 2, "load_feeding")
+        let outcome = await printer.runBatch(.load, toolheads: [0, 2])
+        guard case .failed(nil, let reason) = outcome else { Issue.record("expected failed with no toolhead, got \(outcome)"); return }
+        #expect(!reason.isEmpty)
+        #expect(fake.scripts.isEmpty)
+        #expect(printer.batch == nil)
+    }
+
+    @Test func refreshSendsNothingDuringABatch() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        fake.onNotification?("notify_status_update", [["filament_detect": tagged()], 1.0])
+        let batch = Task { await printer.runBatch(.load, toolheads: [0]) }
+        await waitForBatchScripts(fake, 2)
+        _ = await printer.refresh()
+        #expect(fake.scripts.count == 2)
+        load(fake, 0)
+        #expect(await batch.value == .done)
+    }
+
+    @Test func aPrintStartingMidBatchStopsIt() async {
+        let fake = FakeTransport()
+        let printer = await connectedForBatch(fake)
+        let batch = Task { await printer.runBatch(.load, toolheads: [0, 2]) }
+        await waitForBatchScripts(fake, 2)
+        fake.onNotification?("notify_status_update", [["print_stats": ["state": "printing"]], 1.0])
+        load(fake, 0)
+        let outcome = await batch.value
+        guard case .failed(nil, _) = outcome else { Issue.record("expected failed with no toolhead, got \(outcome)"); return }
+        #expect(!fake.scripts.contains("AUTO_FEEDING_BATCH ACTION=DOING EXTRUDER=2 LOAD=1"))
+    }
+
+    @Test func theScreenStaysAwakeOnlyWhileABatchRuns() async {
+        let fake = FakeTransport()
+        var awake: [Bool] = []
+        let printer = await connectedForBatch(fake)
+        printer.keepAwake = { awake.append($0) }
+        let batch = Task { await printer.runBatch(.load, toolheads: [0]) }
+        await waitForBatchScripts(fake, 2)
+        #expect(awake == [true])
+        load(fake, 0)
+        _ = await batch.value
+        #expect(awake == [true, false])
     }
 }

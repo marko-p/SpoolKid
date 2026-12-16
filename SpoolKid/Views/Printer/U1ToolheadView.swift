@@ -18,7 +18,7 @@
 import SwiftUI
 
 /// Where things sit in the drawing, in its own 100 × 222 units, so the text
-/// is laid out on the same grid as the lines (same idea as `U1Outline`).
+/// is laid out on the same grid as the lines.
 nonisolated enum U1ToolheadOutline {
     static let size = CGSize(width: 100, height: 222)
 
@@ -221,7 +221,7 @@ struct U1ToolheadView: View {
 
             // The data's source sits in the top band, in both details.
             if let source = display.sourceLabel {
-                line(source, baseline: 37, size: 7, color: Self.secondaryText, scale: scale)
+                line(source, baseline: 37, size: 7, color: display.sourceIsCue ? Self.orange : Self.secondaryText, scale: scale)
             }
 
             switch detail {
@@ -256,7 +256,7 @@ struct U1ToolheadView: View {
                 }
             }
 
-            if !display.attention.isEmpty {
+            if display.showsWarning {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 12 * scale))
                     .foregroundStyle(Self.orange)

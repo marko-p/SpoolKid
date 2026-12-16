@@ -60,11 +60,14 @@ nonisolated struct ToolheadTagData: Equatable, Sendable {
 nonisolated struct ToolheadState: Equatable, Identifiable, Sendable {
     enum Source: Equatable, Sendable {
         case empty, tag, spoolman, snapmaker, byHand
+        /// Never from `source`: only `AceSpoolOffer.source(for:bay:)` knows the bay.
+        case aceTag
 
         var label: String? {
             switch self {
             case .empty: nil
             case .tag: String(localized: "Tag", comment: "Printer tab, small label on a toolhead card: the filament data came from an NFC tag.")
+            case .aceTag: String(localized: "ACE tag", comment: "Printer tab, small label on a toolhead card: the filament data came from the tag the ACE 2 Pro bay read.")
             case .spoolman: "Spoolman"
             case .snapmaker: "Snapmaker"
             case .byHand: String(localized: "Set by hand", comment: "Printer tab, small label on a toolhead card: the filament data was entered by hand.")
@@ -170,28 +173,34 @@ nonisolated struct ToolheadState: Equatable, Identifiable, Sendable {
 nonisolated enum PrinterActivity: Equatable, Sendable {
     case idle
     case printing(percent: Int?)
-    case paused
+    case paused(percent: Int?)
 
     /// Every toolhead write is refused in these.
     var blocksWrites: Bool { self != .idle }
 
     var label: String {
         switch self {
-        case .idle: String(localized: "Idle", comment: "Printer status shown on the drawn printer's screen: not printing.")
+        case .idle: String(localized: "Idle", comment: "Printer status shown as the Printer info card's status badge and on each toolhead card: not printing.")
         case .printing(let percent):
-            percent.map { String(localized: "Printing \($0.formatted(.percent))", comment: "Printer status shown on the drawn printer's screen. %@ is the print's progress, already formatted as a percentage such as 42%.") }
-                ?? String(localized: "Printing", comment: "Printer status shown on the drawn printer's screen: a print is running and its progress is unknown.")
-        case .paused: String(localized: "Paused", comment: "Printer status shown on the drawn printer's screen: a print is paused.")
+            percent.map { String(localized: "Printing \($0.formatted(.percent))", comment: "Printer status shown as the Printer info card's status badge and on each toolhead card. %@ is the print's progress, already formatted as a percentage such as 42%.") }
+                ?? String(localized: "Printing", comment: "Printer status shown as the Printer info card's status badge and on each toolhead card: a print is running and its progress is unknown.")
+        case .paused: String(localized: "Paused", comment: "Printer status shown as the Printer info card's status badge and on each toolhead card: a print is paused.")
         }
     }
 
     static func parse(status: [String: [String: Any]]) -> PrinterActivity {
         switch status["print_stats"]?["state"] as? String {
         case "printing":
-            let progress = status["virtual_sdcard"]?["progress"] as? Double
-            return .printing(percent: progress.map { Int(($0 * 100).rounded()) })
-        case "paused": return .paused
+            return .printing(percent: progress(status))
+        case "paused":
+            return .paused(percent: progress(status))
         default: return .idle
         }
+    }
+
+    /// `virtual_sdcard.progress` as a whole percent, rounded down as the U1's
+    /// screen does; shared by printing and paused.
+    private static func progress(_ status: [String: [String: Any]]) -> Int? {
+        (status["virtual_sdcard"]?["progress"] as? Double).map(PrintTimeEstimate.percent)
     }
 }

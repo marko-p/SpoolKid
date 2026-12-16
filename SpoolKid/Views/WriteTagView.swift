@@ -113,6 +113,8 @@ struct WriteTagView: View {
     /// No rows of their own: they ride along from the data the form opened on.
     @State private var transmissionDistance: Double?
     @State private var carriedAlpha: Int?
+    /// The first color's own alpha (an 8-digit hex, issue #30); it wins over TD.
+    private var colorHexAlpha: Int? { FilamentOpacity.hexAlpha(colors.tagColorFields.colorHex) }
     var scannedCardUID: String? = nil
     /// FilaMan's one-tag limit met this write; asked before it starts.
     @State private var replaceRequest: TagReplaceRequest?
@@ -518,11 +520,15 @@ struct WriteTagView: View {
                 }
             }
 
-            if FilamentOpacity.offersWriteSwitch(td: transmissionDistance, format: selectedFormatOverride) {
+            if FilamentOpacity.offersWriteSwitch(hexAlpha: colorHexAlpha, td: transmissionDistance, format: selectedFormatOverride) {
                 Section {
                     Toggle("Write Opacity to Tag", isOn: $writesOpacity)
                 } footer: {
-                    Text("\(FilamentOpacity.displayText(alpha: FilamentOpacity.alpha(forTD: transmissionDistance))), from this filament's TD. Off writes every filament as opaque, on every tag from now on.")
+                    if let colorHexAlpha {
+                        Text("\(FilamentOpacity.displayText(alpha: colorHexAlpha)), from this filament's color. Off writes every filament as opaque, on every tag from now on.")
+                    } else {
+                        Text("\(FilamentOpacity.displayText(alpha: FilamentOpacity.alpha(forTD: transmissionDistance))), from this filament's TD. Off writes every filament as opaque, on every tag from now on.")
+                    }
                 }
             }
 

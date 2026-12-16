@@ -32,7 +32,20 @@ nonisolated enum KeychainStore {
     /// Stored data — do not change the value.
     static let spoolmanOIDCTokensAccount = "spoolman_oidc_tokens"
     /// `PrinterCredentials` as JSON: the Moonraker tokens or API key.
-    static let printerCredentialsAccount = "printer_credentials"
+    /// Single-printer account from before the printer list. Still stored under
+    /// this name until `SavedPrinterStore.upgradeLegacy` moves it. Stored data.
+    static let legacyPrinterCredentialsAccount = "printer_credentials"
+
+    /// The account holding one saved printer's `PrinterCredentials`.
+    static func printerCredentialsAccount(for id: UUID) -> String {
+        "printer_credentials.\(id.uuidString)"
+    }
+
+    /// Per-printer accounts for the printers saved in `defaults`.
+    static func printerAccounts(in defaults: UserDefaults) -> [String] {
+        SavedPrinterStore.load(defaults).map { printerCredentialsAccount(for: $0.id) }
+    }
+
     /// BamBuddy's API key ("bb_…"). Stored data — do not change the value.
     static let bamBuddyAPIKeyAccount = "bambuddy_api_key"
 
@@ -43,7 +56,7 @@ nonisolated enum KeychainStore {
     /// added two more.
     static let spoolKidAccounts = [
         filaManAPIKeyAccount, spoolmanPasswordAccount, spoolmanTokenAccount, spoolmanOIDCTokensAccount,
-        printerCredentialsAccount, bamBuddyAPIKeyAccount
+        legacyPrinterCredentialsAccount, bamBuddyAPIKeyAccount
     ]
 
     /// Reads a secret, moving it out of `UserDefaults` the first time it is
@@ -77,12 +90,13 @@ nonisolated enum KeychainStore {
     /// `SecItemDelete` query below carries BOTH `kSecAttrService`
     /// (`com.markopraprotnik.SpoolKid`) and `kSecAttrAccount`. It cannot match
     /// another app's items, the user's passwords, or anything else in the
-    /// Keychain — only the rows in `spoolKidAccounts`. A query with no account
+    /// Keychain — only the rows in `spoolKidAccounts` and the per-printer
+    /// accounts of the printers saved in `UserDefaults.standard`. A query with no account
     /// attribute would be a wildcard delete across this service; there is
     /// deliberately no such call anywhere in this file, and
     /// `KeychainStoreTests` pins that a foreign item survives this.
     static func deleteSpoolKidSecrets() {
-        for account in spoolKidAccounts {
+        for account in spoolKidAccounts + printerAccounts(in: .standard) {
             _ = delete(account: account)
         }
     }

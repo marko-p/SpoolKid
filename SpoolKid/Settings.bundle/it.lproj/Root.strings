@@ -1,0 +1,13 @@
+/* Settings app strings for SpoolKid. Keys are the English text; values are translated per language. */
+"Recent Tags" = "Tag recenti";
+"Recent Tags to Remember" = "Tag recenti da ricordare";
+"Diagnostics" = "Diagnostica";
+"Turns on the bug button in the top-left of the Tags and Library tabs, where the features being worked on collect samples you can share: filament label scans, and Bluetooth scales.\n\nWhile it is on, every label scan you finish reviewing is kept on this phone so you can send it later. Nothing is ever sent automatically and nothing is uploaded — each capture ends at a Share sheet you drive.\n\nTo send one, open an issue at github.com/marko-p/SpoolKid and attach the file." = "Attiva il pulsante con l’insetto in alto a sinistra nelle schede Tag e Libreria, dove le funzioni in sviluppo raccolgono campioni che puoi condividere: scansioni di etichette di filamento e bilance Bluetooth.\n\nFinché è attivo, ogni scansione di etichetta di cui termini la verifica viene conservata su questo telefono, così potrai inviarla più tardi. Nulla viene inviato automaticamente e nulla viene caricato: ogni acquisizione termina in un foglio di condivisione che controlli tu.\n\nPer inviarne una, apri una issue su github.com/marko-p/SpoolKid e allega il file.";
+"Help Improve SpoolKid" = "Aiuta a migliorare SpoolKid";
+"Support" = "Supporto";
+"SpoolKid occasionally asks whether you'd like to support its development. Turn this on to stop those prompts for good. Tapping a support link, or “Don’t show again” on the prompt itself, also turns it on — this switch is the way back off." = "Ogni tanto SpoolKid chiede se vuoi sostenerne lo sviluppo. Attiva questa opzione per non vedere più queste richieste. Anche toccando un link di supporto, o “Non mostrare più” nella richiesta stessa, viene attivata: per disattivarla basta questo interruttore.";
+"Never Show Support Prompts" = "Non mostrare mai le richieste di supporto";
+"Reset" = "Reimposta";
+"Enable this toggle, then reopen SpoolKid to clear ALL app data — including your on-device library (spools, filaments, manufacturers, locations), connection settings, remembered form data, recent tags, and tips. The app returns to its first-launch state. This toggle resets itself after the data is cleared." = "Attiva questo interruttore e riapri SpoolKid per cancellare TUTTI i dati dell’app, compresa la Libreria sul dispositivo (bobine, filamenti, produttori, posizioni), le impostazioni di connessione, i dati dei moduli memorizzati, i tag recenti e i suggerimenti. L’app torna allo stato del primo avvio. Questo interruttore si disattiva da solo dopo la cancellazione dei dati.";
+"Reset All Data on Next Launch" = "Reimposta tutti i dati al prossimo avvio";
+"Acknowledgements" = "Riconoscimenti";
