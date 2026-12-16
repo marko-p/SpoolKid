@@ -126,6 +126,12 @@ nonisolated struct AppConfig {
     static let legacyAceFirstSideKey = "printer_ace_first_side"                    // String, unregistered (legacy, default left)
     /// Legacy single-printer key; moved into `SavedPrinter` by `SavedPrinterStore.upgradeLegacy`.
     static let legacyAceFillOrderKey = "printer_ace_fill_order"                    // String, unregistered (legacy, default acrossFirst)
+    /// Which printer integration is in use (`PrinterKind.rawValue`): the
+    /// saved Snapmaker printers, or BamBuddy (issue #1).
+    static let printerKindKey = "printer_kind"                               // String, unregistered (default snapmakerU1)
+    static let bamBuddyURLKey = "bambuddy_url"                               // String, unregistered
+    static let bamBuddyPrinterIdKey = "bambuddy_printer_id"                  // Int, unregistered
+    static let bamBuddyPrinterNameKey = "bambuddy_printer_name"              // String, unregistered
     static let loadoutMinimumRemainingKey = "loadout_minimum_remaining"      // Double, default 10 (grams)
     /// Whether the planner may use multi-colour spools, matched on any colour.
     static let loadoutIncludesMultiColorKey = "loadout_includes_multi_color" // Bool, unregistered (default false)

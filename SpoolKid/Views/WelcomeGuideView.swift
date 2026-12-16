@@ -7,7 +7,8 @@
 //  1. Welcome + NFC format selection (full-screen cards with printer brand hints)
 //  2. Backend selection (Library / Spoolman / FilaMan) + that backend's
 //     connection form (skippable) — delegates to the per-backend forms
-//  3. Snapmaker U1 connection (skippable) — the Printer tab appears once set up
+//  3. Printer: Snapmaker U1 or BamBuddy (Bambu Lab), connected here
+//     (skippable) — the Printer tab appears once set up
 //  4. Completion confirmation + how spools are identified (Tag Identity)
 //
 
@@ -49,6 +50,21 @@ struct WelcomeGuideView: View {
     /// The printer this guide saved, so a second Connect edits it instead of adding another.
     @State private var addedPrinterID: UUID?
     @State private var printerProblem: String?
+    @AppStorage(AppConfig.printerKindKey) private var printerKindRaw = PrinterKind.snapmakerU1.rawValue
+    @AppStorage(AppConfig.bamBuddyURLKey) private var bamBuddyAddress = ""
+    @ObservedObject private var bamBuddy = BamBuddyService.shared
+    @State private var bamBuddyDraft = ""
+    @State private var bamBuddyKeyDraft = ""
+
+    private var printerKind: PrinterKind { PrinterKind(rawValue: printerKindRaw) ?? .snapmakerU1 }
+
+    /// Whether the chosen kind is set up, which is what shows the Printer tab.
+    private var printerIsSetUp: Bool {
+        switch printerKind {
+        case .snapmakerU1: printers.hasPrinters
+        case .bambuddy: BamBuddyService.isConfigured(address: bamBuddyAddress)
+        }
+    }
 
     private let totalSteps = 4
 
@@ -392,6 +408,16 @@ struct WelcomeGuideView: View {
         }
     }
 
+    /// What the printer step says about BamBuddy, or nil before connecting.
+    nonisolated static func bamBuddyStatusText(_ connection: BamBuddyConnection) -> String? {
+        switch connection {
+        case .notConfigured: nil
+        case .connecting: String(localized: "Connecting…", comment: "Welcome guide printer step: status while connecting to the printer.")
+        case .online: String(localized: "Connected. The Printer tab is ready.", comment: "Welcome guide printer step: status after the printer connected.")
+        case .offline(let reason): reason
+        }
+    }
+
     private var printerStep: some View {
         ScrollView {
             VStack(spacing: 20) {
@@ -400,37 +426,42 @@ struct WelcomeGuideView: View {
                         .font(.system(size: 48))
                         .foregroundColor(.accentColor)
                         .padding(.bottom, 4)
-                    Text("Connect Your Snapmaker U1")
-                        .font(.largeTitle.bold())
-                        .multilineTextAlignment(.center)
-                    Text("See what each toolhead holds and load Library spools into them from the Printer tab. SpoolKid talks to the printer over your local network, with no pairing.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
+                    Group {
+                        switch printerKind {
+                        case .snapmakerU1: Text("Connect Your Snapmaker U1")
+                        case .bambuddy: Text("Connect BamBuddy", comment: "Welcome guide printer step title when the printer is a Bambu Lab one behind BamBuddy. BamBuddy is a product name.")
+                        }
+                    }
+                    .font(.largeTitle.bold())
+                    .multilineTextAlignment(.center)
+                    Group {
+                        switch printerKind {
+                        case .snapmakerU1: Text("See what each toolhead holds and load Library spools into them from the Printer tab. SpoolKid talks to the printer over your local network, with no pairing.")
+                        case .bambuddy: Text("For Bambu Lab printers. See what each AMS slot holds and mount Spoolman spools into them from the Printer tab. BamBuddy sets up the slot on the printer.", comment: "Welcome guide printer step subtitle for BamBuddy. Bambu Lab, AMS, Spoolman and BamBuddy are product names.")
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
                 }
                 .padding(.top, 16)
 
-                VStack(alignment: .leading, spacing: 12) {
-                    ServerAddressField(placeholder: "http://192.168.1.50", text: $printerDraft)
-                    Button("Connect") { connectPrinter() }
-                    .buttonStyle(.bordered)
-                    .frame(minHeight: 44)
-                    .disabled(!ServerAddress.isUsable(printerDraft))
-                    if let printerProblem {
-                        Text(printerProblem)
-                            .font(.footnote)
-                            .foregroundStyle(Color.orange)
-                    } else if let status = Self.printerStatusText(printers.service.connection) {
-                        Text(status)
-                            .font(.footnote)
-                            .foregroundStyle(printers.service.connection == .online ? Color.secondary : Color.orange)
+                Picker(selection: $printerKindRaw) {
+                    ForEach(PrinterKind.allCases, id: \.self) { kind in
+                        Text(verbatim: kind.displayName).tag(kind.rawValue)
                     }
-                    Text("Enter your printer's IP address or host name. You can skip this and set it up later in Settings.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                } label: {
+                    Text("Printer Type", comment: "Settings picker choosing between the Snapmaker U1 and BamBuddy (Bambu Lab) printer integrations.")
                 }
+                .pickerStyle(.segmented)
                 .padding(.horizontal, 20)
+                .accessibilityIdentifier("welcome.printerKind")
+
+                switch printerKind {
+                case .snapmakerU1: snapmakerFields
+                case .bambuddy: bamBuddyFields
+                }
             }
             .padding(.bottom, 24)
         }
@@ -439,7 +470,7 @@ struct WelcomeGuideView: View {
             Button {
                 withAnimation { currentStep = 3 }
             } label: {
-                Text(printers.hasPrinters
+                Text(printerIsSetUp
                     ? String(localized: "Continue", comment: "Button that moves to the next step of the Welcome guide (here: the printer step, shown once a printer address is entered); also closes the What's New sheet.")
                     : String(localized: "Skip for Now", comment: "Welcome guide printer step button, shown while no printer address is entered."))
                     .font(.headline)
@@ -452,6 +483,90 @@ struct WelcomeGuideView: View {
             .padding(.bottom, 16)
             .background(.bar)
         }
+        .onAppear {
+            if bamBuddyDraft.isEmpty { bamBuddyDraft = bamBuddyAddress }
+        }
+    }
+
+    private var snapmakerFields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ServerAddressField(placeholder: "http://192.168.1.50", text: $printerDraft)
+            Button("Connect") { connectPrinter() }
+            .buttonStyle(.bordered)
+            .frame(minHeight: 44)
+            .disabled(!ServerAddress.isUsable(printerDraft))
+            if let printerProblem {
+                Text(printerProblem)
+                    .font(.footnote)
+                    .foregroundStyle(Color.orange)
+            } else if let status = Self.printerStatusText(printers.service.connection) {
+                Text(status)
+                    .font(.footnote)
+                    .foregroundStyle(printers.service.connection == .online ? Color.secondary : Color.orange)
+            }
+            Text("Enter your printer's IP address or host name. You can skip this and set it up later in Settings.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    /// BamBuddy's address, key and printer: the same calls as
+    /// `BamBuddySettingsView`, laid out for the guide.
+    private var bamBuddyFields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ServerAddressField(placeholder: "http://192.168.1.60:8000", text: $bamBuddyDraft)
+            SecureField(
+                bamBuddy.hasAPIKey
+                    ? String(localized: "API key (saved)", comment: "Placeholder of the BamBuddy API key field when a key is already stored.")
+                    : String(localized: "API key (optional)", comment: "Placeholder of the BamBuddy API key field."),
+                text: $bamBuddyKeyDraft
+            )
+            .textFieldStyle(.roundedBorder)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            Button {
+                bamBuddy.save(address: bamBuddyDraft, apiKey: bamBuddyKeyDraft.isEmpty ? nil : bamBuddyKeyDraft)
+                bamBuddyKeyDraft = ""
+                Task { await bamBuddy.connect() }
+            } label: {
+                Text("Connect", comment: "Button that saves BamBuddy's address and key and connects.")
+            }
+            .buttonStyle(.bordered)
+            .frame(minHeight: 44)
+            .disabled(!ServerAddress.isUsable(bamBuddyDraft) || bamBuddy.connection == .connecting)
+
+            if let status = Self.bamBuddyStatusText(bamBuddy.connection) {
+                Text(status)
+                    .font(.footnote)
+                    .foregroundStyle(bamBuddy.connection == .online ? Color.secondary : Color.orange)
+            }
+            if bamBuddy.connection == .online, bamBuddy.printers.count > 1 {
+                Picker(selection: Binding(
+                    get: { bamBuddy.selectedPrinterId },
+                    set: { id in
+                        bamBuddy.choosePrinter(bamBuddy.printers.first { $0.id == id })
+                        Task { await bamBuddy.refreshStatus() }
+                    }
+                )) {
+                    Text("Choose…", comment: "BamBuddy printer picker placeholder before a printer is chosen.").tag(Int?.none)
+                    ForEach(bamBuddy.printers) { printer in
+                        Text(verbatim: printer.name).tag(Optional(printer.id))
+                    }
+                } label: {
+                    Text("Printer", comment: "Label of the BamBuddy printer picker.")
+                }
+            }
+            if selectedBackend != .spoolman {
+                Label(String(localized: "Mount needs Spoolman as SpoolKid's library, because BamBuddy assigns Spoolman spools.", comment: "Warning in BamBuddy settings when SpoolKid's library is not Spoolman."), systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            Text("Enter BamBuddy's address with its port. Leave the key empty if BamBuddy has authentication off. You can skip this and set it up later in Settings.", comment: "Welcome guide printer step footnote for BamBuddy.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 20)
     }
 
     /// Saves the typed address as a printer (or updates the one this guide saved) and connects.
@@ -502,7 +617,11 @@ struct WelcomeGuideView: View {
                             summaryRow(
                                 icon: "printer",
                                 label: "Printer",
-                                value: printers.hasPrinters ? (printers.selected?.name ?? "Snapmaker U1") : String(localized: "Not set up", comment: "Welcome guide completion step: printer row value when no printer was set up.")
+                                value: !printerIsSetUp
+                                    ? String(localized: "Not set up", comment: "Welcome guide completion step: printer row value when no printer was set up.")
+                                    : printerKind == .bambuddy
+                                        ? (bamBuddy.selectedPrinter?.name ?? printerKind.displayName)
+                                        : (printers.selected?.name ?? "Snapmaker U1")
                             )
                         }
                         .padding(.horizontal, 32)

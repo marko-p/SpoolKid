@@ -46,6 +46,9 @@ nonisolated enum KeychainStore {
         SavedPrinterStore.load(defaults).map { printerCredentialsAccount(for: $0.id) }
     }
 
+    /// BamBuddy's API key ("bb_…"). Stored data — do not change the value.
+    static let bamBuddyAPIKeyAccount = "bambuddy_api_key"
+
     /// The accounts THIS APP stores, for "Reset All Data" — which clears the
     /// `UserDefaults` persistent domain and, until 2026-08-25, left the
     /// Keychain untouched. FilaMan's API key therefore survived a reset that
@@ -53,7 +56,7 @@ nonisolated enum KeychainStore {
     /// added two more.
     static let spoolKidAccounts = [
         filaManAPIKeyAccount, spoolmanPasswordAccount, spoolmanTokenAccount, spoolmanOIDCTokensAccount,
-        legacyPrinterCredentialsAccount
+        legacyPrinterCredentialsAccount, bamBuddyAPIKeyAccount
     ]
 
     /// Reads a secret, moving it out of `UserDefaults` the first time it is

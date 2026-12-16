@@ -10,6 +10,10 @@
 //  the shelf stays, so stocking a shelf costs one scan per spool. The
 //  auto-chain into a location scan fires only while no shelf is held.
 //
+//  A printer slot tag in the location slot makes the session Mount instead:
+//  the spool goes into that Bambu slot through BamBuddy, and its Spoolman
+//  location is left alone (issue #1).
+//
 
 //
 // Copyright (c) 2026 Marko Praprotnik. All rights reserved.
@@ -26,6 +30,9 @@ struct LocationAssignmentView: View {
     @Environment(\.readerAvailability) private var readers
 
     var initialLocationName: String? = nil
+    /// Opens the session on a printer slot (the Printer tab, a slot tag in
+    /// the scan hub). `initialLocationName` is then the slot's name.
+    var initialPrinterSlot: BambuSlot? = nil
 
     @StateObject private var nfcManager = NFCManager()
     @State private var state = LocationAssignmentState()
@@ -49,6 +56,8 @@ struct LocationAssignmentView: View {
     /// "Change" action. Mirrors `SpoolDataStore.seedBackendKindSelection`'s
     /// idempotency guard.
     @State private var didSeedLocation = false
+    /// The last Mount's result, while the session has mounted a spool.
+    @State private var mountStatus: String?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -58,6 +67,15 @@ struct LocationAssignmentView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.horizontal)
                 .accessibilityIdentifier("assignment.status")
+
+            if let mountStatus {
+                Label(mountStatus, systemImage: "printer")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("assignment.mountStatus")
+            }
 
             slotCard(
                 title: LocalizedStringResource("Spool", comment: "Heading of the spool slot in the location assignment sheet."),
@@ -72,7 +90,9 @@ struct LocationAssignmentView: View {
             )
 
             slotCard(
-                title: LocalizedStringResource("Location", comment: "Heading of the location slot in the location assignment sheet."),
+                title: state.location?.printerSlot == nil
+                    ? LocalizedStringResource("Location", comment: "Heading of the location slot in the location assignment sheet.")
+                    : LocalizedStringResource("Printer Slot", comment: "Heading of the location slot in the assignment sheet when it holds a Bambu printer slot, which the spool is mounted in."),
                 systemImage: "mappin.and.ellipse",
                 filled: state.location?.name,
                 isScanning: state.scanning == .location,
@@ -94,7 +114,9 @@ struct LocationAssignmentView: View {
             Spacer()
         }
         .padding(.top)
-        .navigationTitle("Assign Spools")
+        .navigationTitle(initialPrinterSlot == nil
+                         ? Text("Assign Spools")
+                         : Text("Mount Spools", comment: "Title of the scan session when opened on a Bambu printer slot from the Printer tab or a slot tag."))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
@@ -104,7 +126,7 @@ struct LocationAssignmentView: View {
             guard !didSeedLocation else { return }
             didSeedLocation = true
             if let initialLocationName {
-                LocationAssignmentState.reduce(&state, .gotLocation(.init(name: initialLocationName)))
+                LocationAssignmentState.reduce(&state, .gotLocation(.init(name: initialLocationName, printerSlot: initialPrinterSlot)))
             }
         }
         // One observer for the whole session, the shape `TagsTabView` uses: the
@@ -259,6 +281,15 @@ struct LocationAssignmentView: View {
     }
 
     private func handle(_ result: ScanResult) {
+        if let payload = result.locationTag, let slot = payload.slot {
+            if let reason = SlotMount.unavailableReason(store: store) {
+                LocationAssignmentState.reduce(&state, .cancelledScan)
+                store.postSaveNotice(reason, record: payload.name)
+                return
+            }
+            apply(.gotLocation(.init(name: payload.name, printerSlot: slot)))
+            return
+        }
         if let payload = result.locationTag {
             let name = ScanResultHubView.resolvedLocationName(
                 for: payload, scannedUID: result.cardUID, registry: store.locationRegistry
@@ -342,6 +373,10 @@ struct LocationAssignmentView: View {
     }
 
     private func commit(_ assignment: LocationAssignmentState.Assignment) {
+        if let slot = assignment.printerSlot {
+            mount(assignment, in: slot)
+            return
+        }
         Task {
             let ok = await store.updateSpool(
                 id: assignment.spoolId,
@@ -355,6 +390,22 @@ struct LocationAssignmentView: View {
                     store.errorMessage ?? String(localized: "The spool could not be moved.", comment: "Notice when assigning a spool to a location failed and the backend gave no reason."),
                     record: assignment.spoolLabel
                 )
+            }
+        }
+    }
+
+    /// Mount: BamBuddy takes the spool into the slot; Spoolman's location is
+    /// not touched. The status line says "Mounting…" until the printer has
+    /// been read back.
+    private func mount(_ assignment: LocationAssignmentState.Assignment, in slot: BambuSlot) {
+        mountStatus = nil
+        Task {
+            let result = await SlotMount.mount(
+                spoolId: assignment.spoolId, slot: slot, slotName: assignment.locationName, store: store)
+            LocationAssignmentState.reduce(&state, result.didMount ? .assignmentSucceeded : .assignmentFailed)
+            mountStatus = result.summary
+            if let problem = result.problem {
+                store.postSaveNotice(problem, record: assignment.spoolLabel)
             }
         }
     }

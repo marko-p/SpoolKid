@@ -184,6 +184,7 @@ struct ScanResultHubView: View {
     @State private var navigateToFilteredSpools = false
     @State private var navigateToLocationAssignment = false
     @State private var locationAssignmentInitialName: String? = nil
+    @State private var locationAssignmentInitialSlot: BambuSlot? = nil
     /// The resolved spool the user tapped on the result card, to EDIT.
     /// Kept separate from `navigateToCreateSpool`, which every "create"
     /// action shares: routing the card tap through that one opened the
@@ -442,7 +443,11 @@ struct ScanResultHubView: View {
         case .backendLabelProblem(let problem):
             backendLabelProblemCard(problem)
         case .locationTag(let payload):
-            locationTagCard(payload)
+            if let slot = payload.slot {
+                printerSlotTagCard(payload, slot: slot)
+            } else {
+                locationTagCard(payload)
+            }
         case .filamentTag(let filament):
             FilamentTagCard(
                 filament: filament,
@@ -493,6 +498,7 @@ struct ScanResultHubView: View {
 
             Button("Assign a Spool Here") {
                 locationAssignmentInitialName = name
+                locationAssignmentInitialSlot = nil
                 navigateToLocationAssignment = true
             }
             .buttonStyle(.borderedProminent)
@@ -533,6 +539,52 @@ struct ScanResultHubView: View {
                             store.postSaveNotice(note, record: name)
                         }
                     }
+                }
+                .buttonStyle(.borderedProminent)
+                .needsServer()
+            }
+        }
+        .padding()
+    }
+
+    /// A Bambu printer slot tag (issue #1): what BamBuddy last reported in
+    /// the slot, and Mount. Never a location: no registry entry, no Spoolman
+    /// location.
+    private func printerSlotTagCard(_ payload: LocationTagPayload, slot: BambuSlot) -> some View {
+        let bamBuddy = BamBuddyService.shared
+        let tray = bamBuddy.selectedPrinterId == slot.printerId ? bamBuddy.status?.tray(at: slot) : nil
+        let unavailable = SlotMount.unavailableReason(store: store)
+        return VStack(spacing: 16) {
+            Label {
+                Text("Printer slot tag", comment: "Heading of the scan result for a tag that labels a Bambu printer slot.")
+            } icon: {
+                Image(systemName: "printer")
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+
+            Text(payload.name)
+                .font(.largeTitle.weight(.semibold))
+                .multilineTextAlignment(.center)
+
+            if let material = tray?.materialLabel {
+                Text("BamBuddy reports \(material) in this slot.", comment: "Line on a printer slot tag's scan result. %@ is the filament the printer reports in the slot.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let unavailable {
+                Text(unavailable)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                Button {
+                    locationAssignmentInitialName = payload.name
+                    locationAssignmentInitialSlot = slot
+                    navigateToLocationAssignment = true
+                } label: {
+                    Text("Mount a Spool Here", comment: "Button on a printer slot tag's scan result that starts mounting a spool in the slot.")
                 }
                 .buttonStyle(.borderedProminent)
                 .needsServer()
@@ -1049,7 +1101,10 @@ struct ScanResultHubView: View {
                 ManageSpoolsView(filter: filteredSpoolFilamentId.map(SpoolFilter.filament))
             }
             .navigationDestination(isPresented: $navigateToLocationAssignment) {
-                LocationAssignmentView(initialLocationName: locationAssignmentInitialName)
+                LocationAssignmentView(
+                    initialLocationName: locationAssignmentInitialName,
+                    initialPrinterSlot: locationAssignmentInitialSlot
+                )
             }
             .navigationDestination(isPresented: $navigateToEditSpool) {
                 if let spoolBeingEdited {
@@ -1351,6 +1406,10 @@ struct ScanResultHubView: View {
 
     private func performResolve() async {
         if let locationTag = result.locationTag {
+            // A slot tag is no location's tag any more, whatever it was before.
+            if locationTag.slot != nil, let uid = result.cardUID {
+                Self.healRegistry(afterReadingSpoolTagWithUID: uid, registry: store.locationRegistry)
+            }
             hubState = .locationTag(locationTag)
             return
         }

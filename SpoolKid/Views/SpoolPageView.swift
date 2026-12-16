@@ -404,6 +404,13 @@ struct SpoolPageView: View {
             }
             note = await TagLinkService.linkScanned(result, to: spool, in: store)
         case .location:
+            // A printer slot tag mounts the spool through BamBuddy instead.
+            if let payload = result.locationTag, let slot = payload.slot {
+                note = await SlotMount.mount(
+                    spoolId: spool.id, slot: slot, slotName: payload.name, store: store
+                ).problem
+                return
+            }
             guard let name = SpoolPage.locationFromScan(result, registry: store.locationRegistry) else {
                 note = String(localized: "That isn't a location tag.", comment: "Note on the Spool page after scanning a tag that does not label a storage location.")
                 return

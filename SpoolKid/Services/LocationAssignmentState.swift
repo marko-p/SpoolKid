@@ -13,6 +13,9 @@
 //  chain on the first pass and then stops asking for a tag the session already
 //  holds.
 //
+//  A printer slot (issue #1) is not sticky: a slot holds one spool, so after
+//  a spool is mounted the slot clears too, and the next spool asks again.
+//
 
 //
 // Copyright (c) 2026 Marko Praprotnik. All rights reserved.
@@ -30,12 +33,28 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
 
     nonisolated struct LocationSlot: Equatable, Sendable {
         let name: String
+        /// Set when the "location" is a Bambu printer slot: the commit mounts
+        /// the spool through BamBuddy instead of setting a Spoolman location.
+        let printerSlot: BambuSlot?
+
+        init(name: String, printerSlot: BambuSlot? = nil) {
+            self.name = name
+            self.printerSlot = printerSlot
+        }
     }
 
     nonisolated struct Assignment: Equatable, Sendable {
         let spoolId: Int
         let spoolLabel: String
         let locationName: String
+        let printerSlot: BambuSlot?
+
+        init(spoolId: Int, spoolLabel: String, locationName: String, printerSlot: BambuSlot? = nil) {
+            self.spoolId = spoolId
+            self.spoolLabel = spoolLabel
+            self.locationName = locationName
+            self.printerSlot = printerSlot
+        }
     }
 
     nonisolated enum Target: Equatable, Sendable {
@@ -79,6 +98,9 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
         }
         switch (spool, location) {
         case (nil, nil):
+            if let last = assignments.last, last.printerSlot != nil {
+                return String(localized: "Mounted \(last.spoolLabel) in \(last.locationName) · present the next spool", comment: "Status line after a spool was mounted in a printer slot. First %@ is the spool name, second %@ the slot name.")
+            }
             return String(localized: "Present a spool tag, or choose a spool", comment: "Status line in the location assignment sheet before anything is chosen.")
         case (let spool?, nil):
             let label = spool.label
@@ -92,6 +114,9 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
         case (let spool?, let location?):
             let label = spool.label
             let name = location.name
+            if location.printerSlot != nil {
+                return String(localized: "Mounting \(label) in \(name)…", comment: "Status line while a spool is being mounted in a printer slot. First %@ is the spool name, second %@ the slot name.")
+            }
             return String(localized: "Assigning \(label) to \(name)…", comment: "Status line while a spool is being assigned to a location. First %@ is the spool name, second %@ the location name.")
         }
     }
@@ -112,7 +137,8 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
             state.spool = slot
             guard let location = state.location else { return .startLocationScan }
             return .commit(Assignment(
-                spoolId: slot.id, spoolLabel: slot.label, locationName: location.name
+                spoolId: slot.id, spoolLabel: slot.label, locationName: location.name,
+                printerSlot: location.printerSlot
             ))
 
         case .gotLocation(let slot):
@@ -120,7 +146,8 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
             state.location = slot
             guard let spool = state.spool else { return .none }
             return .commit(Assignment(
-                spoolId: spool.id, spoolLabel: spool.label, locationName: slot.name
+                spoolId: spool.id, spoolLabel: spool.label, locationName: slot.name,
+                printerSlot: slot.printerSlot
             ))
 
         case .clearedSpool:
@@ -134,11 +161,14 @@ nonisolated struct LocationAssignmentState: Equatable, Sendable {
         case .assignmentSucceeded:
             if let spool = state.spool, let location = state.location {
                 state.assignments.append(Assignment(
-                    spoolId: spool.id, spoolLabel: spool.label, locationName: location.name
+                    spoolId: spool.id, spoolLabel: spool.label, locationName: location.name,
+                    printerSlot: location.printerSlot
                 ))
             }
-            // The shelf stays. That is the whole point.
+            // The shelf stays. That is the whole point. A printer slot does
+            // not: it now holds this spool, and a second one would replace it.
             state.spool = nil
+            if state.location?.printerSlot != nil { state.location = nil }
             return .none
 
         case .assignmentFailed:

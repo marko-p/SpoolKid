@@ -29,9 +29,14 @@ struct SettingsView: View {
     @AppStorage(AppConfig.recentTagsKeepFormatKey) private var recentTagsKeepFormat: Bool = true
     @AppStorage(AppConfig.writeOpacityToTagsKey) private var writeOpacityToTags: Bool = true
     @EnvironmentObject private var printers: PrinterRegistry
+    @AppStorage(AppConfig.printerKindKey) private var printerKindRaw = PrinterKind.snapmakerU1.rawValue
+    @AppStorage(AppConfig.bamBuddyURLKey) private var bamBuddyAddress = ""
+    @AppStorage(AppConfig.bamBuddyPrinterNameKey) private var bamBuddyPrinterName = ""
     @AppStorage(AppConfig.confirmBeforeDeleteKey) private var confirmBeforeDelete: Bool = true
     @AppStorage(AppConfig.selectTextOnFocusKey) private var selectTextOnFocus: Bool = true
     @AppStorage(AppConfig.colorMapIslandBaseDiameterKey) private var colorMapIslandBaseDiameter: Double = 12
+
+    private var printerKind: PrinterKind { PrinterKind(rawValue: printerKindRaw) ?? .snapmakerU1 }
 
     private var appVersion: String {
         Bundle.main.appVersion ?? "—"
@@ -41,9 +46,16 @@ struct SettingsView: View {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
     }
 
-    /// One printer: its name; several: how many; none: "Not set up".
+    /// One printer: its name; several: how many; none: "Not set up". With
+    /// BamBuddy, the printer chosen there.
     private var printerRowValue: String {
-        switch printers.printers.count {
+        if printerKind == .bambuddy {
+            guard BamBuddyService.isConfigured(address: bamBuddyAddress) else {
+                return String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet.")
+            }
+            return bamBuddyPrinterName.isEmpty ? "BamBuddy" : bamBuddyPrinterName
+        }
+        return switch printers.printers.count {
         case 0: String(localized: "Not set up", comment: "Settings row value when no printer has been set up yet.")
         case 1: printers.printers[0].name
         case let count: String(localized: "\(count) printers", comment: "Settings row value when several printers are saved. %lld is how many; the catalog has plural forms.")
@@ -61,14 +73,27 @@ struct SettingsView: View {
             }
 
             // The printer is set up here or in the welcome guide; the Printer
-            // tab appears once it is.
+            // tab appears once it is. Snapmaker U1 or BamBuddy, one at a time
+            // (issue #1).
             Section {
+                Picker(selection: $printerKindRaw) {
+                    ForEach(PrinterKind.allCases, id: \.self) { kind in
+                        Text(verbatim: kind.displayName).tag(kind.rawValue)
+                    }
+                } label: {
+                    Text("Printer Type", comment: "Settings picker choosing between the Snapmaker U1 and BamBuddy (Bambu Lab) printer integrations.")
+                }
+                .accessibilityIdentifier("settings.printerKind")
+
                 NavigationLink {
+                    switch printerKind {
                     // The list shows its own empty state, so removing the last printer does not flip this row to the Add form.
-                    PrintersListView()
+                    case .snapmakerU1: PrintersListView()
+                    case .bambuddy: BamBuddySettingsView()
+                    }
                 } label: {
                     HStack {
-                        Label { Text(verbatim: "Snapmaker U1") } icon: { Image(systemName: "printer") }
+                        Label { Text(verbatim: printerKind.displayName) } icon: { Image(systemName: "printer") }
                         Spacer()
                         Text(printerRowValue)
                             .foregroundStyle(.secondary)
@@ -77,7 +102,12 @@ struct SettingsView: View {
             } header: {
                 Text("Printer")
             } footer: {
-                Text("Connect your Snapmaker U1 to see what each toolhead holds in the Printer tab.")
+                switch printerKind {
+                case .snapmakerU1:
+                    Text("Connect your Snapmaker U1 to see what each toolhead holds in the Printer tab.")
+                case .bambuddy:
+                    Text("Connect BamBuddy to see your Bambu printer's AMS slots in the Printer tab and mount spools by scanning a spool and then a slot tag.", comment: "Settings footer for the BamBuddy printer type.")
+                }
             }
 
             // Tag Writing

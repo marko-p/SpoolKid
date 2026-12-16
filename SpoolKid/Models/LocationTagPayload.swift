@@ -14,6 +14,12 @@
 //  The uuid, not the name, is the identity: a location renamed after its tag
 //  was written still resolves, and the on-tag name is a cached label.
 //
+//  A printer slot tag (issue #1) is the same record plus a `slot` object
+//  naming a Bambu printer slot in BamBuddy. It stays version 1 on purpose: an
+//  older SpoolKid ignores the extra key and still refuses the tag as a spool
+//  tag, reading it as a location named after the slot. Every recognising path
+//  checks `slot` first, so a slot tag never sets a Spoolman location.
+//
 
 //
 // Copyright (c) 2026 Marko Praprotnik. All rights reserved.
@@ -30,18 +36,41 @@ nonisolated struct LocationTagPayload: Equatable, Sendable {
 
     let uuid: UUID
     let name: String
+    /// Set on a printer slot tag: the BamBuddy slot a spool is mounted into.
+    let slot: BambuSlot?
+
+    init(uuid: UUID, name: String, slot: BambuSlot? = nil) {
+        self.uuid = uuid
+        self.name = name
+        self.slot = slot
+    }
+
+    /// A slot tag. Its uuid is derived from the slot, so every tag written
+    /// for one slot carries the same identity.
+    static func printerSlot(_ slot: BambuSlot, name: String) -> LocationTagPayload {
+        let uuid = UUID(uuidString: String(
+            format: "534B4242-%04llX-4%03llX-8%03llX-%012llX",
+            slot.printerId & 0xFFFF, slot.amsId & 0xFFF, slot.trayId & 0xFFF, slot.printerId & 0xFFFF_FFFF_FFFF
+        )) ?? UUID()
+        return LocationTagPayload(uuid: uuid, name: name, slot: slot)
+    }
 
     /// Written as a well-known Text record BEFORE the MIME record, so a
     /// generic NFC reader shows something a person can act on.
-    var textRecordString: String { "SpoolKid location: \(name)" }
+    var textRecordString: String {
+        slot == nil ? "SpoolKid location: \(name)" : "SpoolKid printer slot: \(name)"
+    }
 
     func encoded() -> Data? {
-        let object: [String: Any] = [
+        var object: [String: Any] = [
             "protocol": Self.protocolName,
             "version": Self.version,
             "id": uuid.uuidString,
             "name": name
         ]
+        if let slot {
+            object["slot"] = ["printer_id": slot.printerId, "ams_id": slot.amsId, "tray_id": slot.trayId]
+        }
         return try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
 
@@ -60,6 +89,16 @@ nonisolated struct LocationTagPayload: Equatable, Sendable {
         let name = LocationName.trimmed(object["name"] as? String ?? "")
         guard !name.isEmpty else { return nil }
 
-        return LocationTagPayload(uuid: uuid, name: name)
+        var slot: BambuSlot?
+        if let value = object["slot"] {
+            // Present but unreadable is refused, like every other bad field.
+            guard let fields = value as? [String: Any],
+                  let printerId = fields["printer_id"] as? Int, printerId > 0,
+                  let amsId = fields["ams_id"] as? Int, amsId >= 0,
+                  let trayId = fields["tray_id"] as? Int, trayId >= 0 else { return nil }
+            slot = BambuSlot(printerId: printerId, amsId: amsId, trayId: trayId)
+        }
+
+        return LocationTagPayload(uuid: uuid, name: name, slot: slot)
     }
 }
