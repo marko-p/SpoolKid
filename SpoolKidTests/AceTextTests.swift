@@ -209,4 +209,45 @@ struct AceTextTests {
     @Test func presetsAreIdentifiedByMaterial() {
         #expect(AceDryingPreset.all.map(\.id) == AceDryingPreset.all.map(\.material))
     }
+
+    // MARK: - Auto-dry label
+
+    private func multiUnit(autoDry: AceAutoDry?) -> AceUnit {
+        var unit = unit()
+        unit.multiAce = MultiAceUnit(index: 1, autoDry: autoDry, maxDryTempC: 70)
+        return unit
+    }
+
+    @Test func autoDryLabels() {
+        let running = AceAutoDry(enabled: true, running: true, rhStart: 45, rhEnd: 35, tempC: 50)
+        let idle = AceAutoDry(enabled: true, running: false, rhStart: 45, rhEnd: 35, tempC: 50)
+        let off = AceAutoDry(enabled: false, running: false, rhStart: 45, rhEnd: 35, tempC: 50)
+        #expect(AceText.autoDryLabel(multiUnit(autoDry: running), locale: en) == "Auto-drying")
+        #expect(AceText.autoDryLabel(multiUnit(autoDry: idle), locale: en) == "Auto-dry on")
+        #expect(AceText.autoDryLabel(multiUnit(autoDry: off), locale: en) == nil)
+        #expect(AceText.autoDryLabel(unit(), locale: en) == nil)
+    }
+
+    @Test func dryerSummaryJoinsTheAutoDryLabel() {
+        let running = AceAutoDry(enabled: true, running: true, rhStart: 45, rhEnd: 35, tempC: 50)
+        #expect(AceText.dryerSummary(multiUnit(autoDry: running), locale: en) == "Heating to 45°C · 9 min left · Auto-drying")
+        #expect(AceText.dryerSummary(unit(), locale: en) == AceText.dryerLine(unit().dryer, locale: en))
+    }
+
+    // MARK: - multiACE title and version note
+
+    @Test func multiAceTitleUsesNameOrNumber() {
+        var first = unit(name: nil)
+        first.multiAce = MultiAceUnit(index: 1, autoDry: nil, maxDryTempC: 70)
+        var second = unit(name: "Right")
+        second.multiAce = MultiAceUnit(index: 2, autoDry: nil, maxDryTempC: 70)
+        #expect(AceText.title(first, unitCount: 2, locale: en) == "ACE 2 Pro · 2")
+        #expect(AceText.title(second, unitCount: 2, locale: en) == "ACE 2 Pro · Right")
+        #expect(AceText.title(first, unitCount: 1, locale: en) == "ACE 2 Pro")
+    }
+
+    @Test func unsupportedVersionNote() {
+        #expect(AceText.unsupportedNote(for: 2, locale: en) == "This multiACE version isn't supported yet.")
+        #expect(AceText.unsupportedNote(for: nil, locale: en) == nil)
+    }
 }

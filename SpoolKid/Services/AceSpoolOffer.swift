@@ -18,21 +18,28 @@ import Foundation
 
 enum AceSpoolOffer {
     /// The spool claiming the bay's tag, unless the toolhead already shows
-    /// what assigning it would send.
+    /// what assigning it would send. In Spool ID mode a tag no spool claims
+    /// falls back to the `SM<id>` SKU, the only identifier an ACE keeps.
     static func spool(for toolhead: ToolheadState, bay: AceBay?, spools: [Spool],
-                      route: PrinterUsageRoute?, assignsSpoolID: Bool) -> Spool? {
-        guard let uid = bay?.tagUID,
-              let spool = SpoolMappingService.spool(in: spools, claiming: uid) else { return nil }
+                      route: PrinterUsageRoute?, assignsSpoolID: Bool, spoolIDMode: Bool = false) -> Spool? {
+        guard let bay, let spool = claimingSpool(bay: bay, spools: spools, spoolIDMode: spoolIDMode) else { return nil }
         guard case .send(let assignment, _) = ToolheadImportAssignment.send(spool: spool, route: route, assignsSpoolID: assignsSpoolID)
         else { return spool }
         return PrinterCommands.confirms(assignment, state: toolhead) ? nil : spool
+    }
+
+    private static func claimingSpool(bay: AceBay, spools: [Spool], spoolIDMode: Bool) -> Spool? {
+        if let uid = bay.tagUID, let spool = SpoolMappingService.spool(in: spools, claiming: uid) { return spool }
+        guard spoolIDMode, let sku = bay.sku, let id = SpoolLinkSKU.spoolID(fromSKU: sku) else { return nil }
+        return spools.first { $0.id == id }
     }
 
     static func spool(for toolhead: ToolheadState, printer: PrinterService, store: SpoolDataStore) -> Spool? {
         spool(
             for: toolhead, bay: printer.ace.bay(feeding: toolhead.index), spools: store.spools,
             route: printer.usageRoute(connectionTarget: store.connectionTarget),
-            assignsSpoolID: printer.capabilities?.assignsSpoolID == true
+            assignsSpoolID: printer.capabilities?.assignsSpoolID == true,
+            spoolIDMode: store.tagIdentity.honorsSpoolID
         )
     }
 

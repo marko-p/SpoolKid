@@ -54,7 +54,7 @@ struct ScaleSetupView: View {
     /// cannot. Long enough to switch it back on and fetch a spool — this scale
     /// family powers itself down after a few idle seconds, so a short deadline
     /// would condemn a working scale for being asleep.
-    private static let giveUpAfter: TimeInterval = 45
+    static let giveUpAfter: TimeInterval = 45
 
     var body: some View {
         Form {

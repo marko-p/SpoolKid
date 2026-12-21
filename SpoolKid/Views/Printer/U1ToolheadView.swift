@@ -3,8 +3,8 @@
 //  SpoolKid
 //
 //  Purpose: One Snapmaker U1 toolhead, drawn from the real thing's
-//  proportions (about 1 : 2 body, connector bump, orange clip, top band with
-//  the contact window, yellow edge stripes, grey heater block and nozzle),
+//  proportions (about 1 : 2 body, connector bump, orange clip, top band (its
+//  source label), yellow edge stripes, grey heater block and nozzle),
 //  with the loaded filament in a window on the body and the nozzle glowing
 //  when it is warm. Drawn, not a photo: the app shows no brand images.
 //
@@ -28,7 +28,6 @@ nonisolated enum U1ToolheadOutline {
     static let clip = CGRect(x: 4, y: 3, width: 13, height: 7)
     /// The top band runs from the body's top down to here.
     static let topBandBottom: CGFloat = 40
-    static let contactWindow = CGRect(x: 40, y: 14, width: 20, height: 13)
     static let stripes = [
         CGRect(x: 3, y: 44, width: 2.2, height: 146),
         CGRect(x: 94.8, y: 44, width: 2.2, height: 146)
@@ -106,7 +105,6 @@ struct U1ToolheadView: View {
         band.closeSubpath()
         context.fill(band, with: .color(Color(white: 0.17)))
 
-        context.stroke(Path(roundedRect: O.contactWindow, cornerRadius: 2.5), with: .color(Color(white: 0.39)), lineWidth: 1.5)
         for stripe in O.stripes {
             context.fill(Path(stripe), with: .color(Color(hex: "E6D23A") ?? .yellow))
         }
@@ -220,8 +218,12 @@ struct U1ToolheadView: View {
             }
 
             // The data's source sits in the top band, in both details.
+            // Left of centre, so it stays clear of the warning sign.
             if let source = display.sourceLabel {
-                line(source, baseline: 37, size: 7, color: display.sourceIsCue ? Self.orange : Self.secondaryText, scale: scale)
+                Text(source)
+                    .font(.system(size: 11 * scale, weight: .medium))
+                    .foregroundStyle(display.sourceIsCue ? Self.orange : Self.secondaryText)
+                    .fitted(width: 62, scale: scale, center: CGPoint(x: 42, y: 23))
             }
 
             switch detail {

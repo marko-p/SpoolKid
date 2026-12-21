@@ -212,6 +212,24 @@ nonisolated enum BLETranscript {
     /// unprompted packet when the transcript is read somewhere else.
     static let sentPrefix = "sent"
 
+    /// How many different broadcasts are kept per device while scanning.
+    static let broadcastCapacity = 20
+
+    /// The data a device sends with its name, before any connection. Nil when
+    /// it sends none.
+    static func broadcast(manufacturer: Data?, serviceData: [String: Data]) -> String? {
+        var parts = manufacturer.map { ["manufacturer \(hex($0))"] } ?? []
+        parts += serviceData.sorted { $0.key < $1.key }.map { "service \($0.key) \(hex($0.value))" }
+        return parts.isEmpty ? nil : "broadcast " + parts.joined(separator: ", ")
+    }
+
+    /// Adds a broadcast unless it repeats the last one, dropping the oldest
+    /// past `broadcastCapacity`.
+    static func adding(broadcast: String, at: Date, to entries: [BLELogEntry]) -> [BLELogEntry] {
+        guard entries.last?.content != .note(broadcast) else { return entries }
+        return (entries + [BLELogEntry(at: at, content: .note(broadcast))]).suffix(broadcastCapacity)
+    }
+
     /// The shareable capture. Everything needed to work out a protocol from
     /// somewhere other than this phone.
     static func text(

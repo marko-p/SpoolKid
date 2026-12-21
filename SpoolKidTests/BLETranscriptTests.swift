@@ -142,6 +142,36 @@ struct BLETranscriptTests {
     }
 }
 
+/// What a device says without a connection. Some send their reading only this
+/// way, and it is what tells one device from another with the same name (#34).
+struct BLEBroadcastTests {
+
+    private let start = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test func manufacturerAndServiceDataAreSpelledOut() {
+        let text = BLETranscript.broadcast(
+            manufacturer: Data([0x0A, 0xF4]), serviceData: ["FFF0": Data([0x01]), "180F": Data([0x64])]
+        )
+        #expect(text == "broadcast manufacturer 0A F4, service 180F 64, service FFF0 01")
+    }
+
+    @Test func aBroadcastWithoutDataIsNotRecorded() {
+        #expect(BLETranscript.broadcast(manufacturer: nil, serviceData: [:]) == nil)
+    }
+
+    /// The same broadcast repeats several times a second.
+    @Test func onlyChangesAreKeptAndTheNewestSurvive() {
+        var kept: [BLELogEntry] = []
+        for i in 0..<30 {
+            for _ in 0..<3 {
+                kept = BLETranscript.adding(broadcast: "broadcast \(i)", at: start, to: kept)
+            }
+        }
+        #expect(kept.count == BLETranscript.broadcastCapacity)
+        #expect(kept.last?.content == .note("broadcast 29"))
+    }
+}
+
 @MainActor
 struct BLEScaleServiceLogTests {
 

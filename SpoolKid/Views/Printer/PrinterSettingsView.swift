@@ -61,10 +61,10 @@ struct PrinterSettingsView: View {
                 Section {
                     Picker(selection: $addKind) {
                         Text(verbatim: "Snapmaker U1").tag(PrinterModel.snapmakerU1)
-                        Text(verbatim: "BamBuddy").tag(PrinterModel.bambuLab)
+                        Text(verbatim: "Bambu Lab").tag(PrinterModel.bambuLab)
                         Text(verbatim: "Prusa").tag(PrinterModel.prusa)
                     } label: {
-                        Text("Printer", comment: "Add Printer: label of the picker that chooses between a Snapmaker U1 and a Bambu Lab printer through BamBuddy.")
+                        Text("Printer", comment: "Add Printer: label of the picker that chooses between a Snapmaker U1, a Bambu Lab printer through BamBuddy and a Prusa printer.")
                     }
                     .pickerStyle(.segmented)
                     .accessibilityLabel(Text("Printer type", comment: "Add Printer: accessibility label of the picker that chooses the printer type."))

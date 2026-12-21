@@ -96,6 +96,8 @@ struct FeedControls: View {
     let toolhead: ToolheadState
     let bay: AceBay?
     let linkedSpool: Spool?
+    /// The bay this section sits in (a bay sheet): under multiACE Load comes from it.
+    var bayKey: AceBayKey?
     /// Set Filament's assignment, confirmed by the sheet: this section can go
     /// while the write runs (the bay empties, the ACE unlinks).
     let assign: (PendingAssignment) -> Void
@@ -218,7 +220,7 @@ struct FeedControls: View {
         unconfirmed = nil
         let index = toolhead.index
         Task {
-            let outcome = action == .load ? await printer.load(toolhead: index) : await printer.unload(toolhead: index)
+            let outcome = action == .load ? await printer.load(toolhead: index, from: bayKey) : await printer.unload(toolhead: index)
             tapped = nil
             switch outcome {
             case .done, .stopped: break

@@ -18,10 +18,12 @@ import Foundation
 
 nonisolated struct AceStatus: Equatable, Sendable {
     var units: [AceUnit]
+    /// The multiACE state when the printer reports the `ace` object; nil for ace2k.
+    var multiAce: MultiAceState? = nil
 
     /// The objects to subscribe to: the units list, the adapter and each unit.
     static func subscription(objects: [String]) -> [String] {
-        objects.filter { $0 == "ace2k_units" || $0 == "ace2k_u1" || isUnitObject($0) }
+        objects.filter { $0 == "ace2k_units" || $0 == "ace2k_u1" || $0 == "ace" || isUnitObject($0) }
     }
 
     /// The bay that feeds `toolhead`. The adapter maps a head to a list of
@@ -57,6 +59,7 @@ nonisolated struct AceStatus: Equatable, Sendable {
     }
 
     static func parse(status: [String: [String: Any]]) -> AceStatus {
+        if let ace = status["ace"] { return MultiAceStatus.parse(ace) }
         let listed = status["ace2k_units"]?["units"] as? [String]
         let objects = listed ?? status.keys.filter(isUnitObject).sorted()
         let adapterHeads = status["ace2k_u1"]?["heads"] as? [[[String: Any]]] ?? []
@@ -127,7 +130,7 @@ nonisolated struct AceStatus: Equatable, Sendable {
         )
     }
 
-    private static func dryerState(_ raw: String) -> AceDryerState {
+    static func dryerState(_ raw: String) -> AceDryerState {
         switch raw {
         case "idle": .idle
         case "starting": .starting
@@ -172,13 +175,13 @@ nonisolated struct AceStatus: Equatable, Sendable {
 
     /// JSON numbers arrive as either integers or doubles. JSON booleans bridge
     /// to NSNumber too, so they are rejected here.
-    private static func number(_ value: Any?) -> Double? {
+    static func number(_ value: Any?) -> Double? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         return number.doubleValue
     }
 
     /// Nil for values outside Int's range, such as 1e300, rather than trapping.
-    private static func whole(_ value: Any?) -> Int? {
+    static func whole(_ value: Any?) -> Int? {
         number(value).flatMap { Int(exactly: $0.rounded()) }
     }
 }
@@ -203,8 +206,18 @@ nonisolated struct AceUnit: Equatable, Sendable, Identifiable {
     let humidity: Double?
     let dryer: AceDryer
     let bays: [AceBay]
+    /// Set for a multiACE unit; nil for ace2k.
+    var multiAce: MultiAceUnit? = nil
 
     var id: String { object }
+
+    /// multiACE has no per-lane stop and no dryer fault clear, so those controls stay hidden.
+    var canStopLane: Bool { multiAce == nil }
+    var canClearDryerFault: Bool { multiAce == nil }
+
+    var dryTempRange: ClosedRange<Int> {
+        multiAce.map { 15...$0.maxDryTempC } ?? PrinterCommands.dryTempRange
+    }
 }
 
 nonisolated struct AceDryer: Equatable, Sendable {
@@ -246,6 +259,12 @@ nonisolated struct AceBay: Equatable, Sendable, Identifiable {
     let materialSet: Bool?
     /// The 0-based toolhead this bay feeds; nil without the adapter.
     let toolhead: Int?
+    /// The 0-based slot a multiACE command names; nil for ace2k.
+    var slot: Int? = nil
+    /// The tag's format, such as "anycubic"; multiACE only.
+    var tagFormat: String? = nil
+    /// The SKU, such as "SM30"; multiACE only.
+    var sku: String? = nil
 
     var id: Int { lane }
 }

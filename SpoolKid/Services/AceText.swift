@@ -25,8 +25,18 @@ nonisolated enum AceText {
     /// "ACE 2 Pro" for a single unit or an unnamed one; "ACE 2 Pro · b" when
     /// several units are shown and this one has a name.
     static func title(_ unit: AceUnit, unitCount: Int, locale: Locale = .current) -> String {
-        guard unitCount > 1, let name = unit.name else { return "ACE 2 Pro" }
-        return String(localized: LocalizedStringResource("ACE 2 Pro · \(name)", locale: locale, comment: "Printer tab: title of one ACE 2 Pro unit when the printer has several. ACE 2 Pro is the product name and stays as is. The placeholder is the unit's letter, such as b."))
+        // A multiACE unit with no name is told apart by its place (0-based on the wire, 1-based here).
+        let label = unit.name ?? unit.multiAce.map { String($0.index + 1) }
+        guard unitCount > 1, let name = label else { return "ACE 2 Pro" }
+        return String(localized: LocalizedStringResource("ACE 2 Pro · \(name)", locale: locale, comment: "Printer tab: title of one ACE 2 Pro unit when the printer has several. ACE 2 Pro is the product name and stays as is. The placeholder is the unit's name, a letter such as b, or its number such as 2."))
+    }
+
+    // MARK: - Unsupported version
+
+    /// The note shown in place of the units when multiACE reports an API version this app does not read; nil otherwise.
+    static func unsupportedNote(for version: Int?, locale: Locale = .current) -> String? {
+        guard version != nil else { return nil }
+        return String(localized: LocalizedStringResource("This multiACE version isn't supported yet.", locale: locale, comment: "Printer tab: shown in place of the ACE units when the printer's multiACE reports a version of its interface this app does not know yet."))
     }
 
     // MARK: - Summary
@@ -37,7 +47,7 @@ nonisolated enum AceText {
         guard unit.isLinked else {
             return String(localized: LocalizedStringResource("Not connected", locale: locale, comment: "Printer tab: summary of an ACE 2 Pro unit the printer cannot reach or has not linked yet."))
         }
-        let dryer = dryerLine(unit.dryer, locale: locale)
+        let dryer = dryerSummary(unit, locale: locale)
         guard let chamber = unit.chamberC, let humidity = unit.humidity else { return dryer }
         let temperature = celsius(chamber, locale: locale)
         let moisture = percent(humidity, locale: locale)
@@ -68,6 +78,23 @@ nonisolated enum AceText {
         case .idle, .cooldown, .fault, .other:
             return nil
         }
+    }
+
+    // MARK: - Auto-dry
+
+    /// "Auto-drying" while a multiACE unit's humidity auto-dry runs, "Auto-dry on"
+    /// when it is switched on and idle; nil when off or for an ace2k unit.
+    static func autoDryLabel(_ unit: AceUnit, locale: Locale = .current) -> String? {
+        guard let autoDry = unit.multiAce?.autoDry, autoDry.enabled || autoDry.running else { return nil }
+        if autoDry.running {
+            return String(localized: LocalizedStringResource("Auto-drying", locale: locale, comment: "Printer tab: the ACE unit's humidity auto-dry is running now."))
+        }
+        return String(localized: LocalizedStringResource("Auto-dry on", locale: locale, comment: "Printer tab: the ACE unit's humidity auto-dry is switched on and waiting for the air to get humid."))
+    }
+
+    /// The dryer line, then the auto-dry label when there is one.
+    static func dryerSummary(_ unit: AceUnit, locale: Locale = .current) -> String {
+        [dryerLine(unit.dryer, locale: locale), autoDryLabel(unit, locale: locale)].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - Dryer

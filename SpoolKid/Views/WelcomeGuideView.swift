@@ -429,7 +429,7 @@ struct WelcomeGuideView: View {
                     Text("Enter your printer's IP address or host name. You can skip this and set it up later in Settings.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("Bambu printer with BamBuddy? Add it later in Settings → Printers.", comment: "Welcome guide printer step, footnote: Bambu printers are added in Settings, not here.")
+                    Text("Bambu printer with BamBuddy, or a Prusa? Add it later in Settings → Printers.", comment: "Welcome guide printer step, footnote: Bambu and Prusa printers are added in Settings, not here. BamBuddy is a name; keep it.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

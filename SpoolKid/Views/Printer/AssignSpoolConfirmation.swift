@@ -2,7 +2,7 @@
 //  AssignSpoolConfirmation.swift
 //  SpoolKid
 //
-//  Purpose: The Assign Spool popup, in the style of Load's: "Assign to T2",
+//  Purpose: The Assign Spool popup, a centred alert: "Assign to T2",
 //  the one most important line (`ToolheadAssignmentWarning.line`), the button
 //  and Cancel. The button sends the spool in the background; anything but a
 //  confirmed write ends in a "Couldn't Assign" alert. Replaced the Assign
@@ -37,18 +37,21 @@ private struct AssignSpoolConfirmation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(
+            // A centred alert, not a confirmation dialog: iOS 26 opens the
+            // dialog from the tapped button, where its glass sat on the
+            // orange buttons and hid its own orange text (owner, 2026-12-16).
+            .alert(
                 title,
                 isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                titleVisibility: .visible,
                 presenting: pending
             ) { pending in
                 if let toolhead = toolhead(for: pending), let warning = warning(for: pending, toolhead: toolhead) {
                     Button("Assign to \(toolhead.name)") { assign(pending, to: toolhead, force: warning.needsForce) }
                 }
+                Button("Cancel", role: .cancel) {}
             } message: { pending in
                 if let toolhead = toolhead(for: pending), let warning = warning(for: pending, toolhead: toolhead) {
-                    Text(warning.line)
+                    Text([warning.line, multiAceNote(for: pending, toolhead: toolhead)].compactMap { $0 }.joined(separator: "\n"))
                 }
             }
             .alert(
@@ -70,28 +73,22 @@ private struct AssignSpoolConfirmation: ViewModifier {
         printer.toolheads.first { $0.index == pending.toolhead }
     }
 
-    private var sharesSpoolman: Bool {
-        PrinterService.sharesSpoolman(printerServer: printer.spoolmanServer, connectionTarget: store.connectionTarget)
+    /// Said only when multiACE would have bound the spool to a bay but uses another Spoolman.
+    private func multiAceNote(for pending: PendingAssignment, toolhead: ToolheadState) -> String? {
+        let plan = MultiAceBind.plan(ace: printer.ace, toolhead: toolhead.index, spoolID: pending.spool.id, connectionTarget: store.connectionTarget)
+        guard plan == .otherSpoolman else { return nil }
+        return String(localized: "multiACE uses a different Spoolman, so the bay won't be bound.", comment: "Assign Spool popup, second line: the printer's multiACE is linked to a different Spoolman than the app's, so Assign sets the toolhead but won't bind the spool to the ACE bay.")
     }
 
     private func warning(for pending: PendingAssignment, toolhead: ToolheadState) -> (line: String, needsForce: Bool)? {
-        guard let capabilities = printer.capabilities else { return nil }
-        return ToolheadAssignmentWarning.line(
-            toolhead: toolhead, tag: pending.tag, capabilities: capabilities,
-            spoolLinkResolves: sharesSpoolman && capabilities.assignsSpoolID && !pending.spool.cardUIDs.isEmpty,
-            otherSpoolman: !sharesSpoolman && capabilities.assignsSpoolID
-        )
+        ToolheadImportAssignment.warning(spool: pending.spool, tag: pending.tag, toolhead: toolhead, printer: printer, store: store)
     }
 
     private func assign(_ pending: PendingAssignment, to toolhead: ToolheadState, force: Bool) {
-        // The popup's button is the confirmation, so a forced write is sent as is.
-        let step = ToolheadImportAssignment.send(
-            spool: pending.spool, route: printer.usageRoute(connectionTarget: store.connectionTarget),
-            assignsSpoolID: printer.capabilities?.assignsSpoolID == true
-        )
         working = true
         Task {
-            let outcome = await ToolheadImportAssignment.perform(step, toolhead: toolhead.index, force: force, printer: printer)
+            let outcome = await ToolheadImportAssignment.assignConfirmed(pending.spool, toolhead: toolhead.index, force: force,
+                                                                         printer: printer, store: store)
             working = false
             if outcome != .confirmed {
                 problem = outcome?.message ?? ToolheadWriteOutcome.notConfirmed.message

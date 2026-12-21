@@ -40,6 +40,8 @@ struct TagsTabView: View {
     @Environment(\.readerAvailability) private var readers
     /// The reader the scan in flight runs on, fixed when it starts.
     @State private var scanRun = TagReaderRun()
+    /// The reader the alert's message is about. Unlike the run, it outlives the scan.
+    @State private var alertReader: TagReader = .iPhone
 
     /// The ACTIVE backend's validated-connection flag.
     private var availability = BackendAvailability()
@@ -302,6 +304,7 @@ struct TagsTabView: View {
                                 scanResult = result
                                 navigateToScanHub = true
                             case .invalidQRCode:
+                                alertReader = .iPhone
                                 nfcManager.alertMessage = String(localized: "Invalid QR Code format", comment: "Alert message on the Tags tab when a scanned QR code is neither a backend label nor a web address.")
                             }
                         },
@@ -393,7 +396,7 @@ struct TagsTabView: View {
                 get: { !nfcManager.alertMessage.isEmpty },
                 set: { _ in nfcManager.alertMessage = "" }
             )) {
-                Alert(title: Text("NFC Error"), message: Text(nfcManager.alertMessage), dismissButton: .default(Text("OK")))
+                Alert(title: Text(TagReaderOption.alertTitle(for: alertReader)), message: Text(nfcManager.alertMessage), dismissButton: .default(Text("OK")))
             }
         }
     }
@@ -523,6 +526,7 @@ struct TagsTabView: View {
                     tagReader, purpose: .read, printer: printer, store: store,
                     deviceReadsNFC: readers.deviceReadsNFC) else { return }
                 scanRun = started
+                alertReader = started.reader
                 nfcManager.startScanning(queryingChipDetails: true, reader: scanRun.reader)
             }
             .disabled(nfcManager.isScanning || !TagReaderOption.canStart(

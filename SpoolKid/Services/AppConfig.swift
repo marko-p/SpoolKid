@@ -119,6 +119,10 @@ nonisolated struct AppConfig {
     static let legacyPrinterAssignmentWatchKey = "printer_assignment_watch"        // Data, unregistered (legacy)
     /// The ACE 2 Pro unit cards the user opened on the Printer tab: `AceFoldState`, newline-joined unit objects, String, unregistered (default: all folded).
     static let aceOpenedUnitsKey = "printer_ace_opened_units"                // String, unregistered
+    /// DEBUG launch argument `-ace_fixture N` (1 to 4): preview ACE 2 Pro units that do not exist on the printer. Int, unregistered (default 0 = off).
+    static let aceFixtureKey = "ace_fixture"
+    /// DEBUG launch argument `-ace_fixture_multiace 1`: preview a multiACE unit built from a live capture. Int, unregistered (default 0 = off).
+    static let aceFixtureMultiAceKey = "ace_fixture_multiace"
     /// The Bambu printer's AMS cards the user opened: `AceFoldState` storage of ids "<serial> ams <unit>" / "<serial> external", String, unregistered (default: all folded).
     static let bambuAmsCardsOpenedKey = "printer_bambu_ams_opened"
     /// Whether the Printer tab's camera card is open (it polls only then), Bool, unregistered (default false: folded).

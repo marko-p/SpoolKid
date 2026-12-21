@@ -53,6 +53,8 @@ struct PrinterTabView: View {
     @State private var scanned: PendingAssignment?
     @State private var toConfirm: PendingAssignment?
     @State private var assigningScanned = false
+    @State private var confirmingAssignAll = false
+    @State private var assigningAll = false
     @State private var scanProblem: String?
     @State private var refreshProblem: String?
     @State private var toolheadWidth: CGFloat = 0
@@ -215,6 +217,7 @@ struct PrinterTabView: View {
             AceDryerSheet(unitID: selection.unit)
         }
         .assignSpoolConfirmation($toConfirm, working: $assigningScanned)
+        .assignAllConfirmation(isPresented: $confirmingAssignAll, working: $assigningAll)
         .confirmationDialog(
             "Which toolhead?",
             isPresented: Binding(get: { scanned != nil }, set: { if !$0 { scanned = nil } }),
@@ -255,6 +258,7 @@ struct PrinterTabView: View {
     /// The printer's ACE units; in a debug build a launch argument swaps in fixture units.
     private var displayedUnits: [AceUnit] {
         #if DEBUG
+        if AceFixture.requestsMultiAce { return AceFixture.multiAceUnits() }
         if AceFixture.requestedCount > 0 { return AceFixture.units(AceFixture.requestedCount) }
         #endif
         return printer.ace.units
@@ -274,7 +278,7 @@ struct PrinterTabView: View {
     /// Fixture units do not exist on the printer, so nothing they offer may reach it.
     private var usesFixture: Bool {
         #if DEBUG
-        return AceFixture.requestedCount > 0
+        return AceFixture.isActive
         #else
         return false
         #endif
@@ -341,7 +345,7 @@ struct PrinterTabView: View {
                     BottomBarButton(title: String(localized: "Scan Tag", comment: "Printer tab bottom bar icon button: read an NFC tag at an RFID reader."), systemImage: "wave.3.right", prominent: true, large: true) {
                         scanner.startScanning(rejectingLocationTags: true)
                     }
-                    .disabled(!isOnline || printer.activity.blocksWrites || assigningScanned)
+                    .disabled(!isOnline || printer.activity.blocksWrites || assigningScanned || assigningAll)
                 }
             }
     }
@@ -451,11 +455,24 @@ struct PrinterTabView: View {
         )
     }
 
+    /// Shown in both layouts when the printer's multiACE reports a version this app does not read.
+    @ViewBuilder private var unsupportedNote: some View {
+        if layout.isVisible(.ace), let note = AceText.unsupportedNote(for: printer.ace.multiAce?.unsupportedVersion) {
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+        }
+    }
+
     private var portraitContent: some View {
         VStack(spacing: 16) {
             if layout.isVisible(.status) { infoCard() }
             if showsCamera { PrinterCameraCard() }
             if !shownUnits.isEmpty { aceCards }
+            unsupportedNote
+            assignAllStrip
             toolheadRow(maxWidth: toolheadMaxWidth)
                 .opacity(isOnline ? 1 : 0.5)
         }
@@ -507,10 +524,26 @@ struct PrinterTabView: View {
                 }
             },
             row: {
-                toolheadRow(maxWidth: width)
-                    .opacity(isOnline ? 1 : 0.5)
+                VStack(spacing: 8) {
+                    unsupportedNote
+                    assignAllStrip
+                    toolheadRow(maxWidth: width)
+                        .opacity(isOnline ? 1 : 0.5)
+                }
             }
         )
+    }
+
+    /// Shown while ACE bays found spools their toolheads don't hold; gone in the batch mode.
+    @ViewBuilder
+    private var assignAllStrip: some View {
+        let items = AssignAll.items(printer: printer, store: store)
+        if !items.isEmpty, !inBatchMode {
+            AssignAllStrip(items: items, spoolman: AssignAll.sendsSpoolmanID(printer: printer, store: store)) {
+                confirmingAssignAll = true
+            }
+            .disabled(!isOnline || printer.activity.blocksWrites || assigningAll || assigningScanned)
+        }
     }
 
     private func aceSpool(_ bay: AceBay) -> Spool? {

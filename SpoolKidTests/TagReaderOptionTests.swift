@@ -313,4 +313,9 @@ import Testing
         #expect(toolhead.toolheadFailure(alertMessage: "") == nil)
         #expect(TagReaderRun.iPhone.toolheadFailure(alertMessage: "Something") == nil)
     }
+
+    @Test func aPrinterReadersAlertIsNotCalledAnNFCError() {
+        #expect(TagReaderOption.alertTitle(for: .iPhone) == "NFC Error")
+        #expect(TagReaderOption.alertTitle(for: .toolhead(2)) == "RFID Reader Error")
+    }
 }

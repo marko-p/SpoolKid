@@ -123,6 +123,11 @@ final class PrinterService: ObservableObject {
     /// Keeps the screen on while a batch runs: the app sends every step itself.
     var keepAwake: (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 }
 
+    func beginFeed(_ toolhead: Int) { runningFeed.insert(toolhead) }
+    func endFeed(_ toolhead: Int) { runningFeed.remove(toolhead) }
+    func setBatchCurrent(_ toolhead: Int) { batch?.current = toolhead }
+    func markBatchFinished(_ toolhead: Int) { batch?.finished.insert(toolhead) }
+
     private var batchRunning: Bool { batch != nil && batch?.outcome == nil }
 
     /// Tag reads and writes in flight; a switch would abandon them. Published
@@ -140,7 +145,7 @@ final class PrinterService: ObservableObject {
     let printer: SavedPrinter?
     var profile: PrinterProfile { printer?.model.profile ?? .snapmakerU1 }
 
-    private static var busyMessage: String {
+    static var busyMessage: String {
         String(localized: "The printer is busy with a print.", comment: "Printer error: a toolhead can't be changed while a print runs.")
     }
 
@@ -169,7 +174,7 @@ final class PrinterService: ObservableObject {
     private var graceWaiting: Set<UUID> = []
     private let sleep: (Duration) async -> Void
 
-    private var transport: PrinterTransport?
+    private(set) var transport: PrinterTransport?
     /// Set by `close()`: this service was replaced or its printer removed, so
     /// nothing it has in flight may write credentials or go online.
     private var isClosed = false
@@ -570,10 +575,11 @@ final class PrinterService: ObservableObject {
 
     /// Sends `gcode` and waits until `evaluate`, run on every state update,
     /// gives an outcome, or `timeout` passes. The reply to the command never
-    /// decides: a refusal fails it, anything else is left to the state.
+    /// decides: a refusal fails it (after `rejectionGrace`, if given, unless the
+    /// state then shows the action done), anything else is left to the state.
     /// With no `gcode` it only waits: for a step the printer started itself.
-    private func run(
-        _ gcode: String?, timeout: Duration, notConfirmed: String, failureGrace: Duration = .zero, id: UUID = UUID(),
+    func run(
+        _ gcode: String?, timeout: Duration, notConfirmed: String, failureGrace: Duration = .zero, rejectionGrace: Duration? = nil, id: UUID = UUID(),
         queue: ((Bool) -> Void)? = nil,
         begin: () -> Void, cleanup: @escaping () -> Void, evaluate: @escaping () -> PrinterActionOutcome?
     ) async -> PrinterActionOutcome {
@@ -585,6 +591,14 @@ final class PrinterService: ObservableObject {
                     do {
                         _ = try await transport.call("printer.gcode.script", params: ["script": gcode], timeout: .seconds(600))
                     } catch MoonrakerError.rejected(let reason) {
+                        if let rejectionGrace, let self {
+                            // The reply can outrun the state push that says it worked: weigh it after a grace.
+                            await self.sleep(rejectionGrace)
+                            if let waiter = self.waiters[id], case .done? = waiter.evaluate() {
+                                self.settle(id, .done)
+                                return
+                            }
+                        }
                         self?.settle(id, .failed(reason))
                     } catch {
                         self?.logger.info("Printer action ended without a reply: \(error.localizedDescription, privacy: .public)")
@@ -627,7 +641,7 @@ final class PrinterService: ObservableObject {
             text.removeFirst(marker.count)
             break
         }
-        console.append(PrinterConsoleLine(date: Date(), text: text))
+        console.append(PrinterConsoleLine(date: Date(), text: text, isError: raw.hasPrefix("!! ")))
         if console.count > Self.consoleLimit { console.removeFirst(console.count - Self.consoleLimit) }
     }
 
@@ -725,12 +739,15 @@ final class PrinterService: ObservableObject {
 
     // MARK: - ACE and feed actions
 
-    func load(toolhead: Int) async -> PrinterActionOutcome {
-        await feedAction(toolhead: toolhead, gcode: PrinterCommands.load(toolhead: toolhead), active: .loading, finished: .loaded)
+    /// `bay` is the ACE bay the user loads from (the bay sheet), when it names one.
+    func load(toolhead: Int, from bay: AceBayKey? = nil) async -> PrinterActionOutcome {
+        if multiAceFeeds(toolhead) || (bay != nil && ace.multiAce != nil) { return await multiAceLoad(toolhead: toolhead, from: bay) }
+        return await feedAction(toolhead: toolhead, gcode: PrinterCommands.load(toolhead: toolhead), active: .loading, finished: .loaded)
     }
 
     func unload(toolhead: Int) async -> PrinterActionOutcome {
-        await feedAction(toolhead: toolhead, gcode: PrinterCommands.unload(toolhead: toolhead), active: .unloading, finished: .unloaded)
+        if multiAceFeeds(toolhead) { return await multiAceUnload(toolhead: toolhead) }
+        return await feedAction(toolhead: toolhead, gcode: PrinterCommands.unload(toolhead: toolhead), active: .unloading, finished: .unloaded)
     }
 
     private func feedAction(toolhead: Int, gcode: String, active: FeedPhase, finished: FeedPhase) async -> PrinterActionOutcome {
@@ -757,7 +774,10 @@ final class PrinterService: ObservableObject {
     }
 
     /// The console line that says why a feed on this toolhead failed, else its code.
-    private func feedFailureReason(toolhead: Int, code: String, since: Date) -> String {
+    func feedFailureReason(toolhead: Int, code: String, since: Date) -> String {
+        if multiAceFeeds(toolhead) {
+            return multiAceFailureLine(toolhead: toolhead, since: since) ?? multiAceFailureLine(toolhead: toolhead, since: since, errorsOnly: false) ?? code
+        }
         let lanes = ace.units.flatMap(\.bays).filter { $0.toolhead == toolhead }.map(\.lane)
         return latestConsoleLine(matching: { Self.consoleLine($0, concerns: toolhead, lanes: lanes) }, since: since) ?? code
     }
@@ -784,7 +804,9 @@ final class PrinterService: ObservableObject {
         batch = FeedBatchRun(kind: kind, toolheads: chosen)
         runningFeed.formUnion(chosen)
         keepAwake(true)
-        let outcome = await walkBatch(FeedBatch.steps(kind, toolheads: chosen))
+        let outcome = ace.multiAce != nil
+            ? await walkMixedBatch(kind, toolheads: chosen)
+            : await walkBatch(FeedBatch.steps(kind, toolheads: chosen))
         keepAwake(false)
         runningFeed.subtract(chosen)
         batch?.current = nil
@@ -803,7 +825,7 @@ final class PrinterService: ObservableObject {
         if batch?.outcome != nil { batch = nil }
     }
 
-    private func walkBatch(_ steps: [FeedBatchStep]) async -> FeedBatchOutcome {
+    func walkBatch(_ steps: [FeedBatchStep]) async -> FeedBatchOutcome {
         if case .failed(let reason)? = await send(PrinterCommands.batchStart) {
             return .failed(toolhead: nil, reason: reason)
         }
@@ -905,11 +927,16 @@ final class PrinterService: ObservableObject {
     }
 
     /// Why a Load, Unload or Eject on this toolhead can't start; nil when it can.
-    private func feedRefusal(toolhead: Int?) -> PrinterActionOutcome? {
+    func feedRefusal(toolhead: Int?) -> PrinterActionOutcome? {
         if activity.blocksWrites { return .failed(Self.busyMessage) }
+        let busy = String(localized: "This toolhead is already loading or unloading.", comment: "Printer error: a second Load/Unload was tapped while one runs.")
+        if let multi = ace.multiAce, multi.swapInProgress || multi.unloadAllActive
+            || (toolhead.map(multi.headLoading.contains) ?? false) {
+            return .failed(busy)
+        }
         if let toolhead, runningFeed.contains(toolhead) || Self.isMoving(feed[toolhead]?.phase)
             || ejecting.contains(where: { $0.toolhead == toolhead }) {
-            return .failed(String(localized: "This toolhead is already loading or unloading.", comment: "Printer error: a second Load/Unload was tapped while one runs."))
+            return .failed(busy)
         }
         return nil
     }
@@ -943,9 +970,17 @@ final class PrinterService: ObservableObject {
             let name = "T\(toolhead + 1)"
             return .failed(String(localized: "Unload \(name) first. Ejecting now could snap the filament in the toolhead.", comment: "Printer error: Eject tapped on an ACE bay whose filament is loaded in a toolhead. The placeholder is the toolhead such as T4."))
         }
+        // A multiACE command names the slot the status reported: never guessed from the lane.
+        var gcode = PrinterCommands.eject(unit: unit.name, lane: bay.lane)
+        if let multi = unit.multiAce {
+            guard let slot = bay.slot else {
+                return .failed(String(localized: "SpoolKid can't tell which slot of the ACE this bay is, so it didn't eject.", comment: "Printer error: an Eject was tapped on a multiACE bay whose slot number the printer did not report."))
+            }
+            gcode = PrinterCommands.multiAceEject(ace: multi.index, slot: slot)
+        }
         let id = UUID()
         return await run(
-            PrinterCommands.eject(unit: unit.name, lane: bay.lane), timeout: .seconds(90),
+            gcode, timeout: .seconds(90),
             notConfirmed: String(localized: "The ACE hasn't reported the bay as empty yet.", comment: "Printer error: an ACE bay Eject was sent but the unit still reports filament in it."),
             id: id,
             begin: { ejecting.insert(key); ejectWaiters[key] = id },
@@ -977,13 +1012,17 @@ final class PrinterService: ObservableObject {
     }
 
     func startDrying(_ unit: AceUnit, tempC: Int, minutes: Int) async -> PrinterActionOutcome {
-        await dryerAction(unit, gcode: PrinterCommands.dry(unit: unit.name, tempC: tempC, minutes: minutes)) {
+        let gcode = unit.multiAce.map {
+            PrinterCommands.multiAceDry(ace: $0.index, tempC: tempC, minutes: minutes, tempRange: unit.dryTempRange)
+        } ?? PrinterCommands.dry(unit: unit.name, tempC: tempC, minutes: minutes)
+        return await dryerAction(unit, gcode: gcode) {
             [.starting, .heating, .drying].contains($0.state)
         }
     }
 
     func stopDrying(_ unit: AceUnit) async -> PrinterActionOutcome {
-        await dryerAction(unit, gcode: PrinterCommands.dryStop(unit: unit.name)) {
+        let gcode = unit.multiAce.map { PrinterCommands.multiAceDryStop(ace: $0.index) } ?? PrinterCommands.dryStop(unit: unit.name)
+        return await dryerAction(unit, gcode: gcode) {
             [.cooldown, .idle].contains($0.state)
         }
     }
@@ -1002,6 +1041,11 @@ final class PrinterService: ObservableObject {
     /// a heat-up) holds the command in Klipper's queue, and the unit stays
     /// busy, so no second command is queued behind it.
     private func dryerAction(_ unit: AceUnit, gcode: String, reached: @escaping (AceDryer) -> Bool) async -> PrinterActionOutcome {
+        await unitAction(unit, gcode: gcode, reached: { reached($0.dryer) })
+    }
+
+    /// As above, for a change the unit shows outside its dryer (auto-dry settings).
+    func unitAction(_ unit: AceUnit, gcode: String, reached unitReached: @escaping (AceUnit) -> Bool) async -> PrinterActionOutcome {
         guard ace.units.contains(where: { $0.object == unit.object }) else {
             return .failed(String(localized: "This ACE isn't connected.", comment: "Printer error: a dryer action for an ACE unit the printer no longer reports."))
         }
@@ -1022,13 +1066,13 @@ final class PrinterService: ObservableObject {
             evaluate: { [weak self] in
                 // A dropped link resets the state, which is not a change the unit made.
                 guard let current = self?.ace.units.first(where: { $0.object == unit.object }), current.isLinked else { return nil }
-                return reached(current.dryer) ? .done : nil
+                return unitReached(current) ? .done : nil
             }
         )
     }
 
     /// Nil once the printer ran the command.
-    private func send(_ gcode: String) async -> ToolheadWriteOutcome? {
+    func send(_ gcode: String) async -> ToolheadWriteOutcome? {
         guard !activity.blocksWrites else { return .failed(Self.busyMessage) }
         guard let transport else { return .failed(MoonrakerError.notConnected.localizedDescription) }
         do {
@@ -1131,4 +1175,6 @@ extension PrinterService: PrinterTagGateway {
 nonisolated struct PrinterConsoleLine: Equatable, Sendable {
     let date: Date
     let text: String
+    /// Klipper marked it "!! ", its error prefix.
+    var isError = false
 }

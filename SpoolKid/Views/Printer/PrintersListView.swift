@@ -15,8 +15,6 @@
 import SwiftUI
 
 struct PrintersListView: View {
-    /// The printer model's name: a brand, not translated.
-    private let printerModel = "Snapmaker U1"
     @EnvironmentObject private var registry: PrinterRegistry
     @State private var showsAdd = false
     @State private var toRemove: SavedPrinter?
@@ -64,7 +62,7 @@ struct PrintersListView: View {
                         Image(systemName: "printer")
                     }
                 } description: {
-                    Text("Add a \(printerModel) to see its toolheads on the Printer tab.", comment: "Empty state of the saved printers list: what adding a printer gives. The placeholder is the printer model's name, Snapmaker U1; keep it as it is in every language.")
+                    Text("Add a printer to see what it holds on the Printer tab.", comment: "Empty state of the saved printers list: what adding a printer gives.")
                 } actions: {
                     Button { showsAdd = true } label: {
                         Text("Add Printer")

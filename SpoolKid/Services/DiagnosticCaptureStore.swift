@@ -222,6 +222,18 @@ nonisolated enum DiagnosticCaptureStore {
                 ),
                 directory: directory
             )
+        case .writeFailure:
+            guard let capture = try? WriteCapture.decoder.decode(WriteCapture.self, from: data) else {
+                logger.error("Unreadable capture at \(name, privacy: .public)")
+                return nil
+            }
+            return DiagnosticCapture(
+                id: name,
+                kind: kind,
+                capturedAt: capture.capturedAt,
+                summary: WriteCapture.describe(format: capture.format, failure: capture.failure),
+                directory: directory
+            )
         case .scaleCapture, .scalePhotos:
             // Not listed in the hub today; skipped rather than shown as broken.
             return nil

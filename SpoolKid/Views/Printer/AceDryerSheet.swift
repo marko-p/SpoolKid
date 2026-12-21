@@ -35,8 +35,54 @@ struct AceDryerSheet: View {
             start: { unit, temp, minutes in await printer.startDrying(unit, tempC: temp, minutes: minutes) },
             stop: { await printer.stopDrying($0) },
             clearFault: { await printer.clearDryerFault($0) },
-            setMode: { unit, mode in await printer.setDryerMode(unit, mode) }
+            setMode: { unit, mode in await printer.setDryerMode(unit, mode) },
+            setAutoDry: { unit, enabled, form in
+                await printer.setAutoDry(unit, enabled: enabled, rhStart: form.rhStart, rhEnd: form.rhEnd, tempC: form.tempC)
+            }
         )
+    }
+}
+
+/// The auto-dry settings as the sheet edits them: whole numbers, on the
+/// steppers' grid. The printer reports humidity as a Double, so a stored value
+/// is rounded to compare.
+nonisolated struct AutoDryForm: Equatable {
+    var rhStart: Int
+    var rhEnd: Int
+    var tempC: Int
+
+    /// The stored values, rounded: a value set elsewhere (47.5 % on multiACE's
+    /// own page) is kept as it is until the user edits that control.
+    init(_ autoDry: AceAutoDry) {
+        rhStart = Int(autoDry.rhStart.rounded())
+        rhEnd = Int(autoDry.rhEnd.rounded())
+        tempC = autoDry.tempC
+    }
+
+    /// An edited value on the controls' 5-step grid, within `range`.
+    static func snapped(_ value: Int, in range: ClosedRange<Int>) -> Int {
+        min(max(Int((Double(value) / 5).rounded()) * 5, range.lowerBound), range.upperBound)
+    }
+
+    /// Both thresholds and the temperature in range, and the start at least
+    /// `autoDryMinGap` above the stop (the printer would refuse less).
+    var isValid: Bool {
+        PrinterCommands.autoDryRHRange.contains(rhStart)
+            && PrinterCommands.autoDryRHRange.contains(rhEnd)
+            && PrinterCommands.autoDryTempRange.contains(tempC)
+            && rhStart >= rhEnd + PrinterCommands.autoDryMinGap
+    }
+
+    func changed(from autoDry: AceAutoDry) -> Bool {
+        self != AutoDryForm(autoDry)
+    }
+
+    /// Whether Save has something to send: turning on, or editing while on,
+    /// needs a valid form that differs from what the unit has (or it was off);
+    /// turning off needs the unit to be on.
+    func canSave(enabled: Bool, stored: AceAutoDry) -> Bool {
+        guard enabled else { return stored.enabled }
+        return isValid && (!stored.enabled || changed(from: stored))
     }
 }
 
@@ -52,6 +98,8 @@ struct AceDryerContent: View {
     let stop: (AceUnit) async -> PrinterActionOutcome
     let clearFault: (AceUnit) async -> PrinterActionOutcome
     let setMode: (AceUnit, AceDryerMode) async -> PrinterActionOutcome
+    /// Switch and settings of the humidity auto-dry (multiACE only).
+    let setAutoDry: (AceUnit, Bool, AutoDryForm) async -> PrinterActionOutcome
 
     @Environment(\.dismiss) private var dismiss
     @State private var tempC: Int
@@ -60,10 +108,14 @@ struct AceDryerContent: View {
     @State private var unconfirmed: String?
     @State private var failure: String?
     @State private var confirmsHumidity = false
+    @State private var autoEnabled: Bool
+    @State private var autoForm: AutoDryForm
 
-    private enum Work { case starting, stopping, clearing, mode }
+    private enum Work { case starting, stopping, clearing, mode, autoDry }
 
     private static let tempStep = 5
+    /// What the form shows before the unit has reported its auto-dry.
+    private static let noAutoDry = AceAutoDry(enabled: false, running: false, rhStart: 45, rhEnd: 35, tempC: 50)
     private static let minuteSteps = [0, 15, 30, 45]
 
     init(
@@ -71,7 +123,8 @@ struct AceDryerContent: View {
         start: @escaping (AceUnit, Int, Int) async -> PrinterActionOutcome,
         stop: @escaping (AceUnit) async -> PrinterActionOutcome,
         clearFault: @escaping (AceUnit) async -> PrinterActionOutcome,
-        setMode: @escaping (AceUnit, AceDryerMode) async -> PrinterActionOutcome
+        setMode: @escaping (AceUnit, AceDryerMode) async -> PrinterActionOutcome,
+        setAutoDry: @escaping (AceUnit, Bool, AutoDryForm) async -> PrinterActionOutcome
     ) {
         self.unit = unit
         self.title = title
@@ -82,13 +135,23 @@ struct AceDryerContent: View {
         self.stop = stop
         self.clearFault = clearFault
         self.setMode = setMode
-        // The last profile the dryer ran, on the pickers' grid; 45 °C and 6 h without one.
-        let range = PrinterCommands.dryTempRange
-        let temp = unit?.dryer.lastTempC ?? 45
-        let snapped = (Double(temp) / Double(Self.tempStep)).rounded() * Double(Self.tempStep)
-        _tempC = State(initialValue: min(max(Int(snapped), range.lowerBound), range.upperBound))
-        let last = unit?.dryer.lastMinutes ?? 360
-        _minutes = State(initialValue: Self.clamp(minutes: last))
+        self.setAutoDry = setAutoDry
+        let stored = unit?.multiAce?.autoDry ?? Self.noAutoDry
+        _autoEnabled = State(initialValue: stored.enabled)
+        _autoForm = State(initialValue: AutoDryForm(stored))
+        let start = Self.startingProfile(unit)
+        _tempC = State(initialValue: start.tempC)
+        _minutes = State(initialValue: start.minutes)
+    }
+
+    /// What the sheet opens with: the last profile the dryer ran, on the pickers' grid;
+    /// without one 45 °C and 6 h, or multiACE's own 55 °C and 4 h.
+    static func startingProfile(_ unit: AceUnit?) -> (tempC: Int, minutes: Int) {
+        let range = unit?.dryTempRange ?? PrinterCommands.dryTempRange
+        let isMulti = unit?.multiAce != nil
+        let temp = unit?.dryer.lastTempC ?? (isMulti ? 55 : 45)
+        let snapped = (Double(temp) / Double(tempStep)).rounded() * Double(tempStep)
+        return (min(max(Int(snapped), range.lowerBound), range.upperBound), clamp(minutes: unit?.dryer.lastMinutes ?? (isMulti ? 240 : 360)))
     }
 
     /// What the wheels can show: a multiple of 15 minutes, at least 15, at most 24 h,
@@ -109,6 +172,7 @@ struct AceDryerContent: View {
                 statusSection
                 if let unit, unit.isLinked {
                     actionSection(unit)
+                    if let autoDry = unit.multiAce?.autoDry { autoDrySection(unit, autoDry) }
                     if unit.dryer.mode != nil { modeSection(unit) }
                 }
             }
@@ -116,6 +180,14 @@ struct AceDryerContent: View {
             // The unit has shown a change, so "not reported yet" no longer holds.
             .onChange(of: unit?.dryer.state) { unconfirmed = nil }
             .onChange(of: unit?.dryer.mode) { unconfirmed = nil }
+            .onChange(of: unit?.multiAce?.autoDry) { old, new in
+                unconfirmed = nil
+                // Follow the printer unless the user has edited the form since the last sync.
+                let previous = old ?? Self.noAutoDry
+                guard let new, autoEnabled == previous.enabled, autoForm == AutoDryForm(previous) else { return }
+                autoEnabled = new.enabled
+                autoForm = AutoDryForm(new)
+            }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -177,7 +249,7 @@ struct AceDryerContent: View {
         case .idle:
             Section {
                 Picker(selection: $tempC) {
-                    ForEach(Array(stride(from: PrinterCommands.dryTempRange.lowerBound, through: PrinterCommands.dryTempRange.upperBound, by: Self.tempStep)), id: \.self) { value in
+                    ForEach(Array(stride(from: unit.dryTempRange.lowerBound, through: unit.dryTempRange.upperBound, by: Self.tempStep)), id: \.self) { value in
                         Text(AceText.celsius(Double(value), locale: .current)).tag(value)
                     }
                 } label: {
@@ -185,7 +257,7 @@ struct AceDryerContent: View {
                 }
                 .frame(minHeight: 44)
                 durationWheels
-                presetRow
+                presetRow(unit)
             }
             Section {
                 primaryButton(
@@ -207,6 +279,11 @@ struct AceDryerContent: View {
             Section {
                 Label(AceText.dryerLine(unit.dryer), systemImage: "snowflake")
                     .foregroundStyle(.secondary)
+            }
+        case .fault where !unit.canClearDryerFault:
+            Section {
+                Label(AceText.dryerLine(unit.dryer), systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
             }
         case .fault:
             Section {
@@ -269,11 +346,11 @@ struct AceDryerContent: View {
 
     // MARK: - Presets
 
-    private var presetRow: some View {
+    private func presetRow(_ unit: AceUnit) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(AceDryingPreset.all) { preset in
-                    let temp = min(max(preset.tempC, PrinterCommands.dryTempRange.lowerBound), PrinterCommands.dryTempRange.upperBound)
+                    let temp = min(max(preset.tempC, unit.dryTempRange.lowerBound), unit.dryTempRange.upperBound)
                     let selected = temp == tempC && preset.hours * 60 == minutes
                     Button {
                         tempC = temp
@@ -299,6 +376,80 @@ struct AceDryerContent: View {
         let duration = AceText.timeLeft(minutes: preset.hours * 60)
         let material = preset.material
         return String(localized: "\(material) \(temperature) · \(duration)", comment: "Dryer sheet: a drying preset button. Placeholders in order: the material code such as PLA (not translated), the temperature such as 45 °C, and the time such as 6 hr.")
+    }
+
+    // MARK: - Auto-dry
+
+    private static func percent(_ value: Int) -> String {
+        (Double(value) / 100).formatted(.percent.precision(.fractionLength(0)))
+    }
+
+    /// A binding to one form value that snaps what the user sets to the grid.
+    private func edited(_ keyPath: WritableKeyPath<AutoDryForm, Int>, _ range: ClosedRange<Int>) -> Binding<Int> {
+        Binding(
+            get: { autoForm[keyPath: keyPath] },
+            set: { autoForm[keyPath: keyPath] = AutoDryForm.snapped($0, in: range) }
+        )
+    }
+
+    private func autoDrySection(_ unit: AceUnit, _ stored: AceAutoDry) -> some View {
+        let saveEnabled = autoForm.canSave(enabled: autoEnabled, stored: stored)
+        let gapMissing = autoEnabled && !autoForm.isValid
+        return Section {
+            Toggle(isOn: $autoEnabled) {
+                Text("Auto-dry", comment: "Dryer sheet: switch for the humidity auto-dry, which starts the dryer by itself when the chamber gets humid.")
+            }
+            .frame(minHeight: 44)
+            if autoEnabled {
+                Stepper(value: edited(\.rhStart, PrinterCommands.autoDryRHRange), in: PrinterCommands.autoDryRHRange, step: 5) {
+                    LabeledContent(
+                        String(localized: "Start above", comment: "Dryer sheet: the humidity above which auto-dry starts drying."),
+                        value: Self.percent(autoForm.rhStart)
+                    )
+                }
+                .frame(minHeight: 44)
+                Stepper(value: edited(\.rhEnd, PrinterCommands.autoDryRHRange), in: PrinterCommands.autoDryRHRange, step: 5) {
+                    LabeledContent(
+                        String(localized: "Stop below", comment: "Dryer sheet: the humidity below which auto-dry stops drying."),
+                        value: Self.percent(autoForm.rhEnd)
+                    )
+                }
+                .frame(minHeight: 44)
+                Picker(selection: edited(\.tempC, PrinterCommands.autoDryTempRange)) {
+                    // A stored temperature off the grid stays selectable until the user picks another.
+                    let grid = Array(stride(from: PrinterCommands.autoDryTempRange.lowerBound, through: PrinterCommands.autoDryTempRange.upperBound, by: Self.tempStep))
+                    ForEach(grid.contains(autoForm.tempC) ? grid : (grid + [autoForm.tempC]).sorted(), id: \.self) { value in
+                        Text(AceText.celsius(Double(value), locale: .current)).tag(value)
+                    }
+                } label: {
+                    Text("Temperature", comment: "Dryer sheet: picker for the drying temperature.")
+                }
+                .frame(minHeight: 44)
+            }
+            Button {
+                run(.autoDry, unit) { await setAutoDry(unit, autoEnabled, autoForm) }
+            } label: {
+                HStack(spacing: 8) {
+                    if working == .autoDry { ProgressView() }
+                    Text(working == .autoDry
+                        ? String(localized: "Saving…", comment: "Dryer sheet: shown on the Save button while the auto-dry settings are being sent.")
+                        : String(localized: "Save", comment: "Dryer sheet: button that saves the auto-dry settings."))
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .disabled(isLocked || !saveEnabled)
+        } header: {
+            Text("Auto-dry", comment: "Dryer sheet: header of the humidity auto-dry section.")
+        } footer: {
+            if gapMissing {
+                Text("Start must be at least 5 points above Stop.", comment: "Dryer sheet footer: the auto-dry start humidity must be at least 5 percentage points above the stop humidity, so Save is off.")
+            } else {
+                Text("Dries by itself when the chamber gets humid.", comment: "Dryer sheet footer: explains the humidity auto-dry.")
+            }
+        }
     }
 
     // MARK: - Mode
@@ -377,7 +528,8 @@ private enum DryerPreview {
         Color.clear.sheet(isPresented: .constant(true)) {
             AceDryerContent(
                 unit: unit, title: "ACE 2 Pro", isOnline: online, isBusy: queued, isQueued: queued,
-                start: { _, _, _ in .done }, stop: { _ in .done }, clearFault: { _ in .done }, setMode: { _, _ in .done }
+                start: { _, _, _ in .done }, stop: { _ in .done }, clearFault: { _ in .done }, setMode: { _, _ in .done },
+                setAutoDry: { _, _, _ in .done }
             )
         }
     }
@@ -390,3 +542,7 @@ private enum DryerPreview {
 #Preview("Humidity not allowed") { DryerPreview.sheet(DryerPreview.unit(.idle, humidityAllowed: false)) }
 #Preview("Waiting for the printer") { DryerPreview.sheet(DryerPreview.unit(.idle), queued: true) }
 #Preview("Unit gone") { DryerPreview.sheet(nil) }
+
+#if DEBUG
+#Preview("multiACE dryer (Auto-dry)") { DryerPreview.sheet(AceFixture.multiAceUnits()[0]) }
+#endif

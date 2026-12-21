@@ -26,6 +26,7 @@ struct DiagnosticsHubView: View {
     @ObservedObject var nfcManager: NFCManager
 
     @State private var captures: [DiagnosticCapture] = []
+    @State private var writeFailures: [DiagnosticCapture] = []
     @State private var shareURL: URL?
     /// The capture being prepared for sharing. Held until the Share sheet is
     /// DISMISSED, not until the zip finishes: what a tester waits on is
@@ -123,6 +124,8 @@ struct DiagnosticsHubView: View {
                     .font(.subheadline)
             }
 
+            writeFailureSection
+
             Section {
                 Text("Turn all of this off again in the iOS Settings app, under SpoolKid → Help Improve SpoolKid. Switching it off stops new captures; it does not delete the ones already here.")
                     .font(.subheadline)
@@ -131,7 +134,10 @@ struct DiagnosticsHubView: View {
         }
         .navigationTitle("Help Improve SpoolKid")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { captures = DiagnosticCaptureStore.list(kind: .labelScan) }
+        .onAppear {
+            captures = DiagnosticCaptureStore.list(kind: .labelScan)
+            writeFailures = DiagnosticCaptureStore.list(kind: .writeFailure)
+        }
         .sheet(isPresented: Binding(
             get: { shareURL != nil },
             set: {
@@ -193,6 +199,32 @@ struct DiagnosticsHubView: View {
             // the middle of adding a spool), so this is where a tester learns
             // what is on their phone and how to get rid of it.
             Text("Tap a scan to share it; packaging one takes a few seconds. While this is on, every label scan you finish reviewing is kept here — the photo, what was read from it, and the corrections you made. The corrections are the most useful part. The most recent \(DiagnosticCaptureStore.capacity) captures are kept in all — label scans and tag dumps share that budget — and the oldest drop off first.")
+                .font(.subheadline)
+        }
+    }
+
+    // MARK: - Failed tag writes
+
+    @ViewBuilder
+    private var writeFailureSection: some View {
+        Section {
+            if writeFailures.isEmpty {
+                Text("Nothing kept yet. When writing a tag fails, the failure is kept here automatically.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(writeFailures) { capture in
+                    captureRow(capture)
+                }
+                .onDelete { offsets in
+                    for index in offsets { DiagnosticCaptureStore.remove(writeFailures[index]) }
+                    writeFailures = DiagnosticCaptureStore.list(kind: .writeFailure)
+                }
+            }
+        } header: {
+            Text("Failed Tag Writes")
+        } footer: {
+            Text("Tap one to share it. While this is on, every tag write that fails is kept here, in any format — the system's error in full, the tag's type and serial number, and the bytes SpoolKid tried to write.")
                 .font(.subheadline)
         }
     }

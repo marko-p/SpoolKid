@@ -52,6 +52,7 @@ struct HarmonizedSearchList<SelectionValue: Hashable, Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @Environment(\.editMode) private var editMode
+    @Environment(\.tabBarPosition) private var tabBarPosition
     /// The system's minimum row height, read outside the list's own override.
     @Environment(\.defaultMinListRowHeight) private var outerMinRowHeight
     @State private var transitionProgress: CGFloat = 0
@@ -234,8 +235,13 @@ struct HarmonizedSearchList<SelectionValue: Hashable, Content: View>: View {
         .listRowBackground(Color.clear)
     }
 
-    /// No large title: with a title menu, or when the caller asked for none.
-    private var isInlineTitle: Bool { titleMenu != nil || !showsLargeTitle }
+    /// No large title: with a title menu, when the caller asked for none, or
+    /// beside the iPhone Duo's side rail (`HarmonizedSearchListTitle`).
+    private var isInlineTitle: Bool {
+        HarmonizedSearchListTitle.isInline(
+            hasTitleMenu: titleMenu != nil, showsLargeTitle: showsLargeTitle, tabBarPosition: tabBarPosition
+        )
+    }
 
     /// The gap between the bar and the search field at rest, with an inline title.
     private static var inlineTitleTopMargin: CGFloat { 8 }
@@ -447,6 +453,17 @@ extension HarmonizedSearchList where SelectionValue == Never {
             trailing: trailing,
             content: content
         )
+    }
+}
+
+/// Whether a `HarmonizedSearchList` shows an inline title rather than a large one.
+nonisolated enum HarmonizedSearchListTitle {
+    /// Inline with a title menu or when the caller asks for it, and always
+    /// beside the iPhone Duo's side rail: there a large title with a principal
+    /// bar item, pushed from a scrolled page, loops the bar's layout forever and
+    /// hangs the app (iOS 27; reproduced with a plain List, 2026-12-16).
+    static func isInline(hasTitleMenu: Bool, showsLargeTitle: Bool, tabBarPosition: TabBarPosition?) -> Bool {
+        hasTitleMenu || !showsLargeTitle || tabBarPosition == .side
     }
 }
 

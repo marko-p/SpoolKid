@@ -189,7 +189,7 @@ private struct AceUnitCard: View {
     private var dryerRow: some View {
         HStack(spacing: 8) {
             Button(action: openDryer) {
-                Text(AceText.dryerLine(unit.dryer))
+                Text(AceText.dryerSummary(unit))
                     .font(.subheadline)
                     .foregroundStyle(unit.dryer.state == .fault ? Color.orange : Color.primary)
                     .multilineTextAlignment(.leading)

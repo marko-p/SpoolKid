@@ -136,6 +136,8 @@ struct WriteTagView: View {
     @Environment(\.readerAvailability) private var readers
     /// The reader the write in flight, or the last write, ran on.
     @State private var run = TagReaderRun()
+    /// The reader the alert's message is about: the picked one until a write starts.
+    @State private var alertReader: TagReader = .iPhone
     /// What the form said when the last write started. The other-side offer
     /// shows only while the form still says it, so it cannot write stale data.
     @State private var writtenSignature: String?
@@ -720,7 +722,7 @@ struct WriteTagView: View {
             get: { !nfcManager.alertMessage.isEmpty },
             set: { _ in nfcManager.alertMessage = "" }
         )) {
-            Alert(title: Text("NFC Error"), message: Text(nfcManager.alertMessage), dismissButton: .default(Text("OK")))
+            Alert(title: Text(TagReaderOption.alertTitle(for: alertReader)), message: Text(nfcManager.alertMessage), dismissButton: .default(Text("OK")))
         }
         .onChange(of: nfcManager.lastWriteSucceeded) { _, succeeded in
             if succeeded { onTagWritten?(nfcManager.lastWrittenTagUID) }
@@ -996,6 +998,7 @@ struct WriteTagView: View {
     }
 
     private func requestWrite() {
+        alertReader = tagReader
         if case .refused(let message) = serverTagGate {
             nfcManager.alertMessage = message
             return
@@ -1013,6 +1016,7 @@ struct WriteTagView: View {
     }
 
     private func writeTag() {
+        alertReader = tagReader
         let data = buildTagData()
         
         // Validate data before attempting write
@@ -1026,6 +1030,7 @@ struct WriteTagView: View {
             tagReader, purpose: .write(format: selectedFormatOverride), printer: printer, store: store,
             deviceReadsNFC: readers.deviceReadsNFC) else { return }
         run = started
+        alertReader = started.reader
         writtenSignature = formSignature
         nfcManager.writeTag(data: data, format: selectedFormatOverride, cardUID: scannedCardUID, reader: run.reader)
     }
@@ -1048,6 +1053,7 @@ struct WriteTagView: View {
     private func writeOtherSide() {
         guard let data = nfcManager.tagDataToWrite, let format = nfcManager.writeFormatToUse else { return }
         run = TagReaderRun(reader: .iPhone, isWriting: true)
+        alertReader = .iPhone
         nfcManager.writeTag(data: data, format: format, cardUID: scannedCardUID, reader: .iPhone)
     }
     

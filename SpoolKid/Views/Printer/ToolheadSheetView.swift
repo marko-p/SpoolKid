@@ -202,7 +202,7 @@ struct ToolheadSheetView: View {
                 readResult = nil
                 scanner.scanResult = nil
             }
-            .alert("NFC Error", isPresented: Binding(
+            .alert(TagReaderOption.alertTitle(for: readRun.reader), isPresented: Binding(
                 get: { !scanner.alertMessage.isEmpty }, set: { _ in scanner.alertMessage = "" }
             )) {
                 Button("OK", role: .cancel) {}
@@ -421,7 +421,8 @@ struct ToolheadSheetView: View {
         case .send:
             working = true
             Task {
-                let outcome = await ToolheadImportAssignment.perform(step, toolhead: index, force: false, printer: printer)
+                let outcome = await ToolheadImportAssignment.perform(step, toolhead: index, force: false, printer: printer,
+                                                                     spool: spool, connectionTarget: store.connectionTarget)
                 working = false
                 notice = ToolheadImportAssignment.message(saved: true, outcome: outcome, step: step, toolhead: toolhead.name, tagNote: tagNote)
             }

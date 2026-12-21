@@ -25,6 +25,7 @@ nonisolated enum DiagnosticCaptureKind: String, CaseIterable {
     case scalePhotos = "scale-photos"
     case tagDump = "tag-dump"
     case td1sCapture = "td1s-capture"
+    case writeFailure = "write-failure"
 
     /// The file the store reads to summarise a capture of this kind.
     var manifestFilename: String {
@@ -33,6 +34,7 @@ nonisolated enum DiagnosticCaptureKind: String, CaseIterable {
         case .scaleCapture, .scalePhotos: "transcript.txt"
         case .tagDump: "dump.json"
         case .td1sCapture: "capture.json"
+        case .writeFailure: "write.json"
         }
     }
 

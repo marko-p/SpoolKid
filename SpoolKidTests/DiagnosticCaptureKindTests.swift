@@ -40,5 +40,7 @@ struct DiagnosticCaptureKindTests {
     @Test func eachKindNamesItsOwnManifest() {
         #expect(DiagnosticCaptureKind.labelScan.manifestFilename == "workflow.json")
         #expect(DiagnosticCaptureKind.tagDump.manifestFilename == "dump.json")
+        #expect(DiagnosticCaptureKind.writeFailure.manifestFilename == "write.json")
+        #expect(DiagnosticCaptureKind.from(directoryName: "write-failure-2026-12-18T00-11-46-a1b2c3d4") == .writeFailure)
     }
 }

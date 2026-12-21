@@ -33,6 +33,8 @@ struct BLEScaleExplorerView: View {
     @State private var addFraming = true
     @State private var bundleURL: URL?
     @State private var bundleError: String?
+    /// The current device has had long enough to send something.
+    @State private var waitedLongEnough = false
     @FocusState private var markFieldFocused: Bool
 
     /// Newest first. During a capture the interesting bytes are the ones that
@@ -102,6 +104,12 @@ struct BLEScaleExplorerView: View {
         .keyboardDoneBar()
         .onAppear { scale.start() }
         .onDisappear { scale.stopScan() }
+        .task(id: scale.device?.id) {
+            waitedLongEnough = false
+            guard scale.device != nil else { return }
+            try? await Task.sleep(for: .seconds(ScaleSetupView.giveUpAfter))
+            if !Task.isCancelled { waitedLongEnough = true }
+        }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraCaptureView { data in
                 showingCamera = false
@@ -181,7 +189,7 @@ struct BLEScaleExplorerView: View {
     /// is worth more than a third weight.
     nonisolated static func nextStep(
         hasDevice: Bool, isScanning: Bool, foundAny: Bool,
-        knowsZero: Bool, canDecode: Bool, packets: Int, marks: Int
+        knowsZero: Bool, canDecode: Bool, packets: Int, marks: Int, staysSilent: Bool
     ) -> String {
         if !hasDevice && !isScanning {
             return String(localized: "1. Switch the scale on, then tap Scan for Scales.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 1 of 7; keep the step number. 'Scan for Scales' is a button on this screen.")
@@ -195,6 +203,9 @@ struct BLEScaleExplorerView: View {
         // Says how to MAKE it talk. This scale sends nothing at all until the
         // weight changes, so a tester waiting politely on an undisturbed pan
         // waits forever (owner's device session, 2026-09-08).
+        if packets == 0 && staysSilent {
+            return String(localized: "3. This device has sent nothing. Check that it is your scale: switch the scale off, and if this device stays connected, tap Disconnect and choose another. If it is your scale, tap Share Capture and attach it to a GitHub issue.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction when the connected device has sent nothing for 45 seconds. Step 3 of 7; keep the step number. 'Disconnect' and 'Share Capture' are buttons on this screen; GitHub is a product name.")
+        }
         if packets == 0 {
             return String(localized: "3. Take everything off the pan, then press its button or tap the pan — it says nothing until something changes.", comment: "Bluetooth Scale explorer, the highlighted next-step instruction. Step 3 of 7; keep the step number.")
         }
@@ -366,7 +377,8 @@ struct BLEScaleExplorerView: View {
                     knowsZero: scale.knowsZero,
                     canDecode: scale.canDecode,
                     packets: scale.packetCount,
-                    marks: scale.markTotal
+                    marks: scale.markTotal,
+                    staysSilent: waitedLongEnough
                 ))
                 .font(.headline)
             }

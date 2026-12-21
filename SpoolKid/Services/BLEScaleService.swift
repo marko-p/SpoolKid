@@ -166,6 +166,10 @@ final class BLEScaleService: NSObject, ObservableObject {
     /// rather than inside them so the samples are not republished ten times a
     /// second along with the list.
     private var signals: [UUID: RollingRSSI] = [:]
+    /// What each peripheral broadcast during this scan. Filed in the capture
+    /// on connecting: some devices send their reading only this way, and a
+    /// scale that says nothing over the link leaves no other evidence (#34).
+    private var broadcasts: [UUID: [BLELogEntry]] = [:]
 
     override init() {
         super.init()
@@ -194,6 +198,7 @@ final class BLEScaleService: NSObject, ObservableObject {
         pendingScan = false
         discoveries = []
         signals = [:]
+        broadcasts = [:]
         lastError = nil
         // No service filter. The whole point is that this scale's services are
         // unknown; filtering on a guessed UUID would hide the device we came
@@ -561,6 +566,15 @@ extension BLEScaleService: CBCentralManagerDelegate {
         let advertised = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID])?
             .map(\.uuidString) ?? []
         signals[peripheral.identifier, default: RollingRSSI()].add(RSSI.intValue)
+        let serviceData = advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data] ?? [:]
+        if let broadcast = BLETranscript.broadcast(
+            manufacturer: advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data,
+            serviceData: Dictionary(uniqueKeysWithValues: serviceData.map { ($0.key.uuidString, $0.value) })
+        ) {
+            broadcasts[peripheral.identifier] = BLETranscript.adding(
+                broadcast: broadcast, at: Date(), to: broadcasts[peripheral.identifier] ?? []
+            )
+        }
         let discovery = Discovery(
             id: peripheral.identifier,
             name: name,
@@ -595,6 +609,7 @@ extension BLEScaleService: CBCentralManagerDelegate {
             ?? Discovery(id: peripheral.identifier, name: peripheral.name ?? Discovery.unnamed, rssi: 0, advertised: [])
         connected = resolved
         device = resolved
+        for entry in broadcasts.removeValue(forKey: peripheral.identifier) ?? [] { append(entry) }
         append(BLELogEntry(at: Date(), content: .note(isReconnecting ? "reconnected" : "connected to \(resolved.name)")))
         isReconnecting = false
         peripheral.discoverServices(nil)

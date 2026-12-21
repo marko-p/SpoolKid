@@ -472,7 +472,7 @@ struct BLEExplorerGuidanceTests {
         ) -> String {
             BLEScaleExplorerView.nextStep(
                 hasDevice: hasDevice, isScanning: scanning, foundAny: found,
-                knowsZero: zero, canDecode: decode, packets: packets, marks: marks
+                knowsZero: zero, canDecode: decode, packets: packets, marks: marks, staysSilent: false
             )
         }
         #expect(step(false, false, false, 0, 0).hasPrefix("1."))
@@ -490,17 +490,34 @@ struct BLEExplorerGuidanceTests {
     @Test func theEmptyPanIsAskedForBeforeAnyWeight() {
         let step = BLEScaleExplorerView.nextStep(
             hasDevice: true, isScanning: false, foundAny: true,
-            knowsZero: false, canDecode: false, packets: 40, marks: 0
+            knowsZero: false, canDecode: false, packets: 40, marks: 0, staysSilent: false
         )
         #expect(step.hasPrefix("4."))
         #expect(step.contains("EMPTY"))
+    }
+
+    /// A device that never sends anything left the tester on step 3 for good
+    /// (issue #34). It may not be the scale at all, and its empty capture is
+    /// still worth sharing: it holds the services and the broadcasts.
+    @Test func aDeviceThatStaysSilentIsNotADeadEnd() {
+        func step(packets: Int, silent: Bool) -> String {
+            BLEScaleExplorerView.nextStep(
+                hasDevice: true, isScanning: false, foundAny: true,
+                knowsZero: false, canDecode: false, packets: packets, marks: 0,
+                staysSilent: silent
+            )
+        }
+        #expect(step(packets: 0, silent: true).contains("Share Capture"))
+        #expect(step(packets: 0, silent: true).contains("switch the scale off"))
+        #expect(!step(packets: 0, silent: false).contains("Share Capture"))
+        #expect(step(packets: 1, silent: true).hasPrefix("4."))
     }
 
     /// A scale we already read should not be walked through a byte capture.
     @Test func aReadableScaleSkipsStraightToChecking() {
         let step = BLEScaleExplorerView.nextStep(
             hasDevice: true, isScanning: false, foundAny: true,
-            knowsZero: true, canDecode: true, packets: 40, marks: 0
+            knowsZero: true, canDecode: true, packets: 40, marks: 0, staysSilent: false
         )
         #expect(step.contains("SpoolKid can read this scale"))
     }

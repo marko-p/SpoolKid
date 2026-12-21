@@ -206,6 +206,78 @@ nonisolated enum PrinterCommands {
         return parts.joined(separator: " ")
     }
 
+    // MARK: multiACE
+
+    /// Limits multiACE enforces on the auto-dry (global constraints).
+    static let autoDryRHRange = 10...90
+    static let autoDryMinGap = 5
+    static let autoDryTempRange = 15...70
+
+    /// `ACE=` and `SLOT=` are the 0-based place and slot the status reports.
+    static func multiAceLoad(head: Int, ace: Int, slot: Int) -> String {
+        "ACE_LOAD_HEAD HEAD=\(head) ACE=\(ace) SLOT=\(slot)"
+    }
+
+    static func multiAceUnload(head: Int) -> String {
+        "ACE_UNLOAD_HEAD HEAD=\(head)"
+    }
+
+    static func multiAceEject(ace: Int, slot: Int) -> String {
+        "ACE_EJECT ACE=\(ace) SLOT=\(slot)"
+    }
+
+    /// Temperature is clamped to the unit's own range; duration to `dryMinutesRange`.
+    static func multiAceDry(ace: Int, tempC: Int, minutes: Int, tempRange: ClosedRange<Int>) -> String {
+        let temp = min(max(tempC, tempRange.lowerBound), tempRange.upperBound)
+        let duration = min(max(minutes, dryMinutesRange.lowerBound), dryMinutesRange.upperBound)
+        return "ACE_DRY ACE=\(ace) TEMP=\(temp) DURATION=\(duration)"
+    }
+
+    static func multiAceDryStop(ace: Int) -> String {
+        "ACE_STOP_DRYING ACE=\(ace)"
+    }
+
+    /// Each value is clamped on its own. The start-above-stop gap
+    /// (`autoDryMinGap`) is enforced by the auto-dry form, not here.
+    /// `MASTER` and `ADD_TIME` are never sent.
+    static func multiAceAutoDry(ace: Int, enabled: Bool, rhStart: Int, rhEnd: Int, tempC: Int) -> String {
+        guard enabled else { return "ACE_SET_AUTO_DRY ACE=\(ace) ENABLE=0" }
+        let start = min(max(rhStart, autoDryRHRange.lowerBound), autoDryRHRange.upperBound)
+        let stop = min(max(rhEnd, autoDryRHRange.lowerBound), autoDryRHRange.upperBound)
+        let temp = min(max(tempC, autoDryTempRange.lowerBound), autoDryTempRange.upperBound)
+        return "ACE_SET_AUTO_DRY ACE=\(ace) ENABLE=1 RH_START=\(start) RH_END=\(stop) TEMP=\(temp)"
+    }
+
+    /// A nil `id` clears the bay's spool.
+    static func multiAceSpoolAssign(ace: Int, slot: Int, id: String?) -> String {
+        "ACE_SPOOL_ASSIGN ACE=\(ace) SLOT=\(slot)" + idArgument(id)
+    }
+
+    /// For a feeder or manual head.
+    static func multiAceSpoolAssign(head: Int, id: String?) -> String {
+        "ACE_SPOOL_ASSIGN HEAD=\(head)" + idArgument(id)
+    }
+
+    /// Binds a new multiACE spool. With a bay it binds at once; without one the
+    /// caller binds the head with `ACE_SPOOL_ASSIGN HEAD=`.
+    static func multiAceSpoolAdd(_ assignment: ToolheadAssignment, label: String, spoolmanID: Int,
+                                 bay: (ace: Int, slot: Int)?) -> String {
+        var parts = ["ACE_SPOOL_ADD", "MATERIAL=\"\(sanitized(assignment.material))\""]
+        if let color = assignment.colorHexes.first { parts.append("COLOR=\(color)") }
+        parts += [
+            "VENDOR=\"\(sanitized(assignment.vendor))\"",
+            "SUBTYPE=\"\(sanitized(assignment.subtype))\"",
+            "LABEL=\"\(sanitized(label))\"",
+            "SPOOLMAN_ID=\(spoolmanID)"
+        ]
+        if let bay { parts += ["ACE=\(bay.ace)", "SLOT=\(bay.slot)"] }
+        return parts.joined(separator: " ")
+    }
+
+    private static func idArgument(_ id: String?) -> String {
+        id.map { " ID=\(sanitized($0))" } ?? ""
+    }
+
     static func reRead(toolhead: Int) -> String { "FILAMENT_DT_UPDATE CHANNEL=\(toolhead)" }
 
     static func clear(toolhead: Int) -> String { "FILAMENT_DT_CLEAR CHANNEL=\(toolhead)" }

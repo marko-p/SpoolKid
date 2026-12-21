@@ -106,6 +106,23 @@ struct DiagnosticCaptureStoreTests {
         }
     }
 
+    /// A failed write is listed by its format and the message the NFC sheet
+    /// showed — what the tester saw is how they find it again.
+    @Test func aKeptWriteFailureIsListedByFormatAndFailure() throws {
+        try withCleanStore {
+            let capture = WriteCapture(
+                capturedAt: Date(timeIntervalSince1970: 6_000), appVersion: "1.0 (1)",
+                systemVersion: "Version 27.2", deviceModel: "iPhone19,2", write: "filament",
+                format: "OpenPrintTag", tagType: "miFare", uid: "04AA", chip: nil,
+                failure: "Write failed: Stack Error (NFCError 1)", trace: []
+            )
+            try capture.keep()
+            let listed = try #require(DiagnosticCaptureStore.list(kind: .writeFailure).first)
+            #expect(listed.summary == "OpenPrintTag · Write failed: Stack Error (NFCError 1)")
+            #expect(listed.capturedAt == Date(timeIntervalSince1970: 6_000))
+        }
+    }
+
     @Test func removingOneLeavesTheRest() throws {
         try withCleanStore {
             try DiagnosticCaptureStore.keep(makeCapture(name: "keep-me", at: Date(timeIntervalSince1970: 2_000), brand: "Keep"))

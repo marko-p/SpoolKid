@@ -239,6 +239,17 @@ extension TagReaderOption {
             : String(localized: "Reading from RFID reader \(index + 1)…", comment: "Button text while a U1 RFID reader reads a tag. %lld is the reader number, 1 to 4.")
     }
 
+    /// The title of an alert about a tag operation on `reader`: a printer
+    /// reader is not the iPhone's NFC, so it is not called that.
+    nonisolated static func alertTitle(for reader: TagReader) -> String {
+        switch reader {
+        case .iPhone:
+            String(localized: "NFC Error", comment: "Alert title when the iPhone's NFC could not read or write a tag.")
+        case .toolhead:
+            String(localized: "RFID Reader Error", comment: "Alert title when a U1 printer's RFID reader could not read or write a tag. The message names the reader.")
+        }
+    }
+
     /// Whether a finished write may offer the other side: only a filament write
     /// that a toolhead did.
     nonisolated static func offersOtherSide(afterWritingWith reader: TagReader?) -> Bool {

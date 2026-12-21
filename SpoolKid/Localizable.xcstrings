@@ -12,6 +12,35 @@
       "comment" : "Spool or filament ID number shown next to its name on its page. %lld is the ID.",
       "shouldTranslate" : false
     },
+    "%@ The printer also hasn't shown the toolhead set. Check the toolhead." : {
+      "comment" : "Printer error: Assign's multiACE bind failed and the printer did not show the toolhead set either. %@ is the bind failure, a sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Der Drucker zeigt den Werkzeugkopf außerdem nicht als gesetzt an. Prüfen Sie den Werkzeugkopf."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ La stampante non mostra nemmeno la testina impostata. Controlla la testina."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tiskalnik tudi ni pokazal, da je tiskalna glava nastavljena. Preverite tiskalno glavo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@打印机也未显示工具头已设置。请检查工具头。"
+          }
+        }
+      }
+    },
     "%@ Turned On" : {
       "comment" : "Alert title on the Printer tab after SpoolKid switched on a tag store to match the printer. %@ is the store's name, SpoolLink or Spoolman Tags, never translated.",
       "localizations" : {
@@ -7500,6 +7529,35 @@
         }
       }
     },
+    "Add a printer to see what it holds on the Printer tab." : {
+      "comment" : "Empty state of the saved printers list: what adding a printer gives.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügen Sie einen Drucker hinzu, um im Tab „Drucker“ zu sehen, was er enthält."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi una stampante per vedere cosa contiene nella scheda Stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodajte tiskalnik, da v zavihku Tiskalnik vidite, kaj vsebuje."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加打印机，即可在“打印机”标签页中查看其装载的耗材。"
+          }
+        }
+      }
+    },
     "Add black card circle" : {
       "comment" : "VoiceOver label of the button that adds a circle on the black patch of the reference card in color capture.",
       "localizations" : {
@@ -7699,6 +7757,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "黑"
+          }
+        }
+      }
+    },
+    "Bambu printer with BamBuddy, or a Prusa? Add it later in Settings → Printers." : {
+      "comment" : "Welcome guide printer step, footnote: Bambu and Prusa printers are added in Settings, not here. BamBuddy is a name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bambu-Drucker mit BamBuddy oder ein Prusa? Füge ihn später unter Einstellungen → Drucker hinzu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stampante Bambu con BamBuddy o una Prusa? Aggiungila più tardi in Impostazioni → Stampanti."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalnik Bambu z BamBuddyjem ali Prusa? Dodajte ga pozneje v Nastavitve → Tiskalniki."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 BamBuddy 的 Bambu 打印机，或 Prusa 打印机？稍后可在“设置 → 打印机”中添加。"
           }
         }
       }
@@ -8128,6 +8215,35 @@
         }
       }
     },
+    "Connect a Snapmaker U1, a Bambu Lab printer through BamBuddy, or a Prusa printer through Prusa Connect to see what each one holds in the Printer tab." : {
+      "comment" : "Settings: printer section footer. Snapmaker U1, Bambu Lab, BamBuddy, Prusa and Prusa Connect are names; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden Sie einen Snapmaker U1, einen Bambu-Lab-Drucker über BamBuddy oder einen Prusa-Drucker über Prusa Connect, um im Tab „Drucker“ zu sehen, was jeder enthält."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connetti uno Snapmaker U1, una stampante Bambu Lab tramite BamBuddy o una stampante Prusa tramite Prusa Connect per vedere cosa contiene ognuna nella scheda Stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povežite Snapmaker U1, tiskalnik Bambu Lab prek BamBuddyja ali tiskalnik Prusa prek Prusa Connect, da v zavihku Tiskalnik vidite, kaj vsebuje posamezen tiskalnik."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接 Snapmaker U1、通过 BamBuddy 连接的 Bambu Lab 打印机，或通过 Prusa Connect 连接的 Prusa 打印机，即可在“打印机”标签页中查看每台打印机装载的耗材。"
+          }
+        }
+      }
+    },
     "Connect It to Your Spoolman" : {
       "comment" : "Spoolman Connect setup guide, step 2 title: point the extension at the Spoolman SpoolKid uses.",
       "localizations" : {
@@ -8211,6 +8327,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打印机正在打印时无法开始烘干。"
+          }
+        }
+      }
+    },
+    "Failed Tag Writes" : {
+      "comment" : "Help Improve SpoolKid screen. Section header for kept failed tag writes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlgeschlagene Tag-Schreibvorgänge"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scritture tag non riuscite"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuspeli zapisi na značke"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签写入失败记录"
           }
         }
       }
@@ -8563,6 +8708,64 @@
         }
       }
     },
+    "RFID Reader Error" : {
+      "comment" : "Alert title when a U1 printer's RFID reader could not read or write a tag. The message names the reader.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehler am RFID-Leser"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errore del lettore RFID"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napaka bralnika RFID"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RFID 读取器错误"
+          }
+        }
+      }
+    },
+    "multiACE bound the spool. %@" : {
+      "comment" : "Printer error: Assign bound the spool in multiACE, then setting the toolhead failed. %@ is why the toolhead failed, a sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE hat die Spule gebunden. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE ha associato la bobina. %@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE je vezal kolut. %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE 已绑定该料盘。%@"
+          }
+        }
+      }
+    },
     "No spool assigned" : {
       "comment" : "Prusa head sheet: Spoolman Connect has no spool at this head or slot.",
       "localizations" : {
@@ -8617,6 +8820,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未复制："
+          }
+        }
+      }
+    },
+    "Nothing kept yet. When writing a tag fails, the failure is kept here automatically." : {
+      "comment" : "Help Improve SpoolKid screen. Shown while no failed tag write is kept.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nichts behalten. Wenn das Beschreiben eines Tags fehlschlägt, wird der Fehler hier automatisch behalten."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nulla conservato. Quando la scrittura di un tag non riesce, l’errore viene conservato qui automaticamente."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Še nič ni ohranjeno. Ko zapis na značko ne uspe, se napaka tukaj ohrani samodejno."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未保留任何内容。写入标签失败时，失败记录会自动保留在此处。"
           }
         }
       }
@@ -9172,6 +9404,64 @@
         }
       }
     },
+    "Saved to the Library and assigned to %@, but multiACE didn't bind the spool to the bay." : {
+      "comment" : "Note after Add Spool from a toolhead's tag under multiACE: the spool saved and the toolhead was set, but multiACE's spool table did not show it bound. %@ is the toolhead's name, such as T2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Bibliothek gespeichert und %@ zugewiesen, aber multiACE hat die Spule nicht an das Fach gebunden."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvata nella Libreria e assegnata a %@, ma multiACE non ha associato la bobina al vano."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shranjeno v knjižnico in dodeljeno %@, vendar multiACE ni vezal koluta na predal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存到资料库并分配给 %@，但 multiACE 未将料盘绑定到仓位。"
+          }
+        }
+      }
+    },
+    "Saved to the Library and assigned to %@, but multiACE hasn't shown the spool bound." : {
+      "comment" : "Note after Add Spool from a toolhead's tag under multiACE: the spool saved and the toolhead was set, but multiACE did not report whether it is bound. %@ is the toolhead's name, such as T2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Bibliothek gespeichert und %@ zugewiesen, aber multiACE hat nicht gezeigt, dass die Spule gebunden ist."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvata nella Libreria e assegnata a %@, ma multiACE non ha mostrato la bobina come associata."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shranjeno v knjižnico in dodeljeno %@, vendar multiACE ni pokazal, da je kolut vezan."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存到资料库并分配给 %@，但 multiACE 未显示该料盘已绑定。"
+          }
+        }
+      }
+    },
     "Sending…" : {
       "comment" : "Prusa head sheet: a command or assignment is being sent.",
       "localizations" : {
@@ -9342,6 +9632,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La bobina #%lld non è nella Libreria."
+          }
+        }
+      }
+    },
+    "SpoolKid can't tell which ACE bay feeds this toolhead. Load it from the bay instead." : {
+      "comment" : "Printer error: a Load was tapped on a toolhead when the printer's multiACE does not say which ACE unit and bay feed it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid kann nicht erkennen, welches ACE-Fach diesen Werkzeugkopf versorgt. Lade ihn stattdessen über das Fach."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid non riesce a capire quale vano dell'ACE alimenta questa testina. Caricala invece dal vano."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid ne more ugotoviti, kateri predal ACE napaja to tiskalno glavo. Namesto tega jo naloži iz predala."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 无法确定哪个 ACE 仓位为此工具头供料。请改为从仓位装料。"
+          }
+        }
+      }
+    },
+    "SpoolKid can't tell which slot of the ACE this bay is, so it didn't eject." : {
+      "comment" : "Printer error: an Eject was tapped on a multiACE bay whose slot number the printer did not report.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid kann nicht erkennen, welcher Steckplatz des ACE dieses Fach ist, und hat deshalb nichts ausgeworfen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid non riesce a capire di quale slot dell'ACE si tratti, quindi non ha espulso nulla."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid ne more ugotoviti, katera reža ACE je ta predal, zato ničesar ni izvrgel."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 无法确定此仓位是 ACE 的第几个槽位，因此没有退出耗材。"
           }
         }
       }
@@ -9719,6 +10067,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "点按要装入的卡槽"
+          }
+        }
+      }
+    },
+    "Tap one to share it. While this is on, every tag write that fails is kept here, in any format — the system's error in full, the tag's type and serial number, and the bytes SpoolKid tried to write." : {
+      "comment" : "Help Improve SpoolKid screen. Footer of the failed tag writes section. SpoolKid stays as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippen Sie auf einen Eintrag, um ihn zu teilen. Solange dies aktiv ist, wird jeder fehlgeschlagene Tag-Schreibvorgang hier behalten, in jedem Format — der vollständige Systemfehler, Typ und Seriennummer des Tags und die Bytes, die SpoolKid schreiben wollte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca una voce per condividerla. Finché questa opzione è attiva, ogni scrittura di tag non riuscita viene conservata qui, in qualsiasi formato: l’errore di sistema completo, il tipo e il numero di serie del tag e i byte che SpoolKid ha tentato di scrivere."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapnite vnos, da ga delite. Dokler je to vklopljeno, se tukaj ohrani vsak neuspel zapis na značko, v kateri koli obliki — celotna sistemska napaka, vrsta in serijska številka značke ter bajti, ki jih je SpoolKid poskušal zapisati."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点一条即可分享。开启此项时，任何格式的标签写入失败都会保留在此处——包括完整的系统错误、标签的类型和序列号，以及 SpoolKid 尝试写入的字节。"
           }
         }
       }
@@ -10166,6 +10543,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La bobina non è più assegnata da nessuna parte su questa stampante."
+          }
+        }
+      }
+    },
+    "The toolhead is set, but multiACE hasn't shown the spool bound." : {
+      "comment" : "Printer error: Assign set the toolhead, but the printer's multiACE did not report whether the spool is bound to the ACE bay or head.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Werkzeugkopf ist gesetzt, aber multiACE hat nicht gezeigt, dass die Spule gebunden ist."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La testina è impostata, ma multiACE non ha mostrato la bobina come associata."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalna glava je nastavljena, vendar multiACE ni pokazal, da je kolut vezan."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具头已设置，但 multiACE 未显示该料盘已绑定。"
+          }
+        }
+      }
+    },
+    "This ACE has no auto-dry." : {
+      "comment" : "Printer error: the auto-dry settings were sent for an ACE unit that is not a multiACE unit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser ACE hat kein Auto-Trocknen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo ACE non ha l'essiccazione automatica."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta ACE nima samodejnega sušenja."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ACE 没有自动烘干。"
           }
         }
       }
@@ -11073,6 +11508,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3. 清空秤盘，然后按下秤上的按钮或轻触秤盘。在读数变化之前，秤不会发送任何数据。"
+          }
+        }
+      }
+    },
+    "3. This device has sent nothing. Check that it is your scale: switch the scale off, and if this device stays connected, tap Disconnect and choose another. If it is your scale, tap Share Capture and attach it to a GitHub issue." : {
+      "comment" : "Bluetooth Scale explorer, the highlighted next-step instruction when the connected device has sent nothing for 45 seconds. Step 3 of 7; keep the step number. 'Disconnect' and 'Share Capture' are buttons on this screen; GitHub is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Dieses Gerät hat nichts gesendet. Prüfen Sie, ob es Ihre Waage ist: Schalten Sie die Waage aus. Bleibt das Gerät verbunden, tippen Sie auf „Trennen“ und wählen Sie ein anderes. Ist es Ihre Waage, tippen Sie auf „Aufnahme teilen“ und hängen Sie die Aufnahme an ein GitHub-Issue an."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Questo dispositivo non ha inviato nulla. Verifica che sia la tua bilancia: spegnila e, se il dispositivo resta connesso, tocca “Disconnetti” e scegline un altro. Se è la tua bilancia, tocca “Condividi acquisizione” e allega il file a una issue su GitHub."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Ta naprava ni poslala ničesar. Preverite, ali je to vaša tehtnica: izklopite tehtnico in če naprava ostane povezana, tapnite Prekini povezavo in izberite drugo. Če je to vaša tehtnica, tapnite Deli zajem in zajem priložite prijavi na GitHubu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. 此设备没有发送任何数据。请确认它是您的秤：关闭秤的电源，如果此设备仍保持连接，请轻点“断开连接”并选择其他设备。如果它确实是您的秤，请轻点“分享捕获数据”，并将其附加到 GitHub issue。"
           }
         }
       }
@@ -11995,7 +12459,7 @@
       }
     },
     "ACE 2 Pro · %@" : {
-      "comment" : "Printer tab: title of one ACE 2 Pro unit when the printer has several. ACE 2 Pro is the product name and stays as is. The placeholder is the unit's letter, such as b.",
+      "comment" : "Printer tab: title of one ACE 2 Pro unit when the printer has several. ACE 2 Pro is the product name and stays as is. The placeholder is the unit's name, a letter such as b, or its number such as 2.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12344,35 +12808,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加 %@"
-          }
-        }
-      }
-    },
-    "Add a %@ to see its toolheads on the Printer tab." : {
-      "comment" : "Empty state of the saved printers list: what adding a printer gives. The placeholder is the printer model's name, Snapmaker U1; keep it as it is in every language.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fügen Sie einen %@-Drucker hinzu, um seine Werkzeugköpfe im Tab „Drucker“ zu sehen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiungi una stampante %@ per vedere le sue testine nella scheda Stampante."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dodajte tiskalnik %@, da v zavihku Tiskalnik vidite njegove tiskalne glave."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加 %@，即可在“打印机”标签页中查看其工具头。"
           }
         }
       }
@@ -19097,35 +19532,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接您的 Snapmaker U1"
-          }
-        }
-      }
-    },
-    "Connect your Snapmaker U1 to see what each toolhead holds in the Printer tab." : {
-      "comment" : "Settings: section footer.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbinden Sie Ihren Snapmaker U1, um im Tab „Drucker“ zu sehen, was jeder Werkzeugkopf enthält."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connetti Snapmaker U1 per vedere cosa contiene ogni testina nella scheda Stampante."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Povežite svoj Snapmaker U1, da v zavihku Tiskalnik vidite, kaj vsebuje posamezna tiskalna glava."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接您的 Snapmaker U1，即可在“打印机”标签页中查看每个工具头装载的耗材。"
           }
         }
       }
@@ -30883,6 +31289,35 @@
         }
       }
     },
+    "iOS stopped the NFC scan. Try again in a moment. If it keeps happening, restart your iPhone." : {
+      "comment" : "Alert when iOS itself ended the NFC session, because its NFC service stopped or was busy.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS hat den NFC-Scan beendet. Versuchen Sie es gleich noch einmal. Falls das weiterhin passiert, starten Sie Ihr iPhone neu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS ha interrotto la scansione NFC. Riprova tra un momento. Se continua a succedere, riavvia iPhone."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS je ustavil skeniranje NFC. Čez trenutek poskusite znova. Če se to ponavlja, znova zaženite iPhone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 已停止 NFC 扫描。请稍后重试。如果问题仍然出现，请重新启动 iPhone。"
+          }
+        }
+      }
+    },
     "ISO 7816 smart card" : {
       "comment" : "Inspect Tag screen: chip name when only the standard is known. ISO 7816 stays as is.",
       "localizations" : {
@@ -37016,7 +37451,7 @@
       }
     },
     "NFC Error" : {
-      "comment" : "Alert title in the spool form when an NFC operation failed.\nAlert title on the Spool page when an NFC operation failed.",
+      "comment" : "Alert title in the spool form when an NFC operation failed.\nAlert title on the Spool page when an NFC operation failed.\nAlert title when the iPhone's NFC could not read or write a tag.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42135,7 +42570,7 @@
       }
     },
     "Printer" : {
-      "comment" : "Add Printer, BamBuddy form: picker of the printers BamBuddy lists.\nAdd Printer, Prusa form: picker of the printers Prusa Connect lists.\nAdd Printer: label of the picker that chooses between a Snapmaker U1 and a Bambu Lab printer through BamBuddy.\nNavigation title of the screen that edits a saved printer.\nPrinter tab, small label on a Prusa head: the material shown is the one the printer reports.",
+      "comment" : "Add Printer, BamBuddy form: picker of the printers BamBuddy lists.\nAdd Printer, Prusa form: picker of the printers Prusa Connect lists.\nAdd Printer: label of the picker that chooses between a Snapmaker U1, a Bambu Lab printer through BamBuddy and a Prusa printer.\nNavigation title of the screen that edits a saved printer.\nPrinter tab, small label on a Prusa head: the material shown is the one the printer reports.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42338,7 +42773,7 @@
       }
     },
     "Printers" : {
-      "comment" : "Navigation title of the list of saved printers.",
+      "comment" : "Navigation title of the list of saved printers.\nSettings: row that opens the list of saved printers.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45665,7 +46100,7 @@
       }
     },
     "Save" : {
-      "comment" : "Add Printer, BamBuddy form: button that saves the picked Bambu printer.\nEdit Printer, BamBuddy form: button that saves the changes.\nSpool form save button.\nWeigh Spools bottom bar icon button (VoiceOver and caption): save the current reading.",
+      "comment" : "Add Printer, BamBuddy form: button that saves the picked Bambu printer.\nEdit Printer, BamBuddy form: button that saves the changes.\nSpool form save button.\nWeigh Spools bottom bar icon button (VoiceOver and caption): save the current reading.\nDryer sheet: button that saves the auto-dry settings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46106,7 +46541,7 @@
       }
     },
     "Saving…" : {
-      "comment" : "Shown on Weigh Spools while a reading is being saved.",
+      "comment" : "Shown on Weigh Spools while a reading is being saved.\nDryer sheet: shown on the Save button while the auto-dry settings are being sent.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70758,35 +71193,6 @@
         }
       }
     },
-    "Bambu printer with BamBuddy? Add it later in Settings → Printers." : {
-      "comment" : "Welcome guide printer step, footnote: Bambu printers are added in Settings, not here.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bambu-Drucker mit BamBuddy? Füge ihn später unter Einstellungen → Drucker hinzu."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stampante Bambu con BamBuddy? Aggiungila più tardi in Impostazioni → Stampanti."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiskalnik Bambu z BamBuddyjem? Dodajte ga pozneje v Nastavitve → Tiskalniki."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 BamBuddy 的 Bambu 打印机？稍后可在“设置 → 打印机”中添加。"
-          }
-        }
-      }
-    },
     "That BamBuddy doesn't list this printer. Check the address." : {
       "comment" : "Error when changing a saved Bambu printer's BamBuddy address or key: the server answers, but this printer is not in its list.",
       "localizations" : {
@@ -72588,6 +72994,657 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从打印机卸载 %@？"
+          }
+        }
+      }
+    },
+    "Auto-dry" : {
+      "comment" : "Dryer sheet: switch for the humidity auto-dry, which starts the dryer by itself when the chamber gets humid.\nDryer sheet: header of the humidity auto-dry section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-Trocknen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essiccazione automatica"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samodejno sušenje"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动烘干"
+          }
+        }
+      }
+    },
+    "Start above" : {
+      "comment" : "Dryer sheet: the humidity above which auto-dry starts drying.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten über"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia sopra"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Začni nad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高于此值开始"
+          }
+        }
+      }
+    },
+    "Stop below" : {
+      "comment" : "Dryer sheet: the humidity below which auto-dry stops drying.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen unter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ferma sotto"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustavi pod"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低于此值停止"
+          }
+        }
+      }
+    },
+    "Start must be at least 5 points above Stop." : {
+      "comment" : "Dryer sheet footer: the auto-dry start humidity must be at least 5 percentage points above the stop humidity, so Save is off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start muss mindestens 5 Punkte über Stopp liegen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'avvio deve essere almeno 5 punti sopra l'arresto."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Začetek mora biti vsaj 5 točk nad koncem."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始值必须比停止值至少高 5 个点。"
+          }
+        }
+      }
+    },
+    "Dries by itself when the chamber gets humid." : {
+      "comment" : "Dryer sheet footer: explains the humidity auto-dry.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trocknet von selbst, wenn die Kammer feucht wird."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essicca da sola quando la camera diventa umida."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samodejno suši, ko je v komori vlažno."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "腔体变潮湿时自动烘干。"
+          }
+        }
+      }
+    },
+    "Auto-drying" : {
+      "comment" : "Printer tab: the ACE unit's humidity auto-dry is running now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-Trocknen läuft"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essiccazione automatica in corso"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samodejno sušenje poteka"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在自动烘干"
+          }
+        }
+      }
+    },
+    "Auto-dry on" : {
+      "comment" : "Printer tab: the ACE unit's humidity auto-dry is switched on and waiting for the air to get humid.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-Trocknen an"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essiccazione automatica attiva"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samodejno sušenje vklopljeno"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动烘干已开启"
+          }
+        }
+      }
+    },
+    "The toolhead is set, but multiACE didn't bind the spool to the bay." : {
+      "comment" : "Printer error: Assign set the toolhead, but the printer's multiACE did not show the spool bound to the ACE bay that feeds it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Werkzeugkopf ist gesetzt, aber multiACE hat die Spule nicht an das Fach gebunden."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La testina è impostata, ma multiACE non ha associato la bobina al vano."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiskalna glava je nastavljena, vendar multiACE ni vezal koluta na predal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具头已设置，但 multiACE 未将料盘绑定到仓位。"
+          }
+        }
+      }
+    },
+    "multiACE didn't bind the spool to the bay." : {
+      "comment" : "Printer error: Assign set the toolhead, but the printer's multiACE did not show the spool bound to the ACE bay that feeds it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE hat die Spule nicht an das Fach gebunden."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE non ha associato la bobina al vano."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE ni vezal koluta na predal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE 未将料盘绑定到仓位。"
+          }
+        }
+      }
+    },
+    "multiACE uses a different Spoolman, so the bay won't be bound." : {
+      "comment" : "Assign Spool popup, second line: the printer's multiACE is linked to a different Spoolman than the app's, so Assign sets the toolhead but won't bind the spool to the ACE bay.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE verwendet ein anderes Spoolman, daher wird das Fach nicht gebunden."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE usa un altro Spoolman, quindi il vano non verrà associato."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE uporablja drug Spoolman, zato predal ne bo vezan."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "multiACE 使用的是另一个 Spoolman，因此不会绑定仓位。"
+          }
+        }
+      }
+    },
+    "This multiACE version isn't supported yet." : {
+      "comment" : "Printer tab: shown in place of the ACE units when the printer's multiACE reports a version of its interface this app does not know yet. multiACE is a product name and stays as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese multiACE-Version wird noch nicht unterstützt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa versione di multiACE non è ancora supportata."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta različica multiACE še ni podprta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂不支持此 multiACE 版本。"
+          }
+        }
+      }
+    },
+    "Spoolman spools found for %lld toolheads" : {
+      "comment" : "Printer tab, strip above the toolheads with an Assign All button: the ACE bays read tags of Spoolman spools the toolheads they feed don't have yet. %lld is the number of toolheads.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Spoolman spool found for %lld toolhead"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Spoolman spools found for %lld toolheads"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Spoolman-Spule für %lld Werkzeugkopf gefunden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Spoolman-Spulen für %lld Werkzeugköpfe gefunden"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bobina Spoolman trovata per %lld testina"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bobine Spoolman trovate per %lld testine"
+                }
+              }
+            }
+          }
+        },
+        "sl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najden kolut Spoolman za %lld tiskalno glavo"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najdena koluta Spoolman za %lld tiskalni glavi"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najdeni koluti Spoolman za %lld tiskalne glave"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najdeni koluti Spoolman za %lld tiskalnih glav"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "已为 %lld 个工具头找到 Spoolman 料盘"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Library spools found for %lld toolheads" : {
+      "comment" : "Printer tab, strip above the toolheads with an Assign All button: the ACE bays read tags of Library spools the toolheads they feed don't have yet. %lld is the number of toolheads.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Library spool found for %lld toolhead"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Library spools found for %lld toolheads"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bibliotheksspule für %lld Werkzeugkopf gefunden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bibliotheksspulen für %lld Werkzeugköpfe gefunden"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bobina della Libreria trovata per %lld testina"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bobine della Libreria trovate per %lld testine"
+                }
+              }
+            }
+          }
+        },
+        "sl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najden kolut iz Knjižnice za %lld tiskalno glavo"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najdena koluta iz Knjižnice za %lld tiskalni glavi"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najdeni koluti iz Knjižnice za %lld tiskalne glave"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Najdeni koluti iz Knjižnice za %lld tiskalnih glav"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "已为 %lld 个工具头找到耗材库料盘"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Assign All" : {
+      "comment" : "Printer tab: button on the strip above the toolheads, and the title of its popup; assigns every spool the ACE bays found to the toolheads they feed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle zuweisen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assegna tutte"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodeli vse"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部分配"
+          }
+        }
+      }
+    },
+    "Assign %lld Spools" : {
+      "comment" : "Printer tab, Assign All popup button. %lld is the number of spools assigned.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Assign %lld Spool"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Assign %lld Spools"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spule zuweisen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spulen zuweisen"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Assegna %lld bobina"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Assegna %lld bobine"
+                }
+              }
+            }
+          }
+        },
+        "sl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dodeli %lld kolut"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dodeli %lld koluta"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dodeli %lld kolute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dodeli %lld kolutov"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "分配 %lld 个料盘"
+                }
+              }
+            }
           }
         }
       }

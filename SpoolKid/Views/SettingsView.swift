@@ -68,16 +68,17 @@ struct SettingsView: View {
                     PrintersListView()
                 } label: {
                     HStack {
-                        Label { Text(verbatim: "Snapmaker U1") } icon: { Image(systemName: "printer") }
+                        Label { Text("Printers", comment: "Settings: row that opens the list of saved printers.") } icon: { Image(systemName: "printer") }
                         Spacer()
                         Text(printerRowValue)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                 }
             } header: {
                 Text("Printer")
             } footer: {
-                Text("Connect your Snapmaker U1 to see what each toolhead holds in the Printer tab.")
+                Text("Connect a Snapmaker U1, a Bambu Lab printer through BamBuddy, or a Prusa printer through Prusa Connect to see what each one holds in the Printer tab.", comment: "Settings: printer section footer. Snapmaker U1, Bambu Lab, BamBuddy, Prusa and Prusa Connect are names; keep them.")
             }
 
             // Tag Writing

@@ -105,7 +105,7 @@ struct AceBayContent: View {
                             isEnabled: isReachable && !printer.activity.blocksWrites && !assigningNow
                         ) { assigning = $0 }
                         // Not disabled while an assignment runs: Stop stays usable.
-                        FeedControls(toolhead: toolhead, bay: bay, linkedSpool: spool) { if !assigningNow { assigning = $0 } }
+                        FeedControls(toolhead: toolhead, bay: bay, linkedSpool: spool, bayKey: AceBayKey(unit: unit.object, lane: bay.lane)) { if !assigningNow { assigning = $0 } }
                             .disabled(!isReachable)
                     }
                     bayActions(bay, in: unit)
@@ -236,7 +236,7 @@ struct AceBayContent: View {
 
     /// What runs on the bay, and Stop while its lane moves.
     @ViewBuilder private func stopBar(_ bay: AceBay, in unit: AceUnit) -> some View {
-        let offersStop = plan.contains(.stop) && working != .stopping
+        let offersStop = unit.canStopLane && plan.contains(.stop) && working != .stopping
         if working != nil || offersStop {
             VStack(spacing: 8) {
                 if let working {
@@ -316,3 +316,19 @@ private enum BayPreview {
 #Preview("Empty") { BayPreview.sheet(BayPreview.bay(hasFilament: false)) }
 #Preview("Needs Set Filament") { BayPreview.sheet(BayPreview.bay(materialSet: false)) }
 #Preview("Feeding") { BayPreview.sheet(BayPreview.bay(motion: .feeding)) }
+
+#if DEBUG
+/// A multiACE bay whose lane is moving: an ace2k unit would show Stop here, a multiACE unit must not.
+#Preview("multiACE bay (no Stop)") {
+    let unit = AceFixture.multiAceUnits()[0]
+    let fixture = unit.bays[0]
+    let moving = AceBay(
+        lane: fixture.lane, hasFilament: fixture.hasFilament, motion: .feeding, isBlocked: false, error: nil,
+        tagUID: fixture.tagUID, tagMaterial: fixture.tagMaterial, tagBrand: fixture.tagBrand,
+        tagColorHex: fixture.tagColorHex, materialSet: fixture.materialSet, toolhead: fixture.toolhead,
+        slot: fixture.slot, tagFormat: fixture.tagFormat, sku: fixture.sku
+    )
+    return AceBayContent(unit: unit, bay: moving, spool: nil, lane: moving.lane)
+        .environmentObject(PrinterService())
+}
+#endif
