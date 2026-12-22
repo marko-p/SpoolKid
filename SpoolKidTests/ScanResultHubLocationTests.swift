@@ -41,6 +41,20 @@ struct ScanResultHubLocationTests {
         #expect(ScanResultHubView.resolvedLocationName(for: payload, registry: registry) == "Shelf Z")
     }
 
+    /// The update keeps the location, whatever it is called by now.
+    @Test func anUpdatedTagCarriesTheLocationsCurrentName() throws {
+        let registry = try makeRegistry()
+        let record = try #require(registry.add(name: "Shelf A"))
+        registry.rename(from: "Shelf A", to: "Shelf Alpha")
+
+        let old = LocationTagPayload(uuid: record.uuid, name: "Shelf A")
+        #expect(ScanResultHubView.currentPayload(for: old, registry: registry)
+            == LocationTagPayload(uuid: record.uuid, name: "Shelf Alpha"))
+
+        let foreign = LocationTagPayload(uuid: UUID(), name: "Shelf Z")
+        #expect(ScanResultHubView.currentPayload(for: foreign, registry: registry) == foreign)
+    }
+
     @Test func aNilRegistryFallsBackToTheNameOnTheTag() {
         let payload = LocationTagPayload(uuid: UUID(), name: "Shelf Z")
 

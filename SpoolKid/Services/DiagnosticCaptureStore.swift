@@ -36,6 +36,9 @@ nonisolated enum DiagnosticCaptureStore {
     /// Enough for a bench session's worth of scans without the folder becoming
     /// a photo library. The oldest go first — a tester who keeps scanning is
     /// contributing the newest labels, not curating an archive.
+    ///
+    /// Failed tag writes have this budget to themselves: one bad evening at the
+    /// bench must not push out label scans, nor a run of scans the failure.
     static let capacity = 20
 
     private static let logger = Logger(subsystem: "com.spoolkid", category: "diagnostics")
@@ -131,8 +134,9 @@ nonisolated enum DiagnosticCaptureStore {
 
     private static func trim() {
         let kept = list()
-        guard kept.count > capacity else { return }
-        for capture in kept.dropFirst(capacity) { remove(capture) }
+        for budget in [kept.filter { $0.kind == .writeFailure }, kept.filter { $0.kind != .writeFailure }] {
+            for capture in budget.dropFirst(capacity) { remove(capture) }
+        }
     }
 
     /// Only the two fields the list row needs are declared, so a growing

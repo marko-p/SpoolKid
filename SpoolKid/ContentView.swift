@@ -75,6 +75,8 @@ struct ContentView: View {
     /// False while the welcome cover is up or leaving: a sheet presented in the
     /// update that dismisses the cover is dropped. Set from its `onDismiss`.
     @State private var welcomeCoverGone: Bool
+    /// What a link or a Shortcut asked for from outside the app.
+    @ObservedObject private var router = AppRouter.shared
     /// The message sheet as actually on screen — a presentation SwiftUI dropped
     /// must not hide the first-run tips for the rest of the session.
     @State private var messageSheetOnScreen = false
@@ -281,7 +283,14 @@ struct ContentView: View {
     private var launchMessage: AppMessage? {
         messages.launchSheetMessage(settled: launchDecisionsMade && welcomeCoverGone && hasCompletedWelcome
             && !isOfferingMigration && !isShowingWhatsNew && !isShowingTagIdentityExplanation
-            && !isPresentingSupportSheet)
+            && !isPresentingSupportSheet && !router.isAssigningSpools)
+    }
+
+    /// Assign Spools from a link or a Shortcut waits its turn behind the launch
+    /// sheets: two sheets at once would drop one of them.
+    private var isShowingAssignSpools: Bool {
+        router.isAssigningSpools && launchDecisionsMade && welcomeCoverGone && hasCompletedWelcome
+            && !isPresentingLaunchSheet
     }
 
     /// Either answer clears the debt, in memory and in defaults.
@@ -615,6 +624,25 @@ struct ContentView: View {
                 }
             )
         }
+        .onOpenURL { url in
+            if let route = AppRoute.route(for: url) { router.open(route) }
+        }
+        // A location tag touched outside the app: iOS read it, and hands over
+        // the whole message with the link.
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            router.open(activity)
+        }
+        .sheet(isPresented: Binding(
+            get: { isShowingAssignSpools },
+            set: { if !$0 { router.isAssigningSpools = false } }
+        )) {
+            NavigationStack { LocationAssignmentView(scanRequest: router.scanRequest, openingTag: router.locationTag) }
+                // Applied above for the tabs; like the welcome guide's, this
+                // sheet's content would not get them.
+                .environment(\.serverLink, serverLinkState)
+                .environmentObject(dataStore)
+                .environmentObject(printers)
+        }
         // Seen is recorded only by the sheet's own buttons, never by this
         // binding: a presentation SwiftUI drops because another sheet is up
         // must leave the message owed for a later launch, and a feed change
@@ -668,6 +696,10 @@ struct ContentView: View {
             ) {
                 Task.detached(priority: .background) { await VocabularyRefreshService().refreshIfDue() }
             }
+        }
+        // Its own task: the launch sheets, and Assign Spools from a link,
+        // must not wait for the vocabulary.
+        .task {
             supportPrompts.record(.appBecameActive(version: Bundle.main.appVersion ?? ""))
             let installed = Bundle.main.appVersion ?? ""
             let owed = ChangelogService.entriesToPresent(

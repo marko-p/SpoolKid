@@ -167,6 +167,10 @@ struct ScanResultHubView: View {
         case secondTag(ScanResult)
     }
     @State private var showsEraseConfirmation = false
+    /// Clone Tag and Empty This Tag ask for the reader where a U1 RFID reader
+    /// is on offer. The confirmed one starts when that sheet has gone.
+    @State private var tagActionSheet: HubTagAction?
+    @State private var confirmedTagAction: HubTagAction?
     /// Which reader Clone Tag and Empty This Tag write with. Never stored.
     @State private var tagReader: TagReader = .iPhone
     /// The reader the clone or erase in flight runs on, fixed when it starts.
@@ -286,6 +290,16 @@ struct ScanResultHubView: View {
         registryRecord(for: payload, scannedUID: scannedUID, registry: registry)?.name ?? payload.name
     }
 
+    /// What a scanned location tag would carry if it were written now: its
+    /// location's own id and name, or its own when this device does not know it.
+    @MainActor
+    static func currentPayload(
+        for payload: LocationTagPayload, scannedUID: String? = nil, registry: LocationRegistry?
+    ) -> LocationTagPayload {
+        registryRecord(for: payload, scannedUID: scannedUID, registry: registry)
+            .map { LocationTagPayload(uuid: $0.uuid, name: $0.name) } ?? payload
+    }
+
     /// A tag that reads as a spool tag is not a location tag any more — an NDEF
     /// write replaced the whole message. Release the UID rather than letting a
     /// rename go on offering to rewrite a tag that no longer exists. Silent by
@@ -381,7 +395,7 @@ struct ScanResultHubView: View {
                     .foregroundStyle(signature.isWarning ? .orange : .green)
             }
             if result.isReportedByPrinter {
-                Label(TagReaderOption.reportedByPrinterNote, systemImage: "printer")
+                Label(TagReaderOption.reportedByPrinterNote(uid: result.cardUID), systemImage: "printer")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -486,6 +500,8 @@ struct ScanResultHubView: View {
             for: payload, scannedUID: result.cardUID, registry: store.locationRegistry
         )
         let name = known?.name ?? payload.name
+        // Writing a location tag takes the device's own NFC.
+        let canUpdateTag = readers.deviceReadsNFC && !tagChangedSinceScan
         return VStack(spacing: 16) {
             Label("Location tag", systemImage: "mappin.and.ellipse")
                 .font(.subheadline)
@@ -502,18 +518,14 @@ struct ScanResultHubView: View {
             .buttonStyle(.borderedProminent)
             .needsServer()
 
-            if let known {
-                // Writing a location tag takes the device's own NFC.
-                if known.name != payload.name, readers.deviceReadsNFC {
-                    Button("Update This Tag to \"\(known.name)\"") {
-                        secondTagNFCManager.writeLocationTag(
-                            LocationTagPayload(uuid: known.uuid, name: known.name),
-                            blockedUIDs: store.tagMappedUIDs.union(store.filamentTagUIDs)
-                        )
-                    }
+            if let known, known.name != payload.name, canUpdateTag {
+                Button("Update This Tag to \"\(known.name)\"") { updateLocationTag(payload) }
                     .buttonStyle(.bordered)
-                }
-            } else {
+            } else if result.isLocationTagWithoutLink, canUpdateTag {
+                UpdateLocationTagRow { updateLocationTag(payload) }
+            }
+
+            if known == nil {
                 Text("This tag isn't linked to one of your locations yet.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -543,6 +555,14 @@ struct ScanResultHubView: View {
             }
         }
         .padding()
+    }
+
+    private func updateLocationTag(_ payload: LocationTagPayload) {
+        secondTagNFCManager.writeLocationTag(
+            Self.currentPayload(for: payload, scannedUID: result.cardUID, registry: store.locationRegistry),
+            blockedUIDs: store.tagMappedUIDs.union(store.filamentTagUIDs),
+            expectedUID: result.cardUID
+        )
     }
 
     // MARK: - Body
@@ -622,8 +642,8 @@ struct ScanResultHubView: View {
                 } else {
                     fallbackStateView
                 }
-                if offersTagWrites {
-                    tagReaderRow
+                if secondTagNFCManager.isScanning, let progress = tagRun.progressText {
+                    Text(progress).font(.subheadline).foregroundStyle(.secondary)
                 }
                 provenanceFooter
             }
@@ -632,38 +652,33 @@ struct ScanResultHubView: View {
         .readableContentWidth(countsSafeArea: false)
     }
 
-    /// Clone Tag and Empty This Tag both write a tag, so both take the reader.
-    /// The row is left out entirely without a usable printer reader, so the
-    /// hub's spacing is unchanged.
-    private var offersTagWrites: Bool {
-        hubMenuItems.contains { $0 == .cloneTag || $0 == .emptyTag }
-            && !TagReaderOption.options(printer: printer, store: store,
-                                        purpose: .write(format: result.format?.tagFormat),
-                                        deviceReadsNFC: readers.deviceReadsNFC).isEmpty
+    private var tagWritePurpose: TagReaderPurpose { .write(format: result.format?.tagFormat) }
+
+    /// Clone Tag and Empty This Tag both write a tag, so both ask for the
+    /// reader when there is more than the iPhone to choose from.
+    private var asksForTagReader: Bool {
+        !TagReaderOption.options(printer: printer, store: store, purpose: tagWritePurpose,
+                                 deviceReadsNFC: readers.deviceReadsNFC).isEmpty
     }
 
     private static let tagWritingItems: Set<HubMenuItemID> = [.writeSpoolID, .writeSpoolDataOntoTag, .cloneTag, .emptyTag]
 
     private func writesTag(_ item: HubMenuItemID) -> Bool { Self.tagWritingItems.contains(item) }
 
+    /// Such an item stays enabled with every reader busy: its sheet says why.
+    private func opensTagActionSheet(_ item: HubMenuItemID) -> Bool {
+        (item == .cloneTag || item == .emptyTag) && asksForTagReader
+    }
+
     /// Every menu item that writes a tag needs a reader that can serve it.
-    private func servedMenuItems(_ items: [HubMenuItemID]) -> [HubMenuItemID] {
+    private func servedMenuItems(_ planned: [HubMenuItemID]) -> [HubMenuItemID] {
+        let items = HubActionPlan.writableItems(planned, scannedUID: result.cardUID)
         let writes = Self.tagWritingItems
         guard items.contains(where: writes.contains),
-              !TagReaderOption.canServe(purpose: .write(format: result.format?.tagFormat), printer: printer,
+              !TagReaderOption.canServe(purpose: tagWritePurpose, printer: printer,
                                         store: store, deviceReadsNFC: readers.deviceReadsNFC)
         else { return items }
         return items.filter { !writes.contains($0) }
-    }
-
-    private var tagReaderRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TagReaderPicker(selection: $tagReader, purpose: .write(format: result.format?.tagFormat),
-                            title: String(localized: "Clone and Empty with", comment: "Label of the tag reader picker on the Scan Result screen: which reader performs Clone Tag and Empty This Tag."))
-            if secondTagNFCManager.isScanning, let progress = tagRun.progressText {
-                Text(progress).font(.caption).foregroundStyle(.secondary)
-            }
-        }
     }
 
     /// One answer for "is this tag linked?". Link Tag and Unlink both read it,
@@ -725,14 +740,14 @@ struct ScanResultHubView: View {
             chooserFilamentTargets = nil
             navigateToChooser = true
         case .cloneTag:
-            startClone(allowing: nil)
+            if asksForTagReader { tagActionSheet = .clone } else { startClone(allowing: nil) }
         case .inspectTag:
             WorkflowTraceStore.log(path: "hub", step: "inspect.open", details: [
                 "format": result.format?.displayName ?? ""
             ])
             navigateToInspector = true
         case .emptyTag:
-            showsEraseConfirmation = true
+            if asksForTagReader { tagActionSheet = .empty } else { showsEraseConfirmation = true }
         case .reviewScannedData:
             ocrCandidateForReview = result.ocrCandidate
         }
@@ -938,9 +953,9 @@ struct ScanResultHubView: View {
                                 .disabled(
                                     secondTagNFCManager.isScanning && (item == .cloneTag || item == .emptyTag)
                                         || item.needsServer && serverLink.isDown
-                                        || (writesTag(item) && !TagReaderOption.canStart(
+                                        || (writesTag(item) && !opensTagActionSheet(item) && !TagReaderOption.canStart(
                                             selection: tagReader,
-                                            purpose: .write(format: result.format?.tagFormat),
+                                            purpose: tagWritePurpose,
                                             printer: printer, store: store,
                                             deviceReadsNFC: readers.deviceReadsNFC))
                                 )
@@ -1120,6 +1135,27 @@ struct ScanResultHubView: View {
             .sheet(item: $ocrCandidateForReview) { candidate in
                 ocrReviewSheet(candidate)
             }
+            .sheet(item: $tagActionSheet, onDismiss: runConfirmedTagAction) { action in
+                TagActionSheet(
+                    action: action,
+                    message: action == .empty ? eraseConfirmationMessage : Self.cloneExplanation,
+                    purpose: tagWritePurpose, reader: $tagReader
+                ) { confirmedTagAction = action }
+            }
+    }
+
+    private static var cloneExplanation: String {
+        String(localized: "Copies this tag byte for byte onto another tag.", comment: "Clone Tag sheet, what the action does.")
+    }
+
+    private func runConfirmedTagAction() {
+        let action = confirmedTagAction
+        confirmedTagAction = nil
+        switch action {
+        case .clone: startClone(allowing: nil)
+        case .empty: eraseScannedTag()
+        case nil: break
+        }
     }
 
     private func ocrReviewSheet(_ candidate: OCRParsedCandidate) -> some View {
@@ -1182,8 +1218,8 @@ struct ScanResultHubView: View {
                    Self.writeChangesScannedTag(writtenUID: uid, scannedUID: self.result.cardUID) {
                     tagChangedSinceScan = true
                 }
-                // The only location write this hub issues is "Update This Tag",
-                // whose uuid is always the currently-shown payload's — a blocked
+                // The only location write this hub issues updates the scanned
+                // tag, whose uuid is always the currently-shown payload's — a blocked
                 // or failed write already reaches the user via the NFC session's
                 // own alert, so there is nothing further to do for those here.
                 if case .written(let uid) = result, let uid, case .locationTag(let payload) = hubState {
@@ -1930,7 +1966,7 @@ struct ScanResultHubView: View {
     /// Nil when no reader can write now (a device without NFC, printer busy):
     /// Clone and Empty start nothing.
     private var resolvedTagRun: TagReaderRun? {
-        TagReaderRun.starting(tagReader, purpose: .write(format: result.format?.tagFormat), printer: printer,
+        TagReaderRun.starting(tagReader, purpose: tagWritePurpose, printer: printer,
                               store: store, deviceReadsNFC: readers.deviceReadsNFC)
     }
 

@@ -22,15 +22,18 @@ import SwiftUI
 
 extension View {
     /// Asks before `pending`'s spool is sent to its toolhead, then sends it;
-    /// `working` is true while it is sent.
-    func assignSpoolConfirmation(_ pending: Binding<PendingAssignment?>, working: Binding<Bool>) -> some View {
-        modifier(AssignSpoolConfirmation(pending: pending, working: working))
+    /// `working` is true while it is sent, and `onAssigned` runs once the
+    /// printer confirmed it.
+    func assignSpoolConfirmation(_ pending: Binding<PendingAssignment?>, working: Binding<Bool>,
+                                 onAssigned: @escaping () -> Void = {}) -> some View {
+        modifier(AssignSpoolConfirmation(pending: pending, working: working, onAssigned: onAssigned))
     }
 }
 
 private struct AssignSpoolConfirmation: ViewModifier {
     @Binding var pending: PendingAssignment?
     @Binding var working: Bool
+    let onAssigned: () -> Void
     @EnvironmentObject private var printer: PrinterService
     @EnvironmentObject private var store: SpoolDataStore
     @State private var problem: String?
@@ -90,7 +93,9 @@ private struct AssignSpoolConfirmation: ViewModifier {
             let outcome = await ToolheadImportAssignment.assignConfirmed(pending.spool, toolhead: toolhead.index, force: force,
                                                                          printer: printer, store: store)
             working = false
-            if outcome != .confirmed {
+            if outcome == .confirmed {
+                onAssigned()
+            } else {
                 problem = outcome?.message ?? ToolheadWriteOutcome.notConfirmed.message
             }
         }

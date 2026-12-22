@@ -21,12 +21,19 @@
 // See LICENSE in the project root for details.
 //
 
+import CoreNFC
 import Foundation
 
 nonisolated struct LocationTagPayload: Equatable, Sendable {
     static let mimeType = "application/vnd.spoolkid.location"
     static let protocolName = "spoolkid-location"
     static let version = 1
+
+    /// A record of its own on every location tag. iOS reads a tag without any
+    /// app only for a web link, then hands SpoolKid the whole message, so the
+    /// link names no location. The same for every tag, and never to change:
+    /// the website lists this address as SpoolKid's.
+    static let link = URL(string: "https://www.spoolkid.com/l")!
 
     let uuid: UUID
     let name: String
@@ -61,5 +68,28 @@ nonisolated struct LocationTagPayload: Equatable, Sendable {
         guard !name.isEmpty else { return nil }
 
         return LocationTagPayload(uuid: uuid, name: name)
+    }
+
+    /// Whether a link is the one location tags carry.
+    static func isLink(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == link.scheme && url.host()?.lowercased() == link.host()
+            && url.pathComponents == link.pathComponents
+    }
+
+    /// The location a whole tag message names, read as an in-app scan reads it.
+    static func location(in records: [NDEFRecordSnapshot]) -> LocationTagPayload? {
+        records.lazy.compactMap { record in
+            guard record.typeNameFormat == NFCTypeNameFormat.media.rawValue else { return nil }
+            return decode(payload: record.payload, mimeType: String(data: record.type, encoding: .utf8))
+        }.first
+    }
+
+    /// False for a tag written before location tags carried the link: touching
+    /// it with an iPhone opens nothing.
+    static func hasLink(in records: [NDEFRecordSnapshot]) -> Bool {
+        records.contains { record in
+            record.typeNameFormat == NFCTypeNameFormat.nfcWellKnown.rawValue && record.type == Data([0x55])
+                && NDEFURIRecord.url(from: record.payload).map(isLink) == true
+        }
     }
 }

@@ -25,11 +25,19 @@ struct LocationAssignmentView: View {
     @Environment(\.dismiss) private var dismiss
     /// Both scan buttons take the device's own NFC; the pick buttons stay.
     @Environment(\.readerAvailability) private var readers
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.serverLink) private var serverLink
 
     var initialLocationName: String? = nil
     /// A printer slot to start with as the location; with `mountService`, its commit mounts instead of writing a location.
     var presetSlot: SlotTagPayload? = nil
     var mountService: BamBuddyPrinterService? = nil
+    /// Set when a link or a Shortcut opened the session: it scans at once, and
+    /// again each time the number changes.
+    var scanRequest: Int? = nil
+    /// The location tag that opened the session: its location is filled in
+    /// before the scan.
+    var openingTag: LocationTagPayload? = nil
     /// The service a printer slot mounts through: the one given, else the selected Bambu printer's,
     /// so a session started anywhere (Manage Locations included) can take a slot tag.
     private var service: BamBuddyPrinterService? { mountService ?? registry.bambuddy }
@@ -57,8 +65,13 @@ struct LocationAssignmentView: View {
     /// idempotency guard.
     @State private var didSeedLocation = false
     @State private var pendingMount: PendingMount?
-    /// Why a scanned slot tag was not taken as the location.
+    @State private var servedScanRequest: Int?
+    /// Why a scanned tag was not taken: a slot tag that cannot be the location,
+    /// or a spool tag nothing could be looked up for.
     @State private var slotRefusal: String?
+    /// The held location's tag, when it was written before location tags
+    /// carried a link.
+    @State private var outdatedTag: OutdatedLocationTag?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -91,7 +104,17 @@ struct LocationAssignmentView: View {
                 onScan: { beginScan(.location) },
                 onPick: { showLocationPicker = true },
                 onClear: { LocationAssignmentState.reduce(&state, .clearedLocation) }
-            )
+            ) {
+                if let outdatedTag, state.location?.name == outdatedTag.payload.name {
+                    UpdateLocationTagRow(isDisabled: nfcManager.isScanning) {
+                        nfcManager.writeLocationTag(
+                            outdatedTag.payload,
+                            blockedUIDs: store.tagMappedUIDs.union(store.filamentTagUIDs),
+                            expectedUID: outdatedTag.uid
+                        )
+                    }
+                }
+            }
 
             if !state.assignments.isEmpty {
                 List(state.assignments, id: \.spoolId) { assignment in
@@ -120,6 +143,9 @@ struct LocationAssignmentView: View {
                 LocationAssignmentState.reduce(&state, .gotLocation(.init(name: initialLocationName)))
             }
         }
+        // The session may open before the app is active; iOS refuses a scan then.
+        .onChange(of: scenePhase, initial: true) { _, _ in scanIfRequested() }
+        .onChange(of: scanRequest) { _, _ in scanIfRequested() }
         // One observer for the whole session, the shape `TagsTabView` uses: the
         // session ENDING is the event, and whether it produced a result is read
         // there. A cancelled or timed-out iOS sheet produces no result, and
@@ -136,6 +162,14 @@ struct LocationAssignmentView: View {
             // inside `handle`, and its result must not find this one waiting.
             nfcManager.scanResult = nil
             handle(result)
+        }
+        // A refused or failed write is told by the NFC sheet; the offer stays.
+        .onChange(of: nfcManager.lastLocationWrite) { _, result in
+            guard case .written(let uid) = result, let written = outdatedTag else { return }
+            outdatedTag = nil
+            if let uid, store.locationRegistry?.records.contains(where: { $0.uuid == written.payload.uuid }) == true {
+                store.recordWrittenLocationTag(uid: uid, to: written.payload.uuid, locationName: written.payload.name)
+            }
         }
         .sheet(isPresented: $showSpoolPicker, onDismiss: offerLinkIfChosen) {
             NavigationStack {
@@ -238,7 +272,8 @@ struct LocationAssignmentView: View {
         pickTitle: LocalizedStringResource,
         onScan: @escaping () -> Void,
         onPick: @escaping () -> Void,
-        onClear: @escaping () -> Void
+        onClear: @escaping () -> Void,
+        @ViewBuilder footer: () -> some View = { EmptyView() }
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(title, systemImage: systemImage)
@@ -272,6 +307,8 @@ struct LocationAssignmentView: View {
                 }
                 .needsServer()
             }
+
+            footer()
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -287,6 +324,21 @@ struct LocationAssignmentView: View {
         nfcManager.startScanning()
     }
 
+    /// Each request scans once. A second one during a scan is that scan.
+    private func scanIfRequested() {
+        guard scanRequest != servedScanRequest, scenePhase == .active else { return }
+        servedScanRequest = scanRequest
+        guard state.scanning == nil else { return }
+        if let openingTag {
+            let holdsSpool = state.spool != nil
+            hold(openingTag, scannedUID: nil)
+            // The held spool goes to this location; nothing is left to scan.
+            guard !holdsSpool else { return }
+        }
+        guard !serverLink.isDown else { return }
+        beginScan(state.spool == nil ? .spool : .location)
+    }
+
     private func handle(_ result: ScanResult) {
         // A slot tag is checked before the UID is looked up as a spool: it is a location for this
         // session, never a spool's tag.
@@ -295,10 +347,9 @@ struct LocationAssignmentView: View {
             return
         }
         if let payload = result.locationTag {
-            let name = ScanResultHubView.resolvedLocationName(
-                for: payload, scannedUID: result.cardUID, registry: store.locationRegistry
-            )
-            apply(.gotLocation(.init(name: name)))
+            let current = hold(payload, scannedUID: result.cardUID)
+            outdatedTag = result.isLocationTagWithoutLink
+                ? OutdatedLocationTag(payload: current, uid: result.cardUID) : nil
             return
         }
 
@@ -316,12 +367,32 @@ struct LocationAssignmentView: View {
             ScanResultHubView.healRegistry(afterReadingSpoolTagWithUID: uid, registry: store.locationRegistry)
         }
 
-        guard let spool = store.findSpool(byCardUID: uid) else {
-            LocationAssignmentState.reduce(&state, .cancelledScan)
-            unresolvedTagUID = uid
-            return
+        Task {
+            // Opened by a link, the session can scan before any list has loaded.
+            if store.spools.isEmpty { await store.fetchSpools() }
+            if store.spools.isEmpty, store.errorMessage != nil {
+                LocationAssignmentState.reduce(&state, .cancelledScan)
+                slotRefusal = ServerTagWriteRule.lookupNote(backendName: store.capabilities.displayName)
+                return
+            }
+            guard let spool = store.findSpool(byCardUID: uid) else {
+                LocationAssignmentState.reduce(&state, .cancelledScan)
+                unresolvedTagUID = uid
+                return
+            }
+            apply(.gotSpool(.init(id: spool.id, label: spool.listTitle)))
         }
-        apply(.gotSpool(.init(id: spool.id, label: spool.listTitle)))
+    }
+
+    /// Fills the location slot from a location tag, and returns what that tag
+    /// would carry if it were written now.
+    @discardableResult
+    private func hold(_ payload: LocationTagPayload, scannedUID: String?) -> LocationTagPayload {
+        let current = ScanResultHubView.currentPayload(
+            for: payload, scannedUID: scannedUID, registry: store.locationRegistry
+        )
+        apply(.gotLocation(.init(name: current.name)))
+        return current
     }
 
     /// A slot tag scanned in the session: the selected printer's slot becomes the location when it can mount;
@@ -421,6 +492,11 @@ struct LocationAssignmentView: View {
             }
         }
     }
+}
+
+private struct OutdatedLocationTag {
+    let payload: LocationTagPayload
+    let uid: String?
 }
 
 /// While a mount runs the sheet must stay open: its outcome alert is presented from it.

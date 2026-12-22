@@ -140,6 +140,13 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         return .blocked(uid: normalized)
     }
 
+    /// Whether the tag held near is the scanned one. A nil UID on either side
+    /// cannot be compared and is let through, as in `locationWriteDecision`.
+    nonisolated static func isExpectedTag(uid: String?, expectedUID: String?) -> Bool {
+        guard let uid, let expectedUID else { return true }
+        return SpoolMappingService.normalizeUID(uid) == SpoolMappingService.normalizeUID(expectedUID)
+    }
+
     /// Whether an OpenPrintTag write should tell the user the printer countdown
     /// did not fit: the tag got no aux region, and the data had something to
     /// count (a consumed weight, or a length computable from its net weight,
@@ -218,7 +225,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// 0 — the NDEF path honours a read-only capability container, so a raw write
     /// must too. Nil when the reply is not a full READ; the write then proceeds,
     /// protected by writing its highest page first. Dynamic lock bits are not read.
-    static func rawWriteHeaderAllowsWrite(_ headerRead: Data) -> Bool? {
+    nonisolated static func rawWriteHeaderAllowsWrite(_ headerRead: Data) -> Bool? {
         guard isValidRawReadResponse(headerRead) else { return nil }
         let bytes = [UInt8](headerRead)
         let locksPages4To7 = (bytes[10] & 0xF0) != 0
@@ -339,12 +346,18 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     }
 
     /// What an NDEF write refused by `queryNDEFStatus` tells the user. A tag
-    /// SpoolKid formatted during this tap was changed, so "not writable" would
-    /// be false: it is set up, and iOS sees the new container on the next tap.
-    nonisolated static func ndefStatusRefusal(_ status: NFCNDEFStatus, preparedBlankTag: Bool) -> String {
+    /// SpoolKid formatted or reset during this tap was changed, so "not
+    /// writable" would be false: it is set up, and iOS sees that on the next tap.
+    nonisolated static func ndefStatusRefusal(_ status: NFCNDEFStatus, preparation: TagPreparation) -> String {
         if status == .readOnly { return String(localized: "Tag is read-only (write-protected).", comment: "Alert when writing to a tag that is write-protected.") }
-        if preparedBlankTag { return String(localized: "This blank tag is now set up. Hold it near again to write.", comment: "Alert after SpoolKid formatted a blank tag during this tap: the user must hold it near again.") }
-        return String(localized: "Tag is not writable.", comment: "Alert when a tag cannot be written.")
+        switch preparation {
+        case .setUp:
+            return String(localized: "This tag is now set up. Hold it near again to write.", comment: "Alert after SpoolKid formatted or reset a tag during this tap: the user must hold it near again.")
+        case .tooSmall:
+            return String(localized: "This tag is too small. Use an NTAG213 or larger.", comment: "Alert when writing to a tag with too little memory for any format. NTAG213 stays as is.")
+        case .none:
+            return String(localized: "Tag is not writable.", comment: "Alert when a tag cannot be written.")
+        }
     }
 
     /// What the user is told when iOS ends the NFC session; nil when the end was expected.
@@ -379,7 +392,8 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// nothing needs it.
     nonisolated enum PendingWrite {
         case filament(FilamentTagData, TagFormat, cardUID: String?)
-        case location(LocationTagPayload)
+        /// `expectedUID` is the scanned tag being written again; nil takes any tag.
+        case location(LocationTagPayload, expectedUID: String? = nil)
         case slot(SlotTagPayload)
         /// Erase whatever the tag carries. `expectedUID` is the tag the caller
         /// means, so presenting a different one is refused. `zeroPages` lists
@@ -404,7 +418,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             return nil
         }
         var locationPayload: LocationTagPayload? {
-            if case .location(let payload) = self { return payload }
+            if case .location(let payload, _) = self { return payload }
             return nil
         }
         var slotPayload: SlotTagPayload? {
@@ -617,14 +631,17 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// is in that set is refused rather than overwritten: `card_uids` is keyed
     /// by the hardware UID and survives any rewrite, so writing here would
     /// leave the spool claiming a tag that is no longer its own.
-    func writeLocationTag(_ payload: LocationTagPayload, blockedUIDs: Set<String>) {
+    ///
+    /// `expectedUID` is set to write the scanned tag again: any other tag is
+    /// refused, or it would become a second label for this location.
+    func writeLocationTag(_ payload: LocationTagPayload, blockedUIDs: Set<String>, expectedUID: String? = nil) {
         guard NFCNDEFReaderSession.readingAvailable else {
             alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             return
         }
 
         blockedWriteUIDs = blockedUIDs
-        pendingWrite = .location(payload)
+        pendingWrite = .location(payload, expectedUID: expectedUID)
         isDumping = false
         DispatchQueue.main.async {
             self.lastWriteSucceeded = false
@@ -1653,7 +1670,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         let unpaddedMessage = NFCNDEFMessage(records: Self.ndefRecords(
             mimePayload: payloadData, mimeType: mimeType, urlString: urlString))
 
-        queryNDEFStatusPreparingBlankTag(tag, ndefTag: ndefTag) { status, capacity, error, prepared in
+        queryNDEFStatusPreparingTag(tag, ndefTag: ndefTag) { status, capacity, error, preparation in
             if let error {
                 WorkflowTraceStore.log(path: "nfc", step: "session.ndef-query-status-failed", details: [
                     "error": error.localizedDescription
@@ -1663,7 +1680,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             }
 
             guard status == .readWrite else {
-                self.failWrite(session, Self.ndefStatusRefusal(status, preparedBlankTag: prepared))
+                self.failWrite(session, Self.ndefStatusRefusal(status, preparation: preparation))
                 return
             }
 
@@ -1809,20 +1826,21 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
 
-    /// `queryNDEFStatus`, after first formatting a factory-blank ISO 15693 tag.
+    /// `queryNDEFStatus`, after first formatting a factory-blank ISO 15693 tag,
+    /// or resetting an NTAG whose data area holds no valid message (`Type2Repair`).
     ///
     /// iOS writes NDEF only to a tag that already has a capability container,
     /// and an ICODE SLIX typically ships with every block zero — so without
     /// this a blank NFC-V tag answers notSupported and can never be written
     /// (owner's ICODE SLIX, 2026-10-02). Only a tag whose block 0 is all zero
-    /// is formatted; `prepared` is true when the format landed this tap.
+    /// is formatted; the preparation is `.setUp` when the format landed this tap.
     /// Whether CoreNFC sees the new container within the same session is
     /// unverified on hardware: if it does not, the re-query still answers
     /// notSupported and `ndefStatusRefusal` asks for a second tap.
-    private func queryNDEFStatusPreparingBlankTag(
+    private func queryNDEFStatusPreparingTag(
         _ tag: NFCTag,
         ndefTag: NFCNDEFTag,
-        completion: @escaping (_ status: NFCNDEFStatus, _ capacity: Int, _ error: Error?, _ prepared: Bool) -> Void
+        completion: @escaping (_ status: NFCNDEFStatus, _ capacity: Int, _ error: Error?, _ preparation: TagPreparation) -> Void
     ) {
         ndefTag.queryNDEFStatus { status, capacity, error in
             if let error {
@@ -1832,13 +1850,9 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                     "status": String(status.rawValue), "capacity": String(capacity)
                 ])
             }
-            guard error == nil, status == .notSupported, case .iso15693(let isoTag) = tag else {
-                completion(status, capacity, error, false)
-                return
-            }
-            self.formatBlankType5Tag(isoTag) { formatted in
-                guard formatted else {
-                    completion(status, capacity, nil, false)
+            let finish: (TagPreparation) -> Void = { preparation in
+                guard preparation == .setUp else {
+                    completion(status, capacity, error, preparation)
                     return
                 }
                 ndefTag.queryNDEFStatus { status, capacity, error in
@@ -1846,8 +1860,73 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
                         "status": String(status.rawValue), "capacity": String(capacity)
                     ])
                     if let error { Self.traceNFCError("write.ndef-status-error", error) }
-                    completion(status, capacity, error, true)
+                    completion(status, capacity, error, .setUp)
                 }
+            }
+            guard error == nil, status == .notSupported else {
+                finish(.none)
+                return
+            }
+            switch tag {
+            case .iso15693(let isoTag):
+                self.formatBlankType5Tag(isoTag) { formatted in finish(formatted ? .setUp : .none) }
+            case .miFare(let miFareTag) where miFareTag.mifareFamily == .ultralight:
+                self.repairType2Tag(miFareTag, completion: finish)
+            default:
+                finish(.none)
+            }
+        }
+    }
+
+    /// Resets the data area of a set-up, unlocked NTAG, or names a tag too
+    /// small to use. Everything it finds is traced, so a kept failure shows
+    /// the tag's own header.
+    private func repairType2Tag(_ tag: NFCMiFareTag, completion: @escaping (TagPreparation) -> Void) {
+        tag.sendMiFareCommand(commandPacket: Data([0x30, 0x00])) { header, error in
+            if let error {
+                Self.traceNFCError("write.type2-header-error", error)
+                completion(.none)
+                return
+            }
+            let verdict = Type2Repair.verdict(header: header)
+            WorkflowTraceStore.log(path: "nfc", step: "write.type2-header", details: [
+                "header": header.map { String(format: "%02X", $0) }.joined(), "verdict": verdict.rawValue
+            ])
+            switch verdict {
+            case .leave:
+                completion(.none)
+            case .blankContainer:
+                self.isTooSmallForNDEF(tag) { completion($0 ? .tooSmall : .none) }
+            case .reset:
+                self.checkWritePassword(tag: tag, throughPage: TagSnapshot.firstUserPage) { needsPassword, _ in
+                    guard !needsPassword else {
+                        WorkflowTraceStore.log(path: "nfc", step: "write.type2-password", details: [:])
+                        completion(.none)
+                        return
+                    }
+                    self.writePages(tag: tag, pages: Type2Repair.emptyMessage) { failure, _, _ in
+                        WorkflowTraceStore.log(path: "nfc", step: "write.type2-reset", details: [
+                            "ok": String(failure == nil), "cause": failure ?? ""
+                        ])
+                        completion(failure == nil ? .setUp : .none)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The plain Ultralight ends at page 15 and has no GET_VERSION, so it is
+    /// known by refusing page 16; an Ultralight EV1 names its size. Only the
+    /// tag's own refusal counts: a lost connection says nothing about its size.
+    private func isTooSmallForNDEF(_ tag: NFCMiFareTag, completion: @escaping (Bool) -> Void) {
+        tag.sendMiFareCommand(commandPacket: Data([0x30, 0x10])) { _, error in
+            if let error {
+                Self.traceNFCError("write.type2-page16-error", error)
+                completion((error as? NFCReaderError)?.code == .readerTransceiveErrorTagResponseError)
+                return
+            }
+            tag.sendMiFareCommand(commandPacket: Data([0x60])) { version, error in
+                completion(error == nil && Type2Repair.isTooSmall(versionReply: [UInt8](version)))
             }
         }
     }
@@ -2229,13 +2308,13 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
         let message = NFCNDEFMessage(records: records)
 
-        queryNDEFStatusPreparingBlankTag(tag, ndefTag: ndefTag) { status, capacity, error, prepared in
+        queryNDEFStatusPreparingTag(tag, ndefTag: ndefTag) { status, capacity, error, preparation in
             if let error {
                 self.failClone(session: session, reason: String(localized: "Could not check the tag: \(WriteTrace.errorText(error))", comment: "Message when the clone target could not be checked. %@ is the system's description."))
                 return
             }
             guard status == .readWrite else {
-                self.failClone(session: session, reason: Self.ndefStatusRefusal(status, preparedBlankTag: prepared))
+                self.failClone(session: session, reason: Self.ndefStatusRefusal(status, preparation: preparation))
                 return
             }
             if capacity > 0 && message.length > capacity {
@@ -2341,9 +2420,12 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         /// Trace step infix: "location" or "slot".
         let kind: String
         let subject: String
+        var expectedUID: String? = nil
         let mimeType: String
         let mimePayload: Data?
         let textRecord: String
+        /// Written between the text and the MIME record.
+        var link: URL? = nil
         let encodeFailure: String
         let blockedRefusal: String
         let writtenAlert: String
@@ -2351,16 +2433,18 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     }
 
     private func handleLocationWrite(session: NFCTagReaderSession, tag: NFCTag) {
-        guard let payload = pendingWrite?.locationPayload else {
+        guard case .location(let payload, let expectedUID) = pendingWrite else {
             self.failWrite(session, String(localized: "No location to write.", comment: "Message in the system NFC sheet when writing a location tag without a location."))
             return
         }
         handleRecordWrite(session: session, tag: tag, record: RecordWrite(
             kind: "location",
             subject: payload.name,
+            expectedUID: expectedUID,
             mimeType: LocationTagPayload.mimeType,
             mimePayload: payload.encoded(),
             textRecord: payload.textRecordString,
+            link: LocationTagPayload.link,
             encodeFailure: String(localized: "The location could not be encoded.", comment: "Message when the location could not be encoded for the tag."),
             blockedRefusal: String(localized: "This tag is linked to a spool or a filament.", comment: "Message in the system NFC sheet when a location cannot be written to a tag that belongs to a spool or filament."),
             writtenAlert: String(localized: "Location tag written!", comment: "Message in the system NFC sheet after writing a location tag."),
@@ -2390,7 +2474,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     /// Deliberately separate from `handleNDEFWrite`: that one is typed to
     /// `NFCNDEFReaderSession`, writes a single MIME record for a `TagFormat`,
     /// and is inside the filament round-trip invariant's blast radius. This
-    /// writes two records (a text label, then the MIME record) and knows
+    /// writes a text label, a location tag's link and the MIME record, and knows
     /// nothing about `TagFormat`.
     private func handleRecordWrite(session: NFCTagReaderSession, tag: NFCTag, record: RecordWrite) {
         let uid = normalizedUID(from: tag)
@@ -2404,6 +2488,11 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             pendingWrite = nil
             blockedWriteUIDs = []
             self.failWrite(session, record.blockedRefusal)
+            return
+        }
+
+        guard Self.isExpectedTag(uid: uid, expectedUID: record.expectedUID) else {
+            self.finishRecordWrite(session: session, record: record, result: .failed(String(localized: "That is a different tag. Nothing was changed.", comment: "Message in the system NFC sheet when the tag held near is not the scanned one.")))
             return
         }
 
@@ -2426,12 +2515,13 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             identifier: Data(),
             payload: mimePayload
         )
-        let message = NFCNDEFMessage(records: [textRecord, mimeRecord])
+        let linkRecord = record.link.flatMap { NFCNDEFPayload.wellKnownTypeURIPayload(url: $0) }
+        let message = NFCNDEFMessage(records: [textRecord, linkRecord, mimeRecord].compactMap { $0 })
 
-        queryNDEFStatusPreparingBlankTag(tag, ndefTag: ndefTag) { status, capacity, _, prepared in
+        queryNDEFStatusPreparingTag(tag, ndefTag: ndefTag) { status, capacity, _, preparation in
             guard status == .readWrite else {
                 self.finishRecordWrite(session: session, record: record, result: .failed(
-                    Self.ndefStatusRefusal(status, preparedBlankTag: prepared)
+                    Self.ndefStatusRefusal(status, preparation: preparation)
                 ))
                 return
             }
@@ -2494,9 +2584,9 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             NFCNDEFPayload(format: .empty, type: Data(), identifier: Data(), payload: Data())
         ])
 
-        ndefTag.queryNDEFStatus { status, _, _ in
+        queryNDEFStatusPreparingTag(tag, ndefTag: ndefTag) { status, _, _, preparation in
             guard status == .readWrite else {
-                let reason = status == .readOnly ? String(localized: "Tag is read-only (write-protected).", comment: "Alert when writing to a tag that is write-protected.") : String(localized: "Tag is not writable.", comment: "Alert when a tag cannot be written.")
+                let reason = Self.ndefStatusRefusal(status, preparation: preparation)
                 self.finishClear(session: session, result: .failed(reason), errorMessage: reason)
                 return
             }
@@ -3049,7 +3139,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     }
 
 
-    static func isValidRawReadResponse(_ data: Data) -> Bool {
+    nonisolated static func isValidRawReadResponse(_ data: Data) -> Bool {
         data.count == 16
     }
 

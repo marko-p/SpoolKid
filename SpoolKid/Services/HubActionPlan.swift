@@ -221,6 +221,13 @@ struct HubActionPlan: Equatable {
         (offersClone ? [.cloneTag] : []) + (offersInspect ? [.inspectTag] : []) + (offersErase ? [.emptyTag] : [])
     }
 
+    /// Drops the items that write the scanned tag when neither the iPhone nor a
+    /// printer reader can write it. Clone stays: it writes another tag.
+    nonisolated static func writableItems(_ items: [HubMenuItemID], scannedUID: String?) -> [HubMenuItemID] {
+        guard TagReaderOption.isUnwritable(uid: scannedUID) else { return items }
+        return items.filter { ![.writeSpoolID, .writeSpoolDataOntoTag, .emptyTag].contains($0) }
+    }
+
     /// The "From Backend" half's two text lines. Swapped mode (an Anycubic
     /// scan) headlines the vendor•material•variant descriptor and puts the
     /// filament's name below it; normal mode reproduces the half's original

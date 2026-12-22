@@ -164,20 +164,20 @@ struct Type5FormatTests {
     // MARK: - What a refused write says
 
     @Test func aReadOnlyTagSaysSo() {
-        #expect(NFCManager.ndefStatusRefusal(.readOnly, preparedBlankTag: false)
+        #expect(NFCManager.ndefStatusRefusal(.readOnly, preparation: .none)
                 == "Tag is read-only (write-protected).")
     }
 
     @Test func anUnsupportedTagIsNotWritable() {
-        #expect(NFCManager.ndefStatusRefusal(.notSupported, preparedBlankTag: false)
+        #expect(NFCManager.ndefStatusRefusal(.notSupported, preparation: .none)
                 == "Tag is not writable.")
     }
 
     /// The tag was changed, so "not writable" would be false: it is now set up,
     /// and a second tap writes it.
     @Test func aTagPreparedThisTapAsksForAnotherTap() {
-        #expect(NFCManager.ndefStatusRefusal(.notSupported, preparedBlankTag: true)
-                == "This blank tag is now set up. Hold it near again to write.")
+        #expect(NFCManager.ndefStatusRefusal(.notSupported, preparation: .setUp)
+                == "This tag is now set up. Hold it near again to write.")
     }
 
     // MARK: - Helpers

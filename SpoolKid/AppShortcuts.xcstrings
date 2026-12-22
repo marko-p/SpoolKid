@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Assign a spool in ${applicationName}" : {
+      "comment" : "Siri phrase that starts Assign Spool to Location. ${applicationName} is the app's name, SpoolKid.",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Spule zuweisen in ${applicationName}" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Assign a spool in ${applicationName}" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Assegna una bobina in ${applicationName}" } },
+        "sl" : { "stringUnit" : { "state" : "translated", "value" : "Dodeli kolut v ${applicationName}" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在${applicationName}中分配料盘" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

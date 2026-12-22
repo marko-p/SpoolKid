@@ -50,13 +50,14 @@ Reads and writes NTAG213/215/216 (and ISO 15693 for OpenPrintTag). Reading detec
 | **TigerTag** | TigerTag's binary layout. |
 
 - **One tag, one owner:** link any number of tags to a spool, a filament or a location. Links live in the spool's `card_uids` field (compatible with SpoolLink), in Spoolman's own tags on Spoolman 0.27+, and in FilaMan's `rfid_uid` when you turn that on.
-- Scanning any tag, even an encrypted MIFARE Classic one, finds its spool by the tag's link, by the spool ID on the tag, or by matching the filament data against your library.
+- Scanning a tag finds its spool by the tag's link, by the spool ID on the tag, or by matching the filament data against your library.
 - Clone a tag byte for byte, inspect what's on a tag, and keep recently written tags for quick reuse.
 
 ### Snapmaker U1
 
 - **Printer tab:** connects over Moonraker (stock firmware, Extended Firmware, Bespok3d) and shows what each of T1–T4 holds, live, and where each value came from.
 - Put a spool into a toolhead by scanning its tag or picking it from the library; SpoolKid flags when the tag, the printer and your library disagree.
+- The U1's readers also read Snapmaker's own MIFARE Classic tags, which iPhones can't; link one to a spool from the Printer tab.
 - **Read and write tags at the U1's own RFID readers**\* without holding the phone to the spool.
 - Material and tag values are checked against what the U1 firmware understands.
 
@@ -68,6 +69,10 @@ Reads and writes NTAG213/215/216 (and ISO 15693 for OpenPrintTag). Reading detec
 - **Bluetooth scale:** weigh spools one after another and save the remaining weight. See [supported scales](SCALES.md).
 - **Color capture:** read a filament's color with the camera, optionally against a reference card.
 - **Color Matching:** pick colors from a photo and find your closest spools; Filter by Color offers color harmonies.
+
+### Shortcuts
+
+- **Assign Spool to Location** is a Shortcuts action: put it on the Home Screen or the Action button, or run it from an NFC automation, and SpoolKid opens ready to scan the spool, then its location. The link `spoolkid://scan/assign-location` does the same.
 
 ### Settings
 

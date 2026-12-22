@@ -101,9 +101,8 @@ struct ScanResult: Sendable {
     /// `NFCManager.attaching`; nothing that routes the result reads it.
     var inspection: TagInspection? = nil
 
-    /// True when a toolhead's reader could not reach the tag (a Snapmaker or
-    /// MIFARE Classic tag) and this is the printer's own report of it, not a
-    /// read of the tag. Always false on the iPhone path.
+    /// True when the plugin could not hand over the tag's memory (a Snapmaker or
+    /// other MIFARE Classic tag) and this is what the printer read from it itself. Always false on the iPhone path.
     var isReportedByPrinter = false
 
     init(
@@ -148,6 +147,12 @@ struct ScanResult: Sendable {
     /// slot). Such a tag is never a spool's tag, so every site that would link a
     /// scanned UID to a spool asks this first.
     var isSpoolKidRecord: Bool { locationTag != nil || slotTag != nil }
+
+    /// A location tag from before they carried the link: worth writing again.
+    var isLocationTagWithoutLink: Bool {
+        guard locationTag != nil, case .ndef(let records) = tagSnapshot else { return false }
+        return !LocationTagPayload.hasLink(in: records)
+    }
 
     /// True when the tag was detected but its data could not be read.
     var isUnknownFormat: Bool {

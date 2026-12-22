@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.40",
+    "date": "2026-12-22",
+    "headline": "Shortcuts and sturdier tag writing",
+    "changes": [
+      {
+        "kind": "added",
+        "text": "Assign Spool to Location works from outside the app: use it in Shortcuts, on the Home Screen or the Action button. The link spoolkid://scan/assign-location does the same."
+      },
+      {
+        "kind": "added",
+        "text": "Touch a location tag with your iPhone, even when SpoolKid is closed, and tap the notification: Assign Spools opens with that location filled in. Location tags written before 0.40 need one update: scan the tag in SpoolKid and tap Update Tag."
+      },
+      {
+        "kind": "improved",
+        "text": "A tag left unreadable by an interrupted write is reset and written again on the next try, instead of being refused as not writable. A tag that is too small now says so."
+      },
+      {
+        "kind": "improved",
+        "text": "After Assign Spool or Set by Hand on a toolhead, SpoolKid returns to the Printer tab."
+      },
+      {
+        "kind": "improved",
+        "text": "Clone Tag and Empty This Tag ask for the reader when you choose them in the ⋯ menu, so the scan result page has one row less."
+      },
+      {
+        "kind": "improved",
+        "text": "With Help Improve SpoolKid on, failed tag writes have their own page, where you can delete them. The last 20 are kept."
+      },
+      {
+        "kind": "fixed",
+        "text": "A Snapmaker tag read by the printer is no longer described as unreadable: the U1 reads it, and it is the iPhone that can't. It is no longer offered for emptying, since neither can write it."
+      },
+      {
+        "kind": "fixed",
+        "text": "The label at the top of each toolhead is centered."
+      }
+    ]
+  },
+  {
     "version": "0.39",
     "date": "2026-12-21",
     "headline": "multiACE and Assign All",

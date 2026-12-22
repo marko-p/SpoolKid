@@ -37,7 +37,7 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
         String(localized: "Snapmaker tags can't be rewritten.", comment: "Reason an RFID reader cannot write a Snapmaker tag in the tag reader picker. Snapmaker stays as is.")
     }
     static var unwritableReason: String {
-        String(localized: "This tag type can't be written by the printer.", comment: "Reason an RFID reader cannot write this kind of tag in the tag reader picker.")
+        String(localized: "SpoolKid can't write this type of tag.", comment: "Reason a tag cannot be written with a U1 RFID reader. SpoolKid stays as is.")
     }
     static var goneReason: String {
         String(localized: "The RFID reader is no longer available.", comment: "Reason shown when the chosen RFID reader disappeared from the printer.")
@@ -45,13 +45,19 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
     static var noReportDetail: String {
         String(localized: "No tag read yet", comment: "Detail line of an RFID reader in the tag reader picker when the printer has not reported a tag.")
     }
-    static var reportedByPrinterNote: String {
-        String(localized: "Reported by the printer. This tag can't be read through U1 RFID reader.", comment: "Footer note on the Scan Result screen: the printer reported this tag, it was not read by the phone or a reader. U1 stays as is.")
+    /// The printer's own reader read this tag; the plugin that hands SpoolKid
+    /// the raw pages did not. A 4-byte UID is MIFARE Classic, which CoreNFC
+    /// cannot read at all.
+    static func reportedByPrinterNote(uid: String?) -> String {
+        isUnwritable(uid: uid)
+            ? String(localized: "Read by the printer's RFID reader. iPhones can't read this type of tag.", comment: "Footer note on the Scan Result screen: a U1 RFID reader read this tag, a MIFARE Classic one such as Snapmaker's.")
+            : String(localized: "Read by the printer's RFID reader.", comment: "Footer note on the Scan Result screen: a U1 RFID reader read this tag, not the iPhone.")
     }
 
     /// A tag UID of 4 bytes (8 hex characters) is MIFARE Classic, which the
-    /// printer cannot write. `isOfficial` alone never decides it.
-    private static let unwritableUIDLength = 8
+    /// printer reads but the plugin SpoolKid writes through cannot write.
+    /// `isOfficial` alone never decides it.
+    static func isUnwritable(uid: String?) -> Bool { uid?.count == 8 }
 
     /// Empty when the picker must not appear at all.
     static func options(
@@ -77,7 +83,7 @@ nonisolated struct TagReaderOption: Equatable, Identifiable, Sendable {
         // stuck on a loaded spool, so "nothing reported" does not mean "no tag": the
         // reader stays selectable and the plugin's own read decides.
         let uid = toolhead.tagUID ?? ""
-        let unwritable = uid.count == unwritableUIDLength
+        let unwritable = isUnwritable(uid: uid)
         let detail: String
         if uid.isEmpty {
             detail = noReportDetail

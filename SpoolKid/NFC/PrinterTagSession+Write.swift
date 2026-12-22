@@ -95,8 +95,8 @@ extension PrinterTagSession {
     /// A 4-byte UID is MIFARE Classic, called a Snapmaker tag when the toolhead is also official.
     private func unwritableTagMessage() -> String {
         reportedToolhead?.isOfficial == true
-            ? String(localized: "Snapmaker tags can't be rewritten.", comment: "Message when writing to a Snapmaker tag with a U1 RFID reader. Snapmaker stays as is.")
-            : String(localized: "This tag type can't be written by the printer.", comment: "Message when the printer cannot write this tag type.")
+            ? TagReaderOption.snapmakerReason
+            : TagReaderOption.unwritableReason
     }
 
     // MARK: - Filament
@@ -340,16 +340,16 @@ extension PrinterTagSession {
     /// without GET_VERSION the geometry would be a zero-size container.
     private func ndefRefusal(memory: [UInt8], allowBlank: Bool, read: PrinterTagRead) -> String? {
         if let header = header(of: memory), NFCManager.rawWriteHeaderAllowsWrite(header) == false {
-            return NFCManager.ndefStatusRefusal(.readOnly, preparedBlankTag: false)
+            return NFCManager.ndefStatusRefusal(.readOnly, preparation: .none)
         }
-        guard memory.count >= 16 else { return NFCManager.ndefStatusRefusal(.notSupported, preparedBlankTag: false) }
+        guard memory.count >= 16 else { return NFCManager.ndefStatusRefusal(.notSupported, preparation: .none) }
         let container = memory[12..<16]
         if container.allSatisfy({ $0 == 0 }) {
-            guard allowBlank else { return NFCManager.ndefStatusRefusal(.notSupported, preparedBlankTag: false) }
+            guard allowBlank else { return NFCManager.ndefStatusRefusal(.notSupported, preparation: .none) }
             return knownPageCount(of: read) == nil ? Self.unidentifiedBlankTagMessage : nil
         }
-        if container.first != 0xE1 { return NFCManager.ndefStatusRefusal(.notSupported, preparedBlankTag: false) }
-        if memory[15] & 0x0F != 0 { return NFCManager.ndefStatusRefusal(.readOnly, preparedBlankTag: false) }
+        if container.first != 0xE1 { return NFCManager.ndefStatusRefusal(.notSupported, preparation: .none) }
+        if memory[15] & 0x0F != 0 { return NFCManager.ndefStatusRefusal(.readOnly, preparation: .none) }
         return nil
     }
 

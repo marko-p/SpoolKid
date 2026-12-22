@@ -7703,6 +7703,35 @@
         }
       }
     },
+    "Assign Spool to Location" : {
+      "comment" : "Name of the Shortcuts action that opens SpoolKid and scans a spool and its location.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spule einem Standort zuweisen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assegna bobina a una posizione"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodeli kolut lokaciji"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将料盘分配到位置"
+          }
+        }
+      }
+    },
     "Assign Spool…" : {
       "comment" : "Prusa head sheet, MMU slot row: pick a Library spool for this slot.",
       "localizations" : {
@@ -8273,6 +8302,136 @@
         }
       }
     },
+    "Copies this tag byte for byte onto another tag." : {
+      "comment" : "Clone Tag sheet, what the action does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert diesen Tag Byte für Byte auf einen anderen Tag."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia questo tag byte per byte su un altro tag."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To nalepko bajt za bajtom prekopira na drugo nalepko."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此标签逐字节复制到另一个标签。"
+          }
+        }
+      }
+    },
+    "Delete all %lld failed tag writes?" : {
+      "comment" : "Failed Tag Writes, title of the Delete All confirmation. %lld is how many are kept; the catalog has plural forms.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Den fehlgeschlagenen Tag-Schreibvorgang löschen?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Alle %lld fehlgeschlagenen Tag-Schreibvorgänge löschen?"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete the failed tag write?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete all %lld failed tag writes?"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Vuoi eliminare la scrittura non riuscita?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Vuoi eliminare tutte le %lld scritture non riuscite?"
+                }
+              }
+            }
+          }
+        },
+        "sl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Izbrisati vse %lld neuspele zapise?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Izbrisati %lld neuspeli zapis?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Izbrisati vseh %lld neuspelih zapisov?"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Izbrisati oba neuspela zapisa (%lld)?"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "要删除全部 %lld 条写入失败记录吗？"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Drag to move. Double-tap for options." : {
       "comment" : "VoiceOver hint of a card circle in color capture.",
       "localizations" : {
@@ -8349,7 +8508,7 @@
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neuspeli zapisi na značke"
+            "value" : "Neuspeli zapisi na nalepke"
           }
         },
         "zh-Hans" : {
@@ -8621,6 +8780,35 @@
         }
       }
     },
+    "Kept automatically when writing a tag fails." : {
+      "comment" : "Help Improve SpoolKid, second line of the Failed Tag Writes row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werden automatisch behalten, wenn das Beschreiben eines Tags fehlschlägt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservate automaticamente quando la scrittura di un tag non riesce."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shranijo se samodejno, ko zapis na nalepko ne uspe."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签写入失败时自动保留。"
+          }
+        }
+      }
+    },
     "Load %@ into %@?" : {
       "comment" : "Confirmation title before Load on a Prusa printer. First placeholder is the material sent, such as PLA; second the head, such as Head 1.",
       "localizations" : {
@@ -8704,6 +8892,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法装载"
+          }
+        }
+      }
+    },
+    "Opens SpoolKid and scans a spool's tag, then a location's tag, to store the spool there." : {
+      "comment" : "Description of the Assign Spool to Location action in the Shortcuts app. SpoolKid stays as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet SpoolKid und scannt den Tag einer Spule und dann den eines Standorts, um die Spule dort abzulegen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre SpoolKid e scansiona il tag di una bobina e poi quello di una posizione, per riporvi la bobina."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpre SpoolKid in prebere nalepko koluta, nato nalepko lokacije, da kolut shrani tja."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 SpoolKid，先扫描料盘标签，再扫描位置标签，将料盘存放到该位置。"
+          }
+        }
+      }
+    },
+    "Read by the printer's RFID reader." : {
+      "comment" : "Footer note on the Scan Result screen: a U1 RFID reader read this tag, not the iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom RFID-Leser des Druckers gelesen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letto dal lettore RFID della stampante."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prebral bralnik RFID tiskalnika."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由打印机的 RFID 读取器读取。"
+          }
+        }
+      }
+    },
+    "Read by the printer's RFID reader. iPhones can't read this type of tag." : {
+      "comment" : "Footer note on the Scan Result screen: a U1 RFID reader read this tag, a MIFARE Classic one such as Snapmaker's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom RFID-Leser des Druckers gelesen. iPhones können diesen Tag-Typ nicht lesen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letto dal lettore RFID della stampante. Gli iPhone non possono leggere questo tipo di tag."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prebral bralnik RFID tiskalnika. iPhone te vrste nalepk ne more prebrati."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由打印机的 RFID 读取器读取。iPhone 无法读取此类标签。"
           }
         }
       }
@@ -8842,7 +9117,7 @@
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Še nič ni ohranjeno. Ko zapis na značko ne uspe, se napaka tukaj ohrani samodejno."
+            "value" : "Še nič ni ohranjeno. Ko zapis na nalepko ne uspe, se napaka tukaj ohrani samodejno."
           }
         },
         "zh-Hans" : {
@@ -9694,6 +9969,35 @@
         }
       }
     },
+    "SpoolKid can't write this type of tag." : {
+      "comment" : "Reason a tag cannot be written with a U1 RFID reader. SpoolKid stays as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid kann diesen Tag-Typ nicht beschreiben."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid non può scrivere su questo tipo di tag."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid ne more zapisovati na to vrsto nalepk."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 无法写入此类标签。"
+          }
+        }
+      }
+    },
     "SpoolKid keeps a Prusa printer's spool assignments in Spoolman Connect, an extension for Prusa Connect Local." : {
       "comment" : "Spoolman Connect setup guide: opening sentence. Spoolman Connect and Prusa Connect Local are product names; keep them.",
       "localizations" : {
@@ -9777,6 +10081,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SpoolKid raggiunge le stampanti Prusa tramite Prusa Connect Local. Le assegnazioni delle bobine stanno nella sua estensione Spoolman Connect."
+          }
+        }
+      }
+    },
+    "SpoolKid reads the TD1S already — use the eyedropper on the filament form. A capture helps when a reading comes out wrong or not at all." : {
+      "comment" : "Help Improve SpoolKid, footer of the TD1S row. TD1S is a product name; the eyedropper is a button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid liest den TD1S bereits — über die Pipette im Filamentformular. Eine Aufnahme hilft, wenn ein Messwert falsch ist oder ganz ausbleibt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid legge già il TD1S: usa il contagocce nel modulo del filamento. Un’acquisizione è utile quando una lettura è sbagliata o non arriva."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid TD1S že bere — s kapalko v obrazcu filamenta. Zajem pomaga, kadar je odčitek napačen ali ga ni."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpoolKid 已支持读取 TD1S——请使用耗材表单中的滴管按钮。如果读数有误或没有读数，提供捕获数据会很有帮助。"
           }
         }
       }
@@ -10089,7 +10422,7 @@
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapnite vnos, da ga delite. Dokler je to vklopljeno, se tukaj ohrani vsak neuspel zapis na značko, v kateri koli obliki — celotna sistemska napaka, vrsta in serijska številka značke ter bajti, ki jih je SpoolKid poskušal zapisati."
+            "value" : "Tapnite vnos, da ga delite. Dokler je to vklopljeno, se tukaj ohrani vsak neuspel zapis na nalepko, v kateri koli obliki — celotna sistemska napaka, vrsta in serijska številka nalepke ter bajti, ki jih je SpoolKid poskušal zapisati."
           }
         },
         "zh-Hans" : {
@@ -10369,6 +10702,107 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le testine sono sempre mostrate."
+          }
+        }
+      }
+    },
+    "The most recent %lld are kept." : {
+      "comment" : "Failed Tag Writes, second footer line: how many failed writes are kept. %lld is that number; the catalog has plural forms.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Der letzte %lld wird behalten."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Die letzten %lld werden behalten."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The most recent %lld is kept."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The most recent %lld are kept."
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Viene conservata %lld, la più recente."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Vengono conservate le %lld più recenti."
+                }
+              }
+            }
+          }
+        },
+        "sl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ohranijo se najnovejši %lld."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ohrani se najnovejši %lld."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ohrani se najnovejših %lld."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ohranita se najnovejša %lld."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "保留最近 %lld 条。"
+                }
+              }
+            }
           }
         }
       }
@@ -10692,6 +11126,35 @@
         }
       }
     },
+    "This screen finds a scale SpoolKid cannot read yet and records what it sends, so support for it can be added." : {
+      "comment" : "Bluetooth Scale explorer, footer under the device list when not scanning.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Bildschirm findet eine Waage, die SpoolKid noch nicht lesen kann, und zeichnet auf, was sie sendet, damit sie unterstützt werden kann."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa schermata trova una bilancia che SpoolKid non sa ancora leggere e registra ciò che invia, così da poterla supportare."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta zaslon poišče tehtnico, ki je SpoolKid še ne zna brati, in zabeleži, kaj pošilja, da jo bo mogoče podpreti."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此页面可找到 SpoolKid 目前还无法读取的秤，并记录它发送的数据，以便添加支持。"
+          }
+        }
+      }
+    },
     "This spool isn't active in Spoolman Connect's Spoolman." : {
       "comment" : "Error from Prusa Connect Local: the Spoolman Connect extension refused the spool (unknown or archived). Spoolman Connect and Spoolman are product names.",
       "localizations" : {
@@ -10717,6 +11180,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Questa bobina non è attiva nello Spoolman di Spoolman Connect."
+          }
+        }
+      }
+    },
+    "This tag is now set up. Hold it near again to write." : {
+      "comment" : "Alert after SpoolKid formatted or reset a tag during this tap: the user must hold it near again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Tag ist jetzt eingerichtet. Halten Sie ihn erneut daran, um zu beschreiben."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo tag è ora configurato. Avvicinalo di nuovo per scrivere."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta nalepka je zdaj nastavljena. Za zapis jo znova pridržite ob telefon."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此标签已完成初始化。请再次靠近以写入。"
+          }
+        }
+      }
+    },
+    "This tag is too small. Use an NTAG213 or larger." : {
+      "comment" : "Alert when writing to a tag with too little memory for any format. NTAG213 stays as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Tag ist zu klein. Verwenden Sie einen NTAG213 oder größer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo tag è troppo piccolo. Usa un NTAG213 o superiore."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta nalepka je premajhna. Uporabite NTAG213 ali večjo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此标签容量不足。请使用 NTAG213 或更大容量的标签。"
           }
         }
       }
@@ -18299,35 +18820,6 @@
         }
       }
     },
-    "Clone and Empty with" : {
-      "comment" : "Label of the tag reader picker on the Scan Result screen: which reader performs Clone Tag and Empty This Tag.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klonen und Leeren mit"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clona e svuota con"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kloniraj in izprazni z"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "克隆与清空设备"
-          }
-        }
-      }
-    },
     "Clone Tag" : {
       "comment" : "Item in the Scan Result ⋯ menu: copy this tag byte for byte onto another tag.",
       "localizations" : {
@@ -21254,35 +21746,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法加载照片。"
-          }
-        }
-      }
-    },
-    "Could not package that scan: %@" : {
-      "comment" : "Help Improve SpoolKid error when preparing a label scan to share. %@ is the system's explanation.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Scan konnte nicht verpackt werden: %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile preparare la scansione: %@"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tega skena ni bilo mogoče pripraviti za deljenje: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法打包该扫描：%@"
           }
         }
       }
@@ -45664,35 +46127,6 @@
         }
       }
     },
-    "Reported by the printer. This tag can't be read through U1 RFID reader." : {
-      "comment" : "Footer note on the Scan Result screen: the printer reported this tag, it was not read by the phone or a reader. U1 stays as is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vom Drucker gemeldet. Dieser Tag kann nicht über einen U1-RFID-Leser gelesen werden."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnalato dalla stampante. Impossibile leggere questo tag tramite il lettore RFID U1."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sporoča tiskalnik. Te nalepke ni mogoče prebrati prek bralnika RFID U1."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由打印机报告。无法通过 U1 RFID 读取器读取此标签。"
-          }
-        }
-      }
-    },
     "Request Camera Access" : {
       "comment" : "Camera permission screen: button.",
       "localizations" : {
@@ -50975,64 +51409,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SpoolKid 无法使用该地址。"
-          }
-        }
-      }
-    },
-    "SpoolKid cannot read a weight from a scale yet. This screen finds one and records what it sends, so the format can be worked out." : {
-      "comment" : "Bluetooth Scale explorer, footer under the device list when not scanning.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid kann noch kein Gewicht von einer Waage lesen. Dieser Bildschirm findet eine und zeichnet auf, was sie sendet, damit das Format ermittelt werden kann."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid non è ancora in grado di leggere il peso da una bilancia. Questa schermata ne trova una e registra ciò che invia, per ricavarne il formato."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid še ne zna prebrati teže s tehtnice. Ta zaslon jo poišče in zabeleži, kaj pošilja, da je mogoče ugotoviti obliko."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid 目前还无法读取秤的重量。此页面可找到秤并记录它发送的数据，以便解析其格式。"
-          }
-        }
-      }
-    },
-    "SpoolKid cannot read the TD1S yet: the format it sends over USB is not published. A few captures, each with the values its screen showed, are what will let SpoolKid fill in color and TD straight from it." : {
-      "comment" : "Help Improve SpoolKid screen. Footer under the TD1S row. TD1S is a product name; TD is transmission distance.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid kann den TD1S noch nicht lesen: Das Format, das er über USB sendet, ist nicht veröffentlicht. Einige Aufnahmen, jeweils mit den Werten, die sein Display zeigte, ermöglichen es SpoolKid, Farbe und TD direkt von ihm zu übernehmen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid non è ancora in grado di leggere il TD1S: il formato che invia via USB non è pubblicato. Alcune acquisizioni, ciascuna con i valori mostrati dal suo schermo, permetteranno a SpoolKid di compilare colore e TD direttamente da esso."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid še ne zna brati TD1S: oblika, ki jo pošilja prek USB, ni objavljena. Nekaj zajemov, vsak z vrednostmi, ki jih je prikazal njen zaslon, bo SpoolKidu omogočilo, da barvo in TD izpolni neposredno iz nje."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpoolKid 目前还无法读取 TD1S：它通过 USB 发送的数据格式尚未公开。只需几份捕获数据，并附上其屏幕显示的数值，SpoolKid 就能直接从中填入颜色和 TD。"
           }
         }
       }
@@ -61973,35 +62349,6 @@
         }
       }
     },
-    "This blank tag is now set up. Hold it near again to write." : {
-      "comment" : "Alert after SpoolKid formatted a blank tag during this tap: the user must hold it near again.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser leere Tag ist jetzt eingerichtet. Halten Sie ihn erneut daran, um zu beschreiben."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo tag vuoto è ora configurato. Avvicinalo di nuovo per scrivere."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta prazna nalepka je zdaj nastavljena. Za zapis jo znova pridržite ob telefon."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此空白标签已完成初始化。请再次靠近以写入。"
-          }
-        }
-      }
-    },
     "This cannot be undone." : {
       "comment" : "Backend settings: alert or dialog message.",
       "localizations" : {
@@ -64237,35 +64584,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此标签是 %@ 的位置标签。继续操作将清空该标签并将其关联到此料盘，您需要再将它靠近手机一次。"
-          }
-        }
-      }
-    },
-    "This tag type can't be written by the printer." : {
-      "comment" : "Message when the printer cannot write this tag type.\nReason an RFID reader cannot write this kind of tag in the tag reader picker.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Tag-Typ kann vom Drucker nicht beschrieben werden."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo tipo di tag non può essere scritto dalla stampante."
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiskalnik te vrste nalepke ne more zapisati."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打印机无法写入此类型的标签。"
           }
         }
       }
@@ -66703,6 +67021,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要更新标签吗？"
+          }
+        }
+      }
+    },
+    "Update Tag" : {
+      "comment" : "Button that writes the scanned location tag again, so that touching it opens SpoolKid.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag aktualisieren"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna tag"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posodobi nalepko"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新标签"
+          }
+        }
+      }
+    },
+    "Update this tag, and your iPhone can open Assign Spools from it even when SpoolKid is closed." : {
+      "comment" : "Explains the Update Tag button, shown for a location tag written by an older version of SpoolKid. Assign Spools is a screen name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren Sie diesen Tag, dann kann Ihr iPhone „Spulen zuweisen“ direkt über ihn öffnen, auch wenn SpoolKid geschlossen ist."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna questo tag e l’iPhone potrà aprire Assegna bobine da lì, anche quando SpoolKid è chiuso."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posodobite to nalepko in iPhone bo lahko z nje odprl „Dodeli kolute“, tudi ko je SpoolKid zaprt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新此标签后，即使 SpoolKid 已关闭，iPhone 也能通过它打开“分配料盘”。"
           }
         }
       }

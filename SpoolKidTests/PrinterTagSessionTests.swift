@@ -393,7 +393,7 @@ private func install(_ records: [NDEFRecordSnapshot], on gateway: FakeGateway) {
             gateway.toolheads = [ToolheadState(
                 index: 1, material: "PLA", colorHexes: ["FF0000"], alpha: 255, isLoaded: true, isOfficial: false,
                 tagUID: "A1B2C3D4")]
-            #expect(await perform(write, on: gateway) == .refused(message: "This tag type can't be written by the printer."))
+            #expect(await perform(write, on: gateway) == .refused(message: "SpoolKid can't write this type of tag."))
             #expect(gateway.writes.isEmpty)
         }
 

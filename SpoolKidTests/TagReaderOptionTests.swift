@@ -121,10 +121,19 @@ import Testing
         #expect(write[1].disabledReason == "Snapmaker tags can't be rewritten.")
         let other = Self.head(0, uid: "AABBCCDD")
         #expect(options(heads: [other], purpose: .write(format: nil))[1].disabledReason
-                == "This tag type can't be written by the printer.")
+                == "SpoolKid can't write this type of tag.")
         // A 7-byte UID is writable even when the printer flags it official.
         let ntag = Self.head(0, uid: "04AABBCCDDEEFF", official: true)
         #expect(options(heads: [ntag], purpose: .write(format: .openSpool))[1].disabledReason == nil)
+    }
+
+    /// The U1 reads a Snapmaker spool's MIFARE Classic tag; the iPhone is the
+    /// one that can't.
+    @Test func aTagThePrinterReadIsNeverSaidToBeUnreadableByIt() {
+        #expect(TagReaderOption.reportedByPrinterNote(uid: "AABBCCDD")
+                == "Read by the printer's RFID reader. iPhones can't read this type of tag.")
+        #expect(TagReaderOption.reportedByPrinterNote(uid: "04AABBCCDDEEFF") == "Read by the printer's RFID reader.")
+        #expect(TagReaderOption.reportedByPrinterNote(uid: nil) == "Read by the printer's RFID reader.")
     }
 
     @Test func everyToolheadDisabledWhilePrinting() {

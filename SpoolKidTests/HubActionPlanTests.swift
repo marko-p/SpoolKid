@@ -346,6 +346,14 @@ struct HubActionPlanTests {
         #expect(HubActionPlan.maintenanceItems(offersClone: false, offersErase: false) == [])
     }
 
+    /// A 4-byte UID is MIFARE Classic (Snapmaker's own tags): nothing here can write it.
+    @Test func aTagNothingCanWriteOffersNoWrites() {
+        let all: [HubMenuItemID] = [.writeSpoolID, .writeSpoolDataOntoTag, .cloneTag, .inspectTag, .emptyTag, .reviewScannedData]
+        #expect(HubActionPlan.writableItems(all, scannedUID: "9A3BC45F") == [.cloneTag, .inspectTag, .reviewScannedData])
+        #expect(HubActionPlan.writableItems(all, scannedUID: "048CE439C52A81") == all)
+        #expect(HubActionPlan.writableItems(all, scannedUID: nil) == all)
+    }
+
     @Test func menuItemsNameWhatTheyDo() {
         #expect(HubMenuItemID.writeSpoolID.title == "Write Spool ID to Tag")
         #expect(HubMenuItemID.writeSpoolDataOntoTag.title == "Write a Spool's Data onto This Tag")

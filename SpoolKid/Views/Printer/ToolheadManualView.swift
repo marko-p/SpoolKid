@@ -19,6 +19,9 @@ import SwiftUI
 
 struct ToolheadManualView: View {
     let toolhead: ToolheadState
+    /// Runs in place of closing only this screen once the printer confirmed,
+    /// so a toolhead sheet under it can close in the same move.
+    var onSet: (() -> Void)? = nil
     @EnvironmentObject private var printer: PrinterService
     @EnvironmentObject private var store: SpoolDataStore
     @Environment(\.dismiss) private var dismiss
@@ -155,7 +158,11 @@ struct ToolheadManualView: View {
                 assignment, toolhead: toolhead.index, force: PrinterCommands.needsForce(toolhead)
             )
             working = false
-            if outcome == .confirmed { dismiss() } else { problem = outcome.message }
+            if outcome == .confirmed {
+                if let onSet { onSet() } else { dismiss() }
+            } else {
+                problem = outcome.message
+            }
         }
     }
 }

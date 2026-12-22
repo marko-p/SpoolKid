@@ -311,7 +311,7 @@ struct BLEScaleExplorerView: View {
                 // one on the bench in front of the user — not the neighbour's.
                 Text(scale.isScanning
                      ? String(localized: "Strongest signal first. Put the scale in pairing mode if it has one, and turn it on. SpoolKid subscribes to everything the scale offers as soon as it connects — there is nothing to switch on.", comment: "Bluetooth Scale explorer, footer under the device list while scanning.")
-                     : String(localized: "SpoolKid cannot read a weight from a scale yet. This screen finds one and records what it sends, so the format can be worked out.", comment: "Bluetooth Scale explorer, footer under the device list when not scanning."))
+                     : String(localized: "This screen finds a scale SpoolKid cannot read yet and records what it sends, so support for it can be added.", comment: "Bluetooth Scale explorer, footer under the device list when not scanning."))
                     .font(.subheadline)
             }
         }

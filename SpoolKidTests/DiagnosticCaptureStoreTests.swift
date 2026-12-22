@@ -123,6 +123,25 @@ struct DiagnosticCaptureStoreTests {
         }
     }
 
+    /// Failed writes have their own budget, so neither side drops the other's.
+    @Test func failedWritesAndScansDoNotPushEachOtherOut() throws {
+        try withCleanStore {
+            try DiagnosticCaptureStore.keep(makeCapture(name: "scan", at: Date(timeIntervalSince1970: 1), brand: "Scan"))
+            for i in 0..<(DiagnosticCaptureStore.capacity + 2) {
+                try WriteCapture(
+                    capturedAt: Date(timeIntervalSince1970: Double(5_000 + i)), appVersion: "1.0 (1)",
+                    systemVersion: "Version 27.2", deviceModel: "iPhone19,2", write: "filament",
+                    format: "OpenSpool", tagType: "miFare", uid: "04AA", chip: nil,
+                    failure: "failure \(i)", trace: []
+                ).keep()
+            }
+            let failures = DiagnosticCaptureStore.list(kind: .writeFailure)
+            #expect(failures.count == DiagnosticCaptureStore.capacity)
+            #expect(!failures.contains { $0.summary.hasSuffix("failure 0") })
+            #expect(DiagnosticCaptureStore.list(kind: .labelScan).count == 1)
+        }
+    }
+
     @Test func removingOneLeavesTheRest() throws {
         try withCleanStore {
             try DiagnosticCaptureStore.keep(makeCapture(name: "keep-me", at: Date(timeIntervalSince1970: 2_000), brand: "Keep"))

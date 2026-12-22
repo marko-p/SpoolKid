@@ -26,14 +26,8 @@ struct DiagnosticsHubView: View {
     @ObservedObject var nfcManager: NFCManager
 
     @State private var captures: [DiagnosticCapture] = []
-    @State private var writeFailures: [DiagnosticCapture] = []
-    @State private var shareURL: URL?
-    /// The capture being prepared for sharing. Held until the Share sheet is
-    /// DISMISSED, not until the zip finishes: what a tester waits on is
-    /// `UIActivityViewController` presenting itself, not the archive
-    /// (owner device pass, 2026-09-07).
-    @State private var packagingID: DiagnosticCapture.ID?
-    @State private var shareError: String?
+    @State private var writeFailureCount = 0
+    @State private var sharing = DiagnosticCaptureSharing()
     @State private var confirmingClear = false
 
     /// Spelled out because the synthesized memberwise initializer would inherit
@@ -98,7 +92,7 @@ struct DiagnosticsHubView: View {
             } header: {
                 Text("Color & TD")
             } footer: {
-                Text("SpoolKid cannot read the TD1S yet: the format it sends over USB is not published. A few captures, each with the values its screen showed, are what will let SpoolKid fill in color and TD straight from it.")
+                Text("SpoolKid reads the TD1S already — use the eyedropper on the filament form. A capture helps when a reading comes out wrong or not at all.", comment: "Help Improve SpoolKid, footer of the TD1S row. TD1S is a product name; the eyedropper is a button.")
                     .font(.subheadline)
             }
 
@@ -117,14 +111,27 @@ struct DiagnosticsHubView: View {
                         Image(systemName: "wave.3.right")
                     }
                 }
+                NavigationLink {
+                    WriteFailuresView()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Failed Tag Writes")
+                            Text("Kept automatically when writing a tag fails.", comment: "Help Improve SpoolKid, second line of the Failed Tag Writes row.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                    }
+                }
+                .badge(writeFailureCount)
             } header: {
                 Text("Tags")
             } footer: {
                 Text("Anycubic ACE tags are the ones we know least about — nobody has looked past the part SpoolKid decodes. A dump from a factory spool is what changes that.")
                     .font(.subheadline)
             }
-
-            writeFailureSection
 
             Section {
                 Text("Turn all of this off again in the iOS Settings app, under SpoolKid → Help Improve SpoolKid. Switching it off stops new captures; it does not delete the ones already here.")
@@ -136,21 +143,9 @@ struct DiagnosticsHubView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             captures = DiagnosticCaptureStore.list(kind: .labelScan)
-            writeFailures = DiagnosticCaptureStore.list(kind: .writeFailure)
+            writeFailureCount = DiagnosticCaptureStore.list(kind: .writeFailure).count
         }
-        .sheet(isPresented: Binding(
-            get: { shareURL != nil },
-            set: {
-                if !$0 {
-                    shareURL = nil
-                    // The row stops spinning here, not when the zip ends:
-                    // the sheet being up is the end of the wait.
-                    packagingID = nil
-                }
-            }
-        )) {
-            if let shareURL { ActivityShareSheet(url: shareURL) }
-        }
+        .diagnosticCaptureShareSheet($sharing)
         .confirmationDialog(
             "Delete all \(captures.count) kept label scans?",
             isPresented: $confirmingClear,
@@ -178,7 +173,7 @@ struct DiagnosticsHubView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(captures) { capture in
-                    captureRow(capture)
+                    DiagnosticCaptureRow(capture: capture, sharing: $sharing)
                 }
                 .onDelete { offsets in
                     for index in offsets { DiagnosticCaptureStore.remove(captures[index]) }
@@ -186,8 +181,8 @@ struct DiagnosticsHubView: View {
                 }
                 Button("Delete All", role: .destructive) { confirmingClear = true }
             }
-            if let shareError {
-                Text(shareError)
+            if let error = sharing.error {
+                Text(error)
                     .font(.body)
                     .foregroundStyle(.red)
             }
@@ -200,77 +195,6 @@ struct DiagnosticsHubView: View {
             // what is on their phone and how to get rid of it.
             Text("Tap a scan to share it; packaging one takes a few seconds. While this is on, every label scan you finish reviewing is kept here — the photo, what was read from it, and the corrections you made. The corrections are the most useful part. The most recent \(DiagnosticCaptureStore.capacity) captures are kept in all — label scans and tag dumps share that budget — and the oldest drop off first.")
                 .font(.subheadline)
-        }
-    }
-
-    // MARK: - Failed tag writes
-
-    @ViewBuilder
-    private var writeFailureSection: some View {
-        Section {
-            if writeFailures.isEmpty {
-                Text("Nothing kept yet. When writing a tag fails, the failure is kept here automatically.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(writeFailures) { capture in
-                    captureRow(capture)
-                }
-                .onDelete { offsets in
-                    for index in offsets { DiagnosticCaptureStore.remove(writeFailures[index]) }
-                    writeFailures = DiagnosticCaptureStore.list(kind: .writeFailure)
-                }
-            }
-        } header: {
-            Text("Failed Tag Writes")
-        } footer: {
-            Text("Tap one to share it. While this is on, every tag write that fails is kept here, in any format — the system's error in full, the tag's type and serial number, and the bytes SpoolKid tried to write.")
-                .font(.subheadline)
-        }
-    }
-
-    private func captureRow(_ capture: DiagnosticCapture) -> some View {
-        Button {
-            share(capture)
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(capture.summary)
-                        .font(.body)
-                    Text(capture.capturedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if packagingID == capture.id {
-                    ProgressView()
-                } else {
-                    Image(systemName: "square.and.arrow.up")
-                        .foregroundStyle(.tint)
-                }
-            }
-        }
-        .foregroundStyle(.primary)
-        // Every OTHER row is disabled while one is preparing. The spinning
-        // row itself stays enabled so its `ProgressView` renders and animates
-        // undimmed; `share` guards against the second tap.
-        .disabled(packagingID != nil && packagingID != capture.id)
-    }
-
-    private func share(_ capture: DiagnosticCapture) {
-        guard packagingID == nil else { return }
-        packagingID = capture.id
-        shareError = nil
-        // Off the main actor: zipping a capture with its label photo blocks
-        // for long enough that the screen looks frozen (owner device pass,
-        // 2026-09-07).
-        Task {
-            do {
-                shareURL = try await DiagnosticCaptureStore.packaged(capture)
-            } catch {
-                shareError = String(localized: "Could not package that scan: \(error.localizedDescription)", comment: "Help Improve SpoolKid error when preparing a label scan to share. %@ is the system's explanation.")
-                packagingID = nil
-            }
         }
     }
 

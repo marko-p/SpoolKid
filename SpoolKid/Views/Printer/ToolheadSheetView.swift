@@ -223,14 +223,14 @@ struct ToolheadSheetView: View {
                 guard !isLinking else { return }
                 assignImported()
             }
-            .assignSpoolConfirmation($picked, working: $working)
+            .assignSpoolConfirmation($picked, working: $working, onAssigned: closeAfterAssigning)
             .sheet(item: $correcting) { item in
                 NavigationStack {
                     FilamentFormView(store: store, filamentToEdit: item.filament, correction: item.correction)
                 }
             }
             .sheet(isPresented: $settingByHand) {
-                if let toolhead { ToolheadManualView(toolhead: toolhead) }
+                if let toolhead { ToolheadManualView(toolhead: toolhead, onSet: { dismiss() }) }
             }
             .confirmationDialog("Clear this toolhead?", isPresented: $confirmingClear, titleVisibility: .visible) {
                 Button("Clear", role: .destructive) { run { await printer.clear(toolhead: index) } }
@@ -241,6 +241,12 @@ struct ToolheadSheetView: View {
     }
 
     // MARK: Actions
+
+    /// Back to the Printer tab once the spool is on the toolhead (owner,
+    /// 2026-12-21), unless something is left to read here.
+    private func closeAfterAssigning() {
+        if notice == nil { dismiss() }
+    }
 
     private var tileRows: [[ToolheadTile]] {
         var first: [ToolheadTile] = []
@@ -425,6 +431,7 @@ struct ToolheadSheetView: View {
                                                                      spool: spool, connectionTarget: store.connectionTarget)
                 working = false
                 notice = ToolheadImportAssignment.message(saved: true, outcome: outcome, step: step, toolhead: toolhead.name, tagNote: tagNote)
+                if outcome == .confirmed { closeAfterAssigning() }
             }
         }
     }

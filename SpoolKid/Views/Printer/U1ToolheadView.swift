@@ -28,6 +28,10 @@ nonisolated enum U1ToolheadOutline {
     static let clip = CGRect(x: 4, y: 3, width: 13, height: 7)
     /// The top band runs from the body's top down to here.
     static let topBandBottom: CGFloat = 40
+    /// Where the data came from, centred in the top band; the warning sign
+    /// keeps to the band's right end, so the label never has to move for it.
+    static let sourceLabel = CGRect(x: 19, y: 16, width: 62, height: 14)
+    static let warningSign = CGRect(x: 82, y: 16, width: 14, height: 16)
     static let stripes = [
         CGRect(x: 3, y: 44, width: 2.2, height: 146),
         CGRect(x: 94.8, y: 44, width: 2.2, height: 146)
@@ -218,12 +222,12 @@ struct U1ToolheadView: View {
             }
 
             // The data's source sits in the top band, in both details.
-            // Left of centre, so it stays clear of the warning sign.
             if let source = display.sourceLabel {
                 Text(source)
                     .font(.system(size: 11 * scale, weight: .medium))
                     .foregroundStyle(display.sourceIsCue ? Self.orange : Self.secondaryText)
-                    .fitted(width: 62, scale: scale, center: CGPoint(x: 42, y: 23))
+                    .fitted(width: O.sourceLabel.width, scale: scale,
+                            center: CGPoint(x: O.sourceLabel.midX, y: O.sourceLabel.midY))
             }
 
             switch detail {
@@ -262,7 +266,8 @@ struct U1ToolheadView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 12 * scale))
                     .foregroundStyle(Self.orange)
-                    .fitted(width: 16, scale: scale, center: CGPoint(x: 83, y: 24))
+                    .fitted(width: O.warningSign.width, scale: scale,
+                            center: CGPoint(x: O.warningSign.midX, y: O.warningSign.midY))
             }
         }
     }

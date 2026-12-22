@@ -24,3 +24,13 @@ import CoreGraphics
     for stripe in U1ToolheadOutline.stripes { #expect(U1ToolheadOutline.body.contains(stripe)) }
     #expect(U1ToolheadOutline.body.contains(U1ToolheadOutline.filamentWindow))
 }
+
+@Test func theSourceLabelIsCentredAndClearOfTheWarningSign() {
+    let label = U1ToolheadOutline.sourceLabel
+    let sign = U1ToolheadOutline.warningSign
+    #expect(label.midX == U1ToolheadOutline.body.midX)
+    #expect(!label.intersects(sign))
+    #expect(U1ToolheadOutline.body.contains(label))
+    #expect(U1ToolheadOutline.body.contains(sign))
+    #expect(max(label.maxY, sign.maxY) <= U1ToolheadOutline.topBandBottom)
+}
