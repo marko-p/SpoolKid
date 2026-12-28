@@ -26,7 +26,19 @@ import SwiftUI
 import SwiftData
 import TipKit
 
-struct SpoolmanTabView: View {
+/// Equatable on its only input: `ContentView` observes `PrinterRegistry`, so
+/// every live printer push re-renders it. Passed on to this tab, that rebuilt an
+/// open menu several times a second and threw its scroll position away. What the
+/// tab itself observes (stores, settings, environment) still updates it.
+/// `ContentView` applies `.equatable()`.
+struct SpoolmanTabView: View, Equatable {
+    /// For `==`: the manager is main-actor isolated, its identity is not.
+    private let nfcManagerID: ObjectIdentifier
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.nfcManagerID == rhs.nfcManagerID
+    }
+
     /// Held only to hand to the Diagnostics hub, whose Tag Explorer needs a
     /// live NFC session. This tab does not scan anything itself.
     @ObservedObject var nfcManager: NFCManager
@@ -36,6 +48,7 @@ struct SpoolmanTabView: View {
     /// constructing this view.
     init(nfcManager: NFCManager) {
         _nfcManager = ObservedObject(wrappedValue: nfcManager)
+        nfcManagerID = ObjectIdentifier(nfcManager)
     }
 
     @EnvironmentObject private var store: SpoolDataStore
