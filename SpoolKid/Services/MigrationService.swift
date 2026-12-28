@@ -211,8 +211,10 @@ final class MigrationService: ObservableObject {
     /// every synced local row, and wipes the local store only when the run is
     /// complete (`MigrationResult.isComplete`).
     func execute(_ plan: MigrationPlan) async -> MigrationResult {
-        var vendorIdMap: [Int: Int] = [:]
-        var filamentIdMap: [Int: Int] = [:]
+        // Parents an earlier, partial run already uploaded: they are not in this
+        // plan, but the rows that are still point at them.
+        var vendorIdMap = syncedVendorIdMap()
+        var filamentIdMap = syncedFilamentIdMap()
         var created = 0
         var reused = 0
         var failed: [MigrationFailure] = []
@@ -413,7 +415,8 @@ final class MigrationService: ObservableObject {
     /// way to act on it (device finding, 2026-08-29). Only `.create` rows can
     /// be refused — a `.reuse` writes nothing.
     func blockedFilaments(in plan: MigrationPlan) -> [Int: [FilamentCreateRequirement]] {
-        let vendorIdMap = Self.preflightVendorIdMap(plan)
+        let vendorIdMap = syncedVendorIdMap()
+            .merging(Self.preflightVendorIdMap(plan)) { _, planned in planned }
         var blocked: [Int: [FilamentCreateRequirement]] = [:]
         for item in plan.filaments {
             guard item.resolution == .create, let filament = localFilament(localId: item.localId) else {
@@ -611,6 +614,37 @@ private extension MigrationService {
         return try? context.fetch(descriptor).first
     }
 
+    /// Server ids of the manufacturers an earlier run uploaded, by local id.
+    ///
+    /// A stamp alone is not trusted: it does not say WHICH server it came from,
+    /// so the server's record must also match by the planner's own rule. The
+    /// stamped id wins among several matches.
+    func syncedVendorIdMap() -> [Int: Int] {
+        let descriptor = FetchDescriptor<LocalVendor>(predicate: #Predicate { $0.serverId != nil })
+        var map: [Int: Int] = [:]
+        for row in (try? context.fetch(descriptor)) ?? [] {
+            let key = MigrationPlanner.vendorMatchKey(row.name)
+            let matches = writer.vendors.filter { MigrationPlanner.vendorMatchKey($0.name) == key }.map(\.id)
+            map[row.localId] = matches.first { $0 == row.serverId } ?? matches.first
+        }
+        return map
+    }
+
+    /// `syncedVendorIdMap` for filaments.
+    func syncedFilamentIdMap() -> [Int: Int] {
+        let descriptor = FetchDescriptor<LocalFilament>(predicate: #Predicate { $0.serverId != nil })
+        var map: [Int: Int] = [:]
+        for row in (try? context.fetch(descriptor)) ?? [] {
+            let key = FilamentMatchKey(
+                manufacturer: row.vendor?.name, name: row.name, material: row.material,
+                diameter: row.diameter, weight: row.weight
+            )
+            let matches = writer.filaments.filter { FilamentMatchKey($0) == key }.map(\.id)
+            map[row.localId] = matches.first { $0 == row.serverId } ?? matches.first
+        }
+        return map
+    }
+
     /// `false` only when the save failed.
     func stampServerId<T: PersistentModel>(
         _ type: T.Type,
@@ -782,7 +816,12 @@ private extension MigrationService {
             spoolWeight: spool.spoolWeight.map { .set($0) }
                 ?? (spool.initialWeight != nil ? .set(0) : .ignore),
             remainingWeight: spool.remainingWeight.map { .set($0) } ?? .ignore,
-            usedWeight: spool.usedWeight.map { .set($0) } ?? .ignore,
+            // Spoolman refuses a create that states both. A row can hold both:
+            // weighing writes the remaining weight and leaves an older used
+            // weight behind, so the remaining weight is the current one.
+            usedWeight: spool.remainingWeight == nil
+                ? (spool.usedWeight.map { .set($0) } ?? .ignore)
+                : .ignore,
             location: spool.location.map { .set($0) } ?? .ignore,
             lotNr: spool.lotNr.map { .set($0) } ?? .ignore,
             comment: spool.comment.map { .set($0) } ?? .ignore,
