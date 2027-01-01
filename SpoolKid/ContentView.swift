@@ -442,6 +442,7 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             Tab("Home", systemImage: "house", value: .home) {
                 HomeDashboardView()
+                    .equatable()
                     .id("\(tipRefreshToken)-\(signedOutResetToken)")
                     .reportsTabSafeArea(to: $tabRootInsets)
             }
@@ -473,6 +474,7 @@ struct ContentView: View {
                 systemImage: dataStore.capabilities.tabSymbol,
                 value: .spoolman) {
                 SpoolmanTabView(nfcManager: nfcManager)
+                    .equatable()
                     .id("\(tipRefreshToken)-\(signedOutResetToken)")
                     .reportsTabSafeArea(to: $tabRootInsets)
             }

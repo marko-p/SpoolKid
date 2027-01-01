@@ -15,7 +15,11 @@
 
 import SwiftUI
 
-struct HomeDashboardView: View {
+/// Equatable for the same reason as `SpoolmanTabView`: its spool lists carry the
+/// same menus. It takes no input, so a parent redraw never changes it.
+struct HomeDashboardView: View, Equatable {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool { true }
+
     @EnvironmentObject private var store: SpoolDataStore
     @EnvironmentObject private var spoolManService: SpoolmanService
     /// The ACTIVE backend's validated-connection flag — reading Spoolman's here
