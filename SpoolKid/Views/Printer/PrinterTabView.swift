@@ -429,11 +429,13 @@ struct PrinterTabView: View {
     /// The info card; its clock ticks every 30 s so the ETA stays current.
     private func infoCard(compact: Bool = false) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            PrinterInfoCard(display: PrinterInfoCardDisplay.make(
-                connection: printer.connection, activity: printer.activity, live: printer.live,
-                capabilities: printer.capabilities, profile: printer.profile, address: printer.address,
-                file: printer.printFile, now: context.date
-            ), compact: compact)
+            LiveStatusReader(printer: printer) { live in
+                PrinterInfoCard(display: PrinterInfoCardDisplay.make(
+                    connection: printer.connection, activity: printer.activity, live: live,
+                    capabilities: printer.capabilities, profile: printer.profile, address: printer.address,
+                    file: printer.printFile, now: context.date
+                ), compact: compact)
+            }
         }
     }
 
@@ -442,7 +444,7 @@ struct PrinterTabView: View {
             units: shownUnits,
             isOnline: isOnline,
             spool: { aceSpool($0) },
-            headPhase: { usesFixture ? nil : printer.headPhase(of: $0) },
+            position: { usesFixture ? nil : printer.position(of: $0) },
             busyUnits: printer.dryerBusy,
             openDryer: { if !acePassive { aceDryer = AceDryerSelection(unit: $0.id) } },
             openBay: { unit, bay in if !acePassive { aceBay = AceBaySelection(unit: unit.id, lane: bay.lane) } },
@@ -505,7 +507,7 @@ struct PrinterTabView: View {
                     isOnline: isOnline,
                     side: side,
                     spool: { aceSpool($0) },
-                    headPhase: { usesFixture ? nil : printer.headPhase(of: $0) },
+                    position: { usesFixture ? nil : printer.position(of: $0) },
                     isStopping: printer.dryerBusy.contains(unit.object),
                     openDryer: { if !acePassive { aceDryer = AceDryerSelection(unit: unit.object) } },
                     openBay: { bay in if !acePassive { aceBay = AceBaySelection(unit: unit.object, lane: bay.lane) } },
@@ -571,17 +573,6 @@ struct PrinterTabView: View {
                 let offered = AceSpoolOffer.spool(for: toolhead, printer: printer, store: store)
                 let attention = attentionLines(for: toolhead, spool: spool, offered: offered, bay: bay)
                 let notes = printer.notes[toolhead.index].map { [$0.message] } ?? []
-                let display = ToolheadDisplay.make(
-                    toolhead: toolhead,
-                    extruder: printer.live.extruders[toolhead.index],
-                    activeToolhead: printer.live.activeToolhead,
-                    activity: printer.activity,
-                    weightLeftText: spool?.remainingWeightText,
-                    attention: attention,
-                    notes: notes,
-                    source: AceSpoolOffer.source(for: toolhead, bay: bay),
-                    spoolFound: offered != nil
-                )
                 VStack(spacing: 6) {
                     // In the batch mode a tap ticks the toolhead (or does
                     // nothing while a batch runs); it never opens the sheet.
@@ -592,8 +583,20 @@ struct PrinterTabView: View {
                             openToolhead = toolhead
                         }
                     } label: {
-                        U1ToolheadView(display: display, detail: detail)
-                            .frame(maxWidth: maxWidth)
+                        LiveStatusReader(printer: printer) { live in
+                            U1ToolheadView(display: ToolheadDisplay.make(
+                                toolhead: toolhead,
+                                extruder: live.extruders[toolhead.index],
+                                activeToolhead: live.activeToolhead,
+                                activity: printer.activity,
+                                weightLeftText: spool?.remainingWeightText,
+                                attention: attention,
+                                notes: notes,
+                                source: AceSpoolOffer.source(for: toolhead, bay: bay, ace: printer.ace),
+                                spoolFound: offered != nil
+                            ), detail: detail)
+                        }
+                        .frame(maxWidth: maxWidth)
                     }
                     .buttonStyle(.plain)
                     .anchorPreference(key: ToolheadInletKey.self, value: .top) { [toolhead.index: $0] }
@@ -665,6 +668,15 @@ struct PrinterTabView: View {
     }
 }
 
+/// Reads `printer.live` in a body of its own, so a push redraws only this
+/// content, four times a second, and never the page around it.
+struct LiveStatusReader<Content: View>: View {
+    let printer: PrinterService
+    @ViewBuilder let content: (PrinterLiveStatus) -> Content
+
+    var body: some View { content(printer.live) }
+}
+
 /// What a scan says about the spool's tag, for the warning.
 enum ToolheadScanTag {
     static func classify(result: ScanResult, spool: Spool) -> ToolheadAssignmentWarning.SpoolTag {
@@ -690,10 +702,14 @@ enum ToolheadScanTag {
 
 @MainActor
 enum ToolheadSpoolMatch {
-    /// The spool id first, where it names a spool of this Library, then the tag.
+    /// The spool id first, where it names a spool of this Library, then the
+    /// spool multiACE bound to the feeding bay, then the tag.
     static func spool(for toolhead: ToolheadState, printer: PrinterService, store: SpoolDataStore) -> Spool? {
         let shared = PrinterService.sharesSpoolman(printerServer: printer.spoolmanServer, connectionTarget: store.connectionTarget)
         if shared, let id = toolhead.spoolID, let spool = store.spools.first(where: { $0.id == id }) { return spool }
+        if let id = printer.ace.boundSpoolID(for: toolhead),
+           PrinterService.sharesSpoolman(printerServer: printer.ace.multiAce?.spoolmanURL, connectionTarget: store.connectionTarget),
+           let spool = store.spools.first(where: { $0.id == id }) { return spool }
         return toolhead.tagUID.flatMap { SpoolMappingService.spool(in: store.spools, claiming: $0) }
     }
 }

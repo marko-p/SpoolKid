@@ -167,14 +167,18 @@ nonisolated struct PrinterInfoCardDisplay: Equatable {
         }
 
         var tiles: [Tile] = []
+        // The U1's toolhead cards show theirs; another Klipper printer may have one head only.
+        if profile == .klipper, let head = live.extruders[live.activeToolhead ?? 0], let temperature = head.temperature {
+            tiles.append(Tile(kind: .nozzle, value: temperatureText(HeaterReading(temperature: temperature, target: head.target))))
+        }
         if let bed = live.bed {
             tiles.append(Tile(kind: .bed, value: temperatureText(bed)))
         }
         if let chamber = live.chamber {
             tiles.append(Tile(kind: .chamber, value: "\(chamber)°"))
         }
-        if printing, let toolhead = live.activeToolhead {
-            tiles.append(Tile(kind: .active, value: "T\(toolhead + 1)"))
+        if printing, let toolhead = live.activeToolhead, profile != .klipper || live.extruders.count > 1 {
+            tiles.append(Tile(kind: .active, value: "T\(toolhead + profile.firstToolNumber)"))
         }
 
         return PrinterInfoCardDisplay(

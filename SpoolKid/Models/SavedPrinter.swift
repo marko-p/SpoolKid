@@ -20,12 +20,15 @@ nonisolated enum PrinterModel: String, Codable, Sendable {
     case snapmakerU1
     case bambuLab
     case prusa
+    /// Any other Klipper printer behind Moonraker (`KlipperObjects.model`).
+    case klipper
 
     var profile: PrinterProfile {
         switch self {
         case .snapmakerU1: .snapmakerU1
         case .bambuLab: .bambuLab
         case .prusa: .prusa
+        case .klipper: .klipper
         }
     }
 }
@@ -64,6 +67,7 @@ nonisolated struct SavedPrinter: Codable, Equatable, Identifiable, Sendable {
     /// Set for a Prusa printer reached through Prusa Connect Local; nil otherwise.
     var prusaConnect: PrusaConnectLink? = nil
 
-    /// A Snapmaker U1, talked to directly (Moonraker): not reached through BamBuddy or Prusa Connect.
-    var isU1: Bool { bambuddy == nil && prusaConnect == nil }
+    /// Talked to directly through Moonraker (a Snapmaker U1 or another Klipper
+    /// printer), not through BamBuddy or Prusa Connect.
+    var usesMoonraker: Bool { bambuddy == nil && prusaConnect == nil }
 }

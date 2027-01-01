@@ -247,25 +247,7 @@ struct AceDryerContent: View {
     private func actionSection(_ unit: AceUnit) -> some View {
         switch unit.dryer.state {
         case .idle:
-            Section {
-                Picker(selection: $tempC) {
-                    ForEach(Array(stride(from: unit.dryTempRange.lowerBound, through: unit.dryTempRange.upperBound, by: Self.tempStep)), id: \.self) { value in
-                        Text(AceText.celsius(Double(value), locale: .current)).tag(value)
-                    }
-                } label: {
-                    Text("Temperature", comment: "Dryer sheet: picker for the drying temperature.")
-                }
-                .frame(minHeight: 44)
-                durationWheels
-                presetRow(unit)
-            }
-            Section {
-                primaryButton(
-                    title: String(localized: "Start Drying", comment: "Dryer sheet: the one button that starts the dryer."),
-                    busyTitle: String(localized: "Starting…", comment: "Dryer sheet: shown on the button while the dryer is starting."),
-                    isBusy: working == .starting
-                ) { run(.starting, unit) { await start(unit, tempC, minutes) } }
-            }
+            startSections(unit)
         case .starting, .heating, .drying, .other:
             // An unknown state still gets Stop: stopping is always safe.
             Section {
@@ -280,11 +262,14 @@ struct AceDryerContent: View {
                 Label(AceText.dryerLine(unit.dryer), systemImage: "snowflake")
                     .foregroundStyle(.secondary)
             }
-        case .fault where !unit.canClearDryerFault:
+        case .fault where unit.offersDryStart:
             Section {
                 Label(AceText.dryerLine(unit.dryer), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
+            } footer: {
+                Text("Fix the cause first. Starting the dryer clears the fault.", comment: "Dryer sheet footer under a dryer fault on an ACE unit run by multiACE: there is no separate clear button; Start Drying below clears the fault.")
             }
+            startSections(unit)
         case .fault:
             Section {
                 primaryButton(
@@ -293,6 +278,30 @@ struct AceDryerContent: View {
                     isBusy: working == .clearing
                 ) { run(.clearing, unit) { await clearFault(unit) } }
             }
+        }
+    }
+
+    /// Temperature, duration and Start Drying.
+    @ViewBuilder
+    private func startSections(_ unit: AceUnit) -> some View {
+        Section {
+            Picker(selection: $tempC) {
+                ForEach(Array(stride(from: unit.dryTempRange.lowerBound, through: unit.dryTempRange.upperBound, by: Self.tempStep)), id: \.self) { value in
+                    Text(AceText.celsius(Double(value), locale: .current)).tag(value)
+                }
+            } label: {
+                Text("Temperature", comment: "Dryer sheet: picker for the drying temperature.")
+            }
+            .frame(minHeight: 44)
+            durationWheels
+            presetRow(unit)
+        }
+        Section {
+            primaryButton(
+                title: String(localized: "Start Drying", comment: "Dryer sheet: the one button that starts the dryer."),
+                busyTitle: String(localized: "Starting…", comment: "Dryer sheet: shown on the button while the dryer is starting."),
+                isBusy: working == .starting
+            ) { run(.starting, unit) { await start(unit, tempC, minutes) } }
         }
     }
 

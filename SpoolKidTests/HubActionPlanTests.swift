@@ -141,7 +141,7 @@ struct HubActionPlanTests {
     /// what is pinned (final review FR-3).
     @Test func aDoubleMappedTagOffersNoUnlinkOrTransfer() {
         let spool = Self.spool(cardUIDs: [Self.uid], rfidUID: Self.uid)
-        let link = HubLinkState.resolve(uid: Self.uid, resolvedViaLedger: false, spools: [spool], ledger: [:])
+        let link = HubLinkState.resolve(uid: Self.uid, spools: [spool])
         let p = plan(.spool(spool, Self.tag(), scannedUID: Self.uid), link: link)
         #expect(ids(p.spoolSection) == [.weigh])
         #expect(ScanResultHubView.tagMoveOffer(for: .spool(spool, Self.tag(), scannedUID: Self.uid)) == nil)
@@ -159,7 +159,7 @@ struct HubActionPlanTests {
             id: 8, filament: Self.spool().filament,
             statusId: nil, externalId: nil, purchaseDate: nil, nativeTagUIDs: [Self.uid]
         )
-        let link = HubLinkState.resolve(uid: Self.uid, resolvedViaLedger: false, spools: [stale, native], ledger: [:])
+        let link = HubLinkState.resolve(uid: Self.uid, spools: [stale, native])
         #expect(link == .mapped(spoolID: 8, releasable: true))
         #expect(SpoolMappingService.spool(in: [stale, native], claiming: Self.uid)?.id == 8)
     }
@@ -180,16 +180,6 @@ struct HubActionPlanTests {
         #expect(ids(p.spoolSection) == [.linkTag, .weigh])
         #expect(ids(p.filamentSection) == [.createNewSpool])
         #expect(p.menuItems == [.writeSpoolDataOntoTag, .cloneTag, .emptyTag])
-    }
-
-    /// Issue #24: only this iPhone's record knows the tag, so nothing on the
-    /// backend links it — Link Tag, not Unlink.
-    @Test func aLedgerOnlyHitOffersLinkNotUnlink() {
-        let p = plan(
-            .spool(Self.spool(), Self.tag(), scannedUID: "04AABBCCDDEE01"),
-            link: .ledger(spoolID: 53)
-        )
-        #expect(ids(p.spoolSection) == [.linkTag, .weigh])
     }
 
     /// An embedded-ID scan can show spool 53 while its tag is linked to spool
@@ -258,14 +248,6 @@ struct HubActionPlanTests {
         )
         #expect(ids(p.spoolSection) == [.unlink])
         #expect(!ids(p.spoolSection).contains(.linkTag))
-    }
-
-    @Test func aRecordOnlyFilamentTagOffersLinkNotUnlink() {
-        let p = plan(
-            .filament(Self.tag(), Self.filament, scannedUID: "04AABBCCDDEE02"),
-            link: .ledger(spoolID: 7), workingFilamentId: 10
-        )
-        #expect(ids(p.spoolSection) == [.linkTag])
     }
 
     // MARK: - State 3b · OCR / QR
@@ -391,8 +373,6 @@ struct HubActionPlanTests {
     @Test func anUnresolvedSpoolRowNamesTheSpoolThatHoldsTheTag() {
         let spools = [Self.spool(cardUIDs: [Self.uid])]
         #expect(HubActionPlan.unresolvedSpoolRowTitle(linkState: .mapped(spoolID: 53, releasable: true), spools: spools)
-            == "Linked to AzureFilm BROWN")
-        #expect(HubActionPlan.unresolvedSpoolRowTitle(linkState: .ledger(spoolID: 53), spools: spools)
             == "Linked to AzureFilm BROWN")
         #expect(HubActionPlan.unresolvedSpoolRowTitle(linkState: .mapped(spoolID: 99, releasable: false), spools: spools)
             == "Linked to a spool")

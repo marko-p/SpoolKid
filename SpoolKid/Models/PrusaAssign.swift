@@ -160,8 +160,13 @@ nonisolated enum PrusaLoadText {
 nonisolated enum PrusaAssignLine {
     /// The popup's one line: where the spool is now, else what the target holds now.
     static func line(spool: Spool, target: PrusaTarget, heldBy: PrusaTarget?, current: Spool?, currentID: Int?) -> String {
-        if let heldBy, heldBy != target {
-            return String(localized: "Now in \(heldBy.name); it moves here.",
+        self.line(spool: spool, heldBy: heldBy == target ? nil : heldBy?.name, current: current, currentID: currentID)
+    }
+
+    /// `heldBy` is the name of the other place that has the spool now.
+    static func line(spool: Spool, heldBy: String?, current: Spool?, currentID: Int?) -> String {
+        if let heldBy {
+            return String(localized: "Now in \(heldBy); it moves here.",
                           comment: "Assign popup line on a Prusa printer: the spool is assigned to another head now and will be moved. %@ is the head, such as Head 4.")
         }
         if let current, current.id != spool.id {

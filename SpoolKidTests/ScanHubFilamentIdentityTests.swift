@@ -546,24 +546,6 @@ struct ScanHubResolutionSourceTests {
         }
         #expect(source == .cardUIDs)
     }
-
-    @Test("Ledger hit is tagged onDeviceLedger")
-    func ledgerHitTagsSource() async throws {
-        let repository = try makeLocalRepository()
-        let spoolId = try #require(await seedSpool(repository))
-        let ledger = makeIsolatedLedger()
-        ledger.record(uid: "ee", spoolId: spoolId)
-        let service = makeResolutionService(repository: repository, ledger: ledger)
-        let scan = ScanResult(cardUID: "ee", tagData: makeTag(), format: .openSpool)
-
-        let resolution = await service.resolve(scan, effectiveTagData: nil)
-
-        guard case .cardUIDSpool(_, let source) = resolution else {
-            Issue.record("Expected .cardUIDSpool, got \(resolution)")
-            return
-        }
-        #expect(source == .onDeviceLedger)
-    }
 }
 
 // MARK: - FilamentTagData from a backend filament
@@ -680,13 +662,12 @@ struct ScanHubCaptionTests {
 
     @Test("Footer names how the hub found its answer, briefly")
     func footerResolutionParts() {
-        #expect(HubActionPlan.footerResolutionPart(.spoolLinkMapping, backendName: "Spoolman") == "found by its tag link")
-        #expect(HubActionPlan.footerResolutionPart(.embeddedSpoolID, backendName: "Spoolman") == "found by the spool ID on the tag")
-        #expect(HubActionPlan.footerResolutionPart(.onDeviceLedger, backendName: "Spoolman") == "found only by this iPhone's record of this tag, not linked on Spoolman")
-        #expect(HubActionPlan.footerResolutionPart(.manualChoice, backendName: "Spoolman") == "spool chosen by you")
+        #expect(HubActionPlan.footerResolutionPart(.spoolLinkMapping) == "found by its tag link")
+        #expect(HubActionPlan.footerResolutionPart(.embeddedSpoolID) == "found by the spool ID on the tag")
+        #expect(HubActionPlan.footerResolutionPart(.manualChoice) == "spool chosen by you")
         // The percentage lives in the filament row (state 3).
-        #expect(HubActionPlan.footerResolutionPart(.heuristicMatch(topConfidence: 87), backendName: "Spoolman") == nil)
-        #expect(HubActionPlan.footerResolutionPart(nil, backendName: "Spoolman") == nil)
+        #expect(HubActionPlan.footerResolutionPart(.heuristicMatch(topConfidence: 87)) == nil)
+        #expect(HubActionPlan.footerResolutionPart(nil) == nil)
     }
 
     @Test("Data-source caption covers every NFC format, OCR, and web")
@@ -710,5 +691,54 @@ struct ScanHubCaptionTests {
         #expect(
             ScanResultHubView.provenanceCaption(format: .webUrl, hasParsedWebData: false, webHost: nil) == nil
         )
+    }
+}
+
+// MARK: - The Filament row's Tag side on a resolved spool
+
+/// The owner's report (2026-12-31): with the switch on Tag, tapping the tag's
+/// filament opened the backend's, and Create New Spool used it too.
+@MainActor
+@Suite("Filament row follows its Tag / backend switch")
+struct FilamentRowSourceTests {
+    private let filament = makeFilament(id: 35, name: "Banana Yellow Pastel", material: "PETG",
+                                        vendor: Vendor(id: 1, name: "AzureFilm"), colorHex: "FFFFBA")
+    private let tag = makeTag(material: "PLA", brand: "ELEGOO", name: nil, colorHex: "FFFFFF")
+
+    private func request(
+        tag: FilamentTagData?, showsTag: Bool, adopted: Filament? = nil, others: [Filament] = []
+    ) -> ScanResultHubView.FilamentFormRequest {
+        ScanResultHubView.filamentRowRequest(
+            spoolFilament: filament, tagData: tag, showsTagPayload: showsTag, adopted: adopted,
+            filaments: [filament] + others, format: .elegoo
+        )
+    }
+
+    @Test("Backend side opens the spool's filament")
+    func backendSide() {
+        #expect(request(tag: tag, showsTag: false) == .editExisting(filament))
+    }
+
+    @Test("Tag side offers to create the tag's filament when the backend has none")
+    func tagSideCreates() {
+        #expect(request(tag: tag, showsTag: true) == .createFromTagData(tag))
+    }
+
+    @Test("Tag side opens the backend's own copy of the tag's filament")
+    func tagSideOpensExisting() {
+        let elegoo = makeFilament(id: 50, name: "PLA White", vendor: Vendor(id: 2, name: "Elegoo"), colorHex: "FFFFFF")
+        #expect(request(tag: tag, showsTag: true, others: [elegoo]) == .editExisting(elegoo))
+    }
+
+    @Test("Tag side opens the filament just saved from this scan, even with changed values")
+    func tagSideOpensAdopted() {
+        let saved = makeFilament(id: 51, vendor: Vendor(id: 2, name: "Elegoo"), colorHex: "FAFAFA")
+        #expect(request(tag: tag, showsTag: true, adopted: saved) == .editExisting(saved))
+    }
+
+    @Test("A tag that agrees with the spool's filament opens that filament on both sides")
+    func agreeingTag() {
+        let same = makeTag(material: "PETG", brand: "AzureFilm", name: nil, colorHex: "FFFFBA")
+        #expect(request(tag: same, showsTag: true) == .editExisting(filament))
     }
 }

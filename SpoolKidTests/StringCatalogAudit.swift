@@ -41,57 +41,108 @@ nonisolated enum StringCatalogAudit {
                 result.append(Finding(key: key, language: "*", problem: .stale))
                 continue
             }
-            let locs = entry["localizations"] as? [String: Any] ?? [:]
-            // Without an explicit source localization the key is the English text.
-            let sourceLoc = locs[source] as? [String: Any] ?? ["stringUnit": ["value": key]]
-            let sourceIsPlural = pluralForms(sourceLoc) != nil
-            let sourceSubstitutions = substitutions(sourceLoc)
+            let all = entry["localizations"] as? [String: Any] ?? [:]
+            // Text that differs per device is audited once per device.
+            let devices = Set(all.values.flatMap { deviceForms($0)?.keys.map { $0 } ?? [] })
+            for device in devices.isEmpty ? [nil] : devices.sorted().map(Optional.some) {
+                let locs = all.mapValues { loc in device.map { self.loc(loc, on: $0) } ?? loc }
+                for finding in findings(key: key, localizations: locs, source: source, languages: languages)
+                where !result.contains(finding) {
+                    result.append(finding)
+                }
+            }
+        }
+        return result
+    }
 
-            for lang in languages {
-                guard let loc = locs[lang] as? [String: Any],
-                      loc["stringUnit"] != nil || loc["variations"] != nil || loc["substitutions"] != nil
-                else {
-                    result.append(Finding(key: key, language: lang, problem: .missing))
+    /// Keys that show an iPad the word iPhone or phone, in any language. The
+    /// text is what the iPad gets, so a translation is caught on its own.
+    static func keysNamingThePhoneOnIPad(catalogJSON: Data) throws -> [String] {
+        guard let root = try JSONSerialization.jsonObject(with: catalogJSON) as? [String: Any] else {
+            throw AuditError.malformed
+        }
+        let phone = #"(?i)iPhone|\b(smart|cell)?phones?\b|telefon|handy\b|cellulare|手机|电话"#
+        let strings = root["strings"] as? [String: Any] ?? [:]
+        return strings.keys.filter { key in
+            var locs = (strings[key] as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
+            if locs["en"] == nil { locs["en"] = ["stringUnit": ["value": key]] }
+            return locs.values.contains { node in
+                allValues(loc(node, on: "ipad")).contains { $0.range(of: phone, options: .regularExpression) != nil }
+            }
+        }.sorted()
+    }
+
+    /// Every string under a localization, whatever it varies by.
+    private static func allValues(_ node: Any) -> [String] {
+        guard let node = node as? [String: Any] else { return [] }
+        return node.flatMap { key, child in
+            key == "value" ? [child as? String].compactMap { $0 } : allValues(child)
+        }
+    }
+
+    private static func deviceForms(_ node: Any?) -> [String: Any]? {
+        ((node as? [String: Any])?["variations"] as? [String: Any])?["device"] as? [String: Any]
+    }
+
+    /// What a localization shows on `device`: its own form, else `other`.
+    private static func loc(_ node: Any, on device: String) -> Any {
+        guard let forms = deviceForms(node) else { return node }
+        return forms[device] ?? forms["other"] ?? [String: Any]()
+    }
+
+    private static func findings(
+        key: String, localizations locs: [String: Any], source: String, languages: [String]
+    ) -> [Finding] {
+        var result: [Finding] = []
+        // Without an explicit source localization the key is the English text.
+        let sourceLoc = locs[source] as? [String: Any] ?? ["stringUnit": ["value": key]]
+        let sourceIsPlural = pluralForms(sourceLoc) != nil
+        let sourceSubstitutions = substitutions(sourceLoc)
+
+        for lang in languages {
+            guard let loc = locs[lang] as? [String: Any],
+                  loc["stringUnit"] != nil || loc["variations"] != nil || loc["substitutions"] != nil
+            else {
+                result.append(Finding(key: key, language: lang, problem: .missing))
+                continue
+            }
+            let required = requiredPluralForms[lang] ?? ["other"]
+            var states: [String] = []
+            var absent = Set<String>()
+
+            if sourceIsPlural {
+                let forms = pluralForms(loc)
+                absent.formUnion(required.subtracting(forms?.keys.map { $0 } ?? []))
+                for form in (forms ?? [:]).keys.sorted() where required.contains(form) {
+                    states.append(contentsOf: unitState(forms?[form]).map { [$0] } ?? [])
+                }
+            } else {
+                if pluralForms(loc) != nil {
+                    result.append(Finding(key: key, language: lang, problem: .pluralMismatch))
                     continue
                 }
-                let required = requiredPluralForms[lang] ?? ["other"]
-                var states: [String] = []
-                var absent = Set<String>()
+                states.append(contentsOf: unitState(loc).map { [$0] } ?? [])
+            }
 
-                if sourceIsPlural {
-                    let forms = pluralForms(loc)
-                    absent.formUnion(required.subtracting(forms?.keys.map { $0 } ?? []))
-                    for form in (forms ?? [:]).keys.sorted() where required.contains(form) {
-                        states.append(contentsOf: unitState(forms?[form]).map { [$0] } ?? [])
-                    }
-                } else {
-                    if pluralForms(loc) != nil {
-                        result.append(Finding(key: key, language: lang, problem: .pluralMismatch))
-                        continue
-                    }
-                    states.append(contentsOf: unitState(loc).map { [$0] } ?? [])
+            let targetSubstitutions = substitutions(loc)
+            for name in sourceSubstitutions.keys.sorted() {
+                let forms = pluralForms(targetSubstitutions[name])
+                absent.formUnion(required.subtracting(forms?.keys.map { $0 } ?? []))
+                for form in (forms ?? [:]).keys.sorted() where required.contains(form) {
+                    states.append(contentsOf: unitState(forms?[form]).map { [$0] } ?? [])
                 }
+            }
 
-                let targetSubstitutions = substitutions(loc)
-                for name in sourceSubstitutions.keys.sorted() {
-                    let forms = pluralForms(targetSubstitutions[name])
-                    absent.formUnion(required.subtracting(forms?.keys.map { $0 } ?? []))
-                    for form in (forms ?? [:]).keys.sorted() where required.contains(form) {
-                        states.append(contentsOf: unitState(forms?[form]).map { [$0] } ?? [])
-                    }
-                }
-
-                if placeholdersDiffer(source: sourceLoc, target: loc) {
-                    result.append(Finding(key: key, language: lang, problem: .placeholderMismatch))
-                }
-                if !absent.isEmpty {
-                    result.append(Finding(key: key, language: lang, problem: .missingPluralForms(absent.sorted())))
-                }
-                if states.contains("empty") {
-                    result.append(Finding(key: key, language: lang, problem: .missing))
-                } else if let state = states.first(where: { $0 != "translated" }) {
-                    result.append(Finding(key: key, language: lang, problem: .notReviewed(state: state)))
-                }
+            if placeholdersDiffer(source: sourceLoc, target: loc) {
+                result.append(Finding(key: key, language: lang, problem: .placeholderMismatch))
+            }
+            if !absent.isEmpty {
+                result.append(Finding(key: key, language: lang, problem: .missingPluralForms(absent.sorted())))
+            }
+            if states.contains("empty") {
+                result.append(Finding(key: key, language: lang, problem: .missing))
+            } else if let state = states.first(where: { $0 != "translated" }) {
+                result.append(Finding(key: key, language: lang, problem: .notReviewed(state: state)))
             }
         }
         return result

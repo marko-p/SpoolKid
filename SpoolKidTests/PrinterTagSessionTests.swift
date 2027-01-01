@@ -461,11 +461,13 @@ private func install(_ records: [NDEFRecordSnapshot], on gateway: FakeGateway) {
     @Test func aToolheadOperationLeavesFlowEventsWithThePluginsCodeAndNoTagContent() async {
         let gateway = FakeGateway.ntag215()
         gateway.writeFailure = .writeFailed(pagesWritten: 3)
+        // The log is app-wide, so a repeated run finds the earlier runs' events.
+        let earlier = Set(WorkflowTraceStore.shared.exportEvents().map(\.id))
         _ = await PrinterTagSession(gateway: gateway, toolhead: 7)
             .perform(.filament(sample, .openSpool, cardUID: nil), blockedUIDs: [])
 
         let events = WorkflowTraceStore.shared.exportEvents()
-            .filter { $0.path == "printer-nfc" && $0.details["toolhead"] == "7" }
+            .filter { $0.path == "printer-nfc" && $0.details["toolhead"] == "7" && !earlier.contains($0.id) }
         #expect(events.map(\.step) == ["write-openspool.start", "write.error", "write-openspool.end"])
         #expect(events[1].details["code"] == "write_failed")
         #expect(events[1].details["pagesWritten"] == "3")

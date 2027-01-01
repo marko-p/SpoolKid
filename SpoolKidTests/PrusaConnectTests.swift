@@ -466,7 +466,7 @@ struct PrinterRegistryPrusaTests {
         let json = #"[{"id":"3B0C3B54-5A47-4E35-B6B3-3C6E1C0F0F0F","name":"U1","address":"http://u1","model":"snapmakerU1","aceFirstSide":"left","aceFillOrder":"acrossFirst"}]"#
         let printers = try JSONDecoder().decode([SavedPrinter].self, from: Data(json.utf8))
         #expect(printers.first?.prusaConnect == nil)
-        #expect(printers.first?.isU1 == true)
+        #expect(printers.first?.usesMoonraker == true)
     }
 }
 

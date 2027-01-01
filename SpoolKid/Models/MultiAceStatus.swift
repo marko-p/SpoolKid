@@ -38,6 +38,13 @@ nonisolated struct MultiAceState: Equatable, Sendable {
     let binding: [String: String]
     /// The API version when it isn't 1 (0 when the field is absent). No units are shown for it.
     let unsupportedVersion: Int?
+
+    /// Whether an ACE feeds this head. A manual or feeder head, or any head in
+    /// normal mode (stock feeders), is not fed by one.
+    func feeds(_ toolhead: Int) -> Bool {
+        if headSource[toolhead] != nil { return true }
+        return mode != "normal" && !headManual.contains(toolhead) && !headFeeder.contains(toolhead)
+    }
 }
 
 /// A spool multiACE knows about. `id` is multiACE's own id.
@@ -45,6 +52,8 @@ nonisolated struct MultiAceSpool: Equatable, Sendable {
     let id: String
     /// The Spoolman id the spool is linked to, parsed from multiACE's string; nil when absent.
     let spoolmanID: Int?
+    /// Six hex digits, as multiACE stores them; nil when absent.
+    var colorHex: String? = nil
 }
 
 /// The multiACE-only parts of one unit.
@@ -212,7 +221,7 @@ nonisolated enum MultiAceStatus {
             let entry = value as? [String: Any] ?? [:]
             let spoolmanID = (entry["spoolman_id"] as? String)
                 .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-            spools[id] = MultiAceSpool(id: id, spoolmanID: spoolmanID)
+            spools[id] = MultiAceSpool(id: id, spoolmanID: spoolmanID, colorHex: nonEmpty(entry["color"] as? String))
         }
         return spools
     }

@@ -32,7 +32,7 @@ struct AceUnitStrip: View {
     let isOnline: Bool
     let side: AceSide
     let spool: (AceBay) -> Spool?
-    let headPhase: (AceBay) -> FeedPhase?
+    let position: (AceBay) -> FilamentPosition?
     let isStopping: Bool
     let openDryer: () -> Void
     let openBay: (AceBay) -> Void
@@ -118,7 +118,7 @@ struct AceUnitStrip: View {
     }
 
     private func bayRow(_ bay: AceBay) -> some View {
-        let state = AceText.bayState(bay, headPhase: headPhase(bay))
+        let state = AceText.bayState(bay, position: position(bay), short: true)
         let needsAttention = bay.isBlocked || bay.error != nil
         let row = Button { openBay(bay) } label: {
             HStack(spacing: 6) {
@@ -170,11 +170,11 @@ private struct AceStripPreview: View {
     var body: some View {
         ScrollView {
             HStack(alignment: .top, spacing: 8) {
-                AceUnitStrip(unit: AcePreviewData.unit("a", dryer: AcePreviewData.dryer(.drying, target: 45, left: 74)), title: "ACE 2 Pro A", isOnline: true, side: .left, spool: { _ in nil }, headPhase: { _ in nil }, isStopping: false, openDryer: {}, openBay: { _ in }, stopDrying: {})
+                AceUnitStrip(unit: AcePreviewData.unit("a", dryer: AcePreviewData.dryer(.drying, target: 45, left: 74)), title: "ACE 2 Pro A", isOnline: true, side: .left, spool: { _ in nil }, position: { _ in nil }, isStopping: false, openDryer: {}, openBay: { _ in }, stopDrying: {})
                     .frame(width: width)
-                AceUnitStrip(unit: AcePreviewData.unit("b", dryer: AcePreviewData.dryer(.fault)), title: "ACE 2 Pro B", isOnline: true, side: .right, spool: { _ in nil }, headPhase: { _ in nil }, isStopping: false, openDryer: {}, openBay: { _ in }, stopDrying: {})
+                AceUnitStrip(unit: AcePreviewData.unit("b", dryer: AcePreviewData.dryer(.fault)), title: "ACE 2 Pro B", isOnline: true, side: .right, spool: { _ in nil }, position: { _ in nil }, isStopping: false, openDryer: {}, openBay: { _ in }, stopDrying: {})
                     .frame(width: width)
-                AceUnitStrip(unit: AcePreviewData.unit("c", linked: false), title: "ACE 2 Pro C", isOnline: true, side: .left, spool: { _ in nil }, headPhase: { _ in nil }, isStopping: false, openDryer: {}, openBay: { _ in }, stopDrying: {})
+                AceUnitStrip(unit: AcePreviewData.unit("c", linked: false), title: "ACE 2 Pro C", isOnline: true, side: .left, spool: { _ in nil }, position: { _ in nil }, isStopping: false, openDryer: {}, openBay: { _ in }, stopDrying: {})
                     .frame(width: width)
             }
             .padding()

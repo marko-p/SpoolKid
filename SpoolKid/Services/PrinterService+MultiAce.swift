@@ -26,9 +26,7 @@ extension PrinterService {
     /// normal mode (stock feeders), keeps the non-ACE path; so does a printer
     /// without multiACE.
     func multiAceFeeds(_ toolhead: Int) -> Bool {
-        guard let multi = ace.multiAce else { return false }
-        if multi.headSource[toolhead] != nil { return true }
-        return multi.mode != "normal" && !multi.headManual.contains(toolhead) && !multi.headFeeder.contains(toolhead)
+        ace.multiAce?.feeds(toolhead) == true
     }
 
     /// `bay`: the bay the user loads from, which names its unit and slot; else

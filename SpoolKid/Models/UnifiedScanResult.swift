@@ -42,13 +42,7 @@ extension UnifiedScanResult {
 
 /// Whether the scanned tag is linked to a spool — ONE answer for every hub
 /// control that asks, so Link Tag and Unlink are never offered together.
-///
-/// Audit H8 (2026-09-27): the Unlink offer counted on-device ledger rows while
-/// the Link branch counted only mapped UIDs, and the embedded-spool-ID lookup
-/// (`ScanResolutionService.mappedSpool`) writes a ledger row for the tag it
-/// resolves. The first scan of such a tag offered "Link This Tag to a Spool"
-/// and "Unlink from …" side by side, and Unlink would only have deleted the
-/// row that lookup had just written.
+/// Only the backend's own links count; an on-device ledger row is not one.
 nonisolated enum HubLinkState: Equatable, Sendable {
     case notLinked
     /// `spoolID` holds the UID in its mapped UIDs (Spoolman Tags, `card_uids`,
@@ -57,11 +51,6 @@ nonisolated enum HubLinkState: Equatable, Sendable {
     /// would still resolve the tag to the spool after the writable ones are
     /// removed (final review FR-3).
     case mapped(spoolID: Int, releasable: Bool)
-    /// Only SpoolKid's on-device ledger knows the tag, and this scan resolved
-    /// through that row. It identifies the spool but is NOT a link: nothing on
-    /// the backend holds the tag, so Link Tag is offered and Unlink is not
-    /// (issue #24 — the hub used to show this as linked).
-    case ledger(spoolID: Int)
 
     /// True only when the backend holds the tag.
     var isLinked: Bool {
@@ -77,22 +66,16 @@ nonisolated enum HubLinkState: Equatable, Sendable {
         switch self {
         case .mapped(let spoolID, true):
             return spoolID
-        case .mapped(_, false), .ledger, .notLinked:
+        case .mapped(_, false), .notLinked:
             return nil
         }
     }
 
-    /// `resolvedViaLedger` is true only when the hub's answer came from the
-    /// ledger tier (`HubResolutionSource.onDeviceLedger`). `card_uids` wins over
-    /// other mapped fields and over the ledger, matching the resolution cascade
-    /// (a native tag first);
-    /// the ledger is followed only to an active spool, like the resolution
-    /// fallback it parallels. A `card_uids` holder that ALSO holds the UID
+    /// `card_uids` wins over other mapped fields, matching the resolution
+    /// cascade (a native tag first). A `card_uids` holder that ALSO holds the UID
     /// undetachably stays the owner but is not releasable — offering Unlink or
     /// Transfer there would report a release that did not happen.
-    static func resolve(
-        uid: String?, resolvedViaLedger: Bool, spools: [Spool], ledger: [String: Int]
-    ) -> HubLinkState {
+    static func resolve(uid: String?, spools: [Spool]) -> HubLinkState {
         guard let uid else { return .notLinked }
         let normalized = SpoolMappingService.normalizeUID(uid)
         guard !normalized.isEmpty else { return .notLinked }
@@ -110,10 +93,6 @@ nonisolated enum HubLinkState: Equatable, Sendable {
         }) {
             return .mapped(spoolID: spool.id, releasable: false)
         }
-        guard resolvedViaLedger,
-              let spoolID = ledger[normalized],
-              spools.contains(where: { $0.id == spoolID && $0.archived != true })
-        else { return .notLinked }
-        return .ledger(spoolID: spoolID)
+        return .notLinked
     }
 }

@@ -7,7 +7,10 @@
 //
 
 import Testing
+import Combine
 import Foundation
+import Observation
+import os
 @testable import SpoolKid
 
 private func config(types: [String] = ["NONE", "NONE", "NONE", "PETG"], spoolIDs: [Int] = [0, 0, 0, 4], official: [Bool] = [false, false, false, true]) -> [String: Any] {
@@ -255,10 +258,12 @@ struct ToolheadMismatchTests {
     /// The U1 can't write tags (paxx12-24 has read, clear and query only), so
     /// the iPhone does, and only a tag it can write: the U1 reports "NTAG".
     @Test func onlyAnNTAGIsWrittenWithTheIPhone() {
-        #expect(ToolheadMismatch.phoneWritesTag(tagType: "NTAG"))
-        #expect(ToolheadMismatch.phoneWritesTag(tagType: "ntag"))
+        #expect(ToolheadMismatch.phoneWritesTag(tagType: "NTAG", deviceReadsNFC: true))
+        #expect(ToolheadMismatch.phoneWritesTag(tagType: "ntag", deviceReadsNFC: true))
+        // An iPad has no NFC to write it with.
+        #expect(!ToolheadMismatch.phoneWritesTag(tagType: "NTAG", deviceReadsNFC: false))
         for other in [nil, "", "M1", "MIFARE", "Mifare Classic"] as [String?] {
-            #expect(!ToolheadMismatch.phoneWritesTag(tagType: other))
+            #expect(!ToolheadMismatch.phoneWritesTag(tagType: other, deviceReadsNFC: true))
         }
     }
 }
@@ -629,6 +634,40 @@ struct PrinterServiceTests {
         fake.onNotification?("notify_status_update", [["extruder": ["temperature": 180.4]], 1.0])
         #expect(printer.live.extruders[0]?.temperature == 180)
         #expect(printer.live.extruders[0]?.target == 0)
+    }
+
+    /// A print pushes its progress four times a second. Every screen that uses the
+    /// printer observes the service, and a redraw makes an open menu fade out and in.
+    @Test func printProgressReachesLiveWithoutRepublishingTheService() async {
+        let fake = FakeTransport()
+        let printer = await connectedWithLiveObjects(fake)
+        fake.onNotification?("notify_status_update", [["print_stats": ["state": "printing", "print_duration": 10.0]], 1.0])
+        var serviceSends = 0
+        let service = printer.objectWillChange.sink { serviceSends += 1 }
+        let liveRedraws = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking { _ = printer.live } onChange: { liveRedraws.withLock { $0 += 1 } }
+        fake.onNotification?("notify_status_update", [["print_stats": ["print_duration": 11.0], "virtual_sdcard": ["file_position": 900]], 2.0])
+        service.cancel()
+        #expect(printer.live.job?.printSeconds == 11)
+        #expect(printer.live.job?.filePosition == 900)
+        #expect(liveRedraws.withLock { $0 } == 1)
+        #expect(serviceSends == 0)
+    }
+
+    /// A drying ACE reports a new temperature or humidity every few seconds.
+    @Test func aceReadingsReachAceWithoutRepublishingTheService() async throws {
+        let fake = FakeTransport()
+        let printer = await connectedToAce(fake)
+        let before = printer.ace
+        var serviceSends = 0
+        let service = printer.objectWillChange.sink { serviceSends += 1 }
+        let aceRedraws = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking { _ = printer.ace } onChange: { aceRedraws.withLock { $0 += 1 } }
+        fake.onNotification?("notify_status_update", [["ace2k a": ["chamber": 26.1]], 2.0])
+        service.cancel()
+        #expect(printer.ace != before)
+        #expect(aceRedraws.withLock { $0 } == 1)
+        #expect(serviceSends == 0)
     }
 
     @Test func losingTheConnectionClearsLiveData() async {
@@ -1462,25 +1501,43 @@ struct AppTabRestoreTests {
 
     @Test func readerAvailabilityNeedsASavedPrinter() {
         let none = ContentView.readerAvailability(
-            deviceReadsNFC: false, hasPrinter: false, plugin: .ready(version: "1"), isOnline: true)
+            deviceReadsNFC: false, printers: [], plugin: .ready(version: "1"), isOnline: true)
         #expect(!none.printerReadersConfigured)
         #expect(!none.printerReadersUsable)
         let saved = ContentView.readerAvailability(
-            deviceReadsNFC: false, hasPrinter: true, plugin: .ready(version: "1"), isOnline: true)
+            deviceReadsNFC: false, printers: [Self.printer(.snapmakerU1)], plugin: .ready(version: "1"), isOnline: true)
         #expect(saved.printerReadersConfigured)
         #expect(saved.printerReadersUsable)
     }
 
     @Test func aSavedPrinterIsConfiguredButNotUsableUntilReadyAndOnline() {
         let offline = ContentView.readerAvailability(
-            deviceReadsNFC: false, hasPrinter: true, plugin: .ready(version: "1"), isOnline: false)
+            deviceReadsNFC: false, printers: [Self.printer(.snapmakerU1)], plugin: .ready(version: "1"), isOnline: false)
         #expect(offline.printerReadersConfigured && !offline.printerReadersUsable)
         let missing = ContentView.readerAvailability(
-            deviceReadsNFC: false, hasPrinter: true, plugin: .notInstalled, isOnline: true)
+            deviceReadsNFC: false, printers: [Self.printer(.snapmakerU1)], plugin: .notInstalled, isOnline: true)
         #expect(missing.printerReadersConfigured && !missing.printerReadersUsable)
         let launch = ContentView.readerAvailability(
-            deviceReadsNFC: false, hasPrinter: true, plugin: nil, isOnline: false)
+            deviceReadsNFC: false, printers: [Self.printer(.snapmakerU1)], plugin: nil, isOnline: false)
         #expect(launch.printerReadersConfigured && !launch.printerReadersUsable)
+    }
+
+    /// Bambu and Prusa printers have no reader the app can use, so on a device
+    /// without NFC they do not bring the Tags tab back; a U1 beside them does.
+    @Test func onlyAPrinterWithTagReadersShowsTheTagsTab() {
+        func showsTags(_ printers: [SavedPrinter]) -> Bool {
+            ContentView.readerAvailability(
+                deviceReadsNFC: false, printers: printers, plugin: nil, isOnline: false).showsTagsTab
+        }
+        #expect(!showsTags([Self.printer(.bambuLab)]))
+        #expect(!showsTags([Self.printer(.prusa)]))
+        #expect(!showsTags([Self.printer(.bambuLab), Self.printer(.prusa)]))
+        #expect(showsTags([Self.printer(.bambuLab), Self.printer(.snapmakerU1)]))
+    }
+
+    private static func printer(_ model: PrinterModel) -> SavedPrinter {
+        SavedPrinter(id: UUID(), name: "P", address: "http://p.test", model: model,
+                     aceFirstSide: .left, aceFillOrder: .acrossFirst)
     }
 }
 
@@ -1985,5 +2042,173 @@ extension PrinterServiceTests {
         load(fake, 0)
         _ = await batch.value
         #expect(awake == [true, false])
+    }
+}
+
+/// Bespok3d's Spoolman plugin keeps a tool's spool in `gcode_macro Tn` `spool_id`
+/// and rewrites the toolhead itself after a change (read from a U1, 2026-12-23).
+@MainActor
+struct Bespok3dSpoolLinkTests {
+    private static let macros = (0..<4).map { "gcode_macro T\($0)" }
+    private static let server = "http://192.168.20.33:7912"
+
+    private func head(_ alpha: Int = 255, type: String = "PETG", colors: String = "1A2B3C", vendor: String = "Polar", link: Any = "") -> [String: Any] {
+        var task = config(types: [type, "NONE", "NONE", "NONE"], spoolIDs: [0, 0, 0, 0], official: [false, false, false, false])
+        task["filament_vendor"] = [type == "NONE" ? "NONE" : vendor, "NONE", "NONE", "NONE"]
+        task["filament_color_multi"] = (0..<4).map { _ in ["nums": 1, "alpha": alpha, "mode": 0, "colors": [colors]] as [String: Any] }
+        return ["status": ["print_task_config": task, Self.macros[0]: ["spool_id": link]]]
+    }
+
+    private func connected(_ fake: FakeTransport, link: Any = "", macros: Bool = true, spoolman: Bool = true) async -> PrinterService {
+        fake.replies["printer.info"] = ["software_version": "2.2.0.262_20261207151246"]
+        fake.replies["printer.objects.list"] = ["objects": ["print_task_config"] + (macros ? Self.macros : [])]
+        var server: [String: Any] = ["files": [["filename": "bespok3d/moonraker/main.cfg"]]]
+        if spoolman { server["config"] = ["spoolman": ["server": Self.server]] }
+        fake.replies["server.config"] = server
+        var status = head(link: link)["status"] as? [String: Any] ?? [:]
+        for macro in Self.macros.dropFirst() { status[macro] = ["spool_id": ""] }
+        if !macros { Self.macros.forEach { status[$0] = nil } }
+        fake.replies["printer.objects.subscribe"] = ["status": status]
+        let printer = PrinterService(
+            printer: .fixture(address: "http://10.0.0.5"), defaults: UserDefaults(suiteName: UUID().uuidString)!, makeTransport: { _ in fake },
+            fetchText: { _, _ in nil }, readCredentials: { nil }, writeCredentials: { _ in true }, pause: {}
+        )
+        await printer.connect()
+        return printer
+    }
+
+    /// Alpha 6, as a clear filament has.
+    private var assignment: ToolheadAssignment {
+        var result = ToolheadAssignment(spool: spool(vendor: "Polar"), sendsSpoolID: true)
+        result.alpha = 6
+        return result
+    }
+
+    private let link = "SET_GCODE_VARIABLE MACRO=T0 VARIABLE=spool_id VALUE=9"
+    private let unlink = "SET_GCODE_VARIABLE MACRO=T0 VARIABLE=spool_id VALUE=None"
+
+    @Test func bespok3dWithItsSpoolmanPluginAssignsSpools() async {
+        let printer = await connected(FakeTransport(), link: 54)
+        #expect(printer.capabilities?.stack == .bespok3d)
+        #expect(printer.capabilities?.assignsSpoolID == true)
+        #expect(printer.capabilities?.linksSpoolByTool == true)
+        #expect(printer.capabilities?.cannotTrackSpools == false)
+        #expect(printer.toolheads[0].spoolID == 54)
+        #expect(printer.toolheads[0].source == .spoolman)
+        #expect(printer.toolheads[1].spoolID == nil)
+    }
+
+    @Test(arguments: [(false, true), (true, false)])
+    func withoutThePluginNoSpoolIsTracked(macros: Bool, spoolman: Bool) async {
+        let printer = await connected(FakeTransport(), macros: macros, spoolman: spoolman)
+        #expect(printer.capabilities?.assignsSpoolID == false)
+        #expect(printer.capabilities?.cannotTrackSpools == true)
+    }
+
+    @Test func theExtendedFirmwareIsUnchanged() {
+        for hasSpoolman in [true, false] {
+            let capabilities = PrinterCapabilities.of(.extendedFirmware, readerMode: .builtIn, hasSpoolman: hasSpoolman, toolsHoldSpoolID: true)
+            #expect(capabilities.assignsSpoolID == hasSpoolman)
+            #expect(!capabilities.linksSpoolByTool)
+            #expect(!capabilities.cannotTrackSpools)
+        }
+    }
+
+    @Test func aNullLinkIsNoSpool() async {
+        let printer = await connected(FakeTransport(), link: NSNull())
+        #expect(printer.toolheads[0].spoolID == nil)
+        #expect(printer.capabilities?.linksSpoolByTool == true)
+    }
+
+    @Test func assignLinksFirstThenSetsTheFilamentWithoutASpoolParameter() async {
+        let fake = FakeTransport()
+        let printer = await connected(fake)
+        fake.replies["printer.objects.query"] = head(6, link: 9)
+        #expect(await printer.assign(assignment, toolhead: 0, force: false) == .confirmed)
+        #expect(fake.scripts.count == 2)
+        #expect(fake.scripts.first == link)
+        #expect(fake.scripts.last?.contains("ALPHA=6") == true)
+        #expect(fake.scripts.last?.contains("FILAMENT_SPOOL_ID") == false)
+    }
+
+    @Test func whatBespok3dOverwritesIsSentAgain() async {
+        let fake = FakeTransport()
+        let printer = await connected(fake)
+        // Linked, set, still set, then Bespok3d's opaque write.
+        fake.queryReplies = [head(link: 9), head(6, link: 9), head(6, link: 9), head(255, link: 9)]
+        fake.replies["printer.objects.query"] = head(6, link: 9)
+        #expect(await printer.assign(assignment, toolhead: 0, force: false) == .confirmed)
+        #expect(fake.scripts.count == 3)
+        #expect(printer.toolheads[0].alpha == 6)
+    }
+
+    @Test func aWriteThatNeverStaysIsNotConfirmed() async {
+        let fake = FakeTransport()
+        let printer = await connected(fake)
+        fake.replies["printer.objects.query"] = head(255, link: 9)
+        #expect(await printer.assign(assignment, toolhead: 0, force: false) == .notConfirmed)
+    }
+
+    @Test func aLinkThatDoesNotShowStopsTheAssign() async {
+        let fake = FakeTransport()
+        let printer = await connected(fake)
+        fake.replies["printer.objects.query"] = head(6)
+        #expect(await printer.assign(assignment, toolhead: 0, force: false) == .notConfirmed)
+        #expect(fake.scripts == [link])
+    }
+
+    @Test func anUnchangedLinkIsNotSentAgain() async {
+        let fake = FakeTransport()
+        let printer = await connected(fake, link: 9)
+        fake.replies["printer.objects.query"] = head(6, link: 9)
+        #expect(await printer.assign(assignment, toolhead: 0, force: true) == .confirmed)
+        #expect(fake.scripts.count == 1)
+        #expect(fake.scripts.first?.hasPrefix("SET_PRINT_FILAMENT_CONFIG") == true)
+    }
+
+    @Test(arguments: [nil, 0] as [Int?])
+    func anotherFilamentDropsTheOldLink(spoolID: Int?) async {
+        let fake = FakeTransport()
+        let printer = await connected(fake, link: 54)
+        var other = assignment
+        other.spoolID = spoolID
+        fake.replies["printer.objects.query"] = head(6, link: NSNull())
+        #expect(await printer.assign(other, toolhead: 0, force: true) == .confirmed)
+        #expect(fake.scripts.first == unlink)
+        #expect(printer.toolheads[0].spoolID == nil)
+    }
+
+    @Test func clearDropsTheLinkAndOutlastsBespok3dsWrite() async {
+        let fake = FakeTransport()
+        let printer = await connected(fake, link: 54)
+        fake.queryReplies = [head(link: NSNull()), head(type: "NONE", link: NSNull()), head(link: NSNull())]
+        fake.replies["printer.objects.query"] = head(type: "NONE", link: NSNull())
+        #expect(await printer.clear(toolhead: 0) == .confirmed)
+        #expect(fake.scripts == [unlink, "FILAMENT_DT_CLEAR CHANNEL=0", "FILAMENT_DT_CLEAR CHANNEL=0"])
+        #expect(!printer.toolheads[0].hasData)
+    }
+
+    @Test func aClearThatIsRefilledEveryTimeIsNotSuccess() async {
+        let fake = FakeTransport()
+        let printer = await connected(fake, link: 54)
+        let filled = head(link: NSNull()), empty = head(type: "NONE", link: NSNull())
+        fake.queryReplies = [filled, empty, filled, empty, filled, empty, filled]
+        fake.replies["printer.objects.query"] = filled
+        #expect(await printer.clear(toolhead: 0) == .notConfirmed)
+        #expect(fake.scripts.count == 4)
+        #expect(printer.toolheads[0].spoolID == nil)
+    }
+
+    @Test func onlyAnUntrackedSpoolGetsTheNote() {
+        let stock = PrinterCapabilities.of(.stock, readerMode: .unknown, hasSpoolman: false)
+        let linked = PrinterCapabilities.of(.bespok3d, readerMode: .unknown, hasSpoolman: true, toolsHoldSpoolID: true)
+        func note(_ capabilities: PrinterCapabilities, route: PrinterUsageRoute? = nil, bind: MultiAceBindPlan = .none, onDevice: Bool = false) -> String? {
+            ToolheadAssignmentWarning.untrackedNote(capabilities: capabilities, route: route, bind: bind, isOnDeviceStorage: onDevice)
+        }
+        #expect(note(stock) != nil)
+        #expect(note(linked) == nil)
+        #expect(note(stock, route: .filaman) == nil)
+        #expect(note(stock, bind: .bind(target: .bay(ace: 0, slot: 0), existingID: nil, clearFirst: nil)) == nil)
+        #expect(note(stock, onDevice: true) == nil)
     }
 }

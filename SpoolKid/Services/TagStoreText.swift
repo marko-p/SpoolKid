@@ -222,7 +222,7 @@ nonisolated enum TagStoreText {
     }
 
     static func recordCopyIntro(count: Int, displayName: String) -> String {
-        String(localized: "This iPhone remembers which spool each tag you scanned or wrote belongs to. \(count) of those tags aren't linked on \(displayName), so other apps and printers can't find them. This links them to the same spools. A tag that now belongs to something else is listed, not taken.", comment: "Intro of the screen that copies this iPhone's tag record to the server. %lld is how many tags are not linked yet, %@ is the backend's name; the catalog has plural forms.")
+        String(localized: "This device remembers which spool each tag you scanned or wrote belongs to. \(count) of those tags aren't linked on \(displayName), so other apps and printers can't find them. This links them to the same spools. A tag that now belongs to something else is listed, not taken.", comment: "Intro of the screen that copies this iPhone's tag record to the server. %lld is how many tags are not linked yet, %@ is the backend's name; the catalog has plural forms.")
     }
 
     static func recordSpoolGoneLine(uid: String) -> String {

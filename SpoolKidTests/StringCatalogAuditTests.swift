@@ -174,6 +174,61 @@ struct StringCatalogAuditTests {
         #expect(try StringCatalogAudit.findings(catalogJSON: json, languages: ["zh-Hans"]) == [.init(key: "%lld spools", language: "zh-Hans", problem: .placeholderMismatch)])
     }
 
+    private func perDevice(_ forms: [String: String]) -> String {
+        let body = forms.keys.sorted().map { "\"\($0)\":\(unit(forms[$0]!))" }.joined(separator: ",")
+        return "{\"variations\":{\"device\":{\(body)}}}"
+    }
+
+    @Test func auditsEveryDevicesText() throws {
+        let en = perDevice(["ipad": "This iPad has %@", "other": "This iPhone has %@"])
+        let good = catalog("\"This iPhone has %@\":{\"localizations\":{\"en\":\(en),\"de\":\(perDevice(["ipad": "Dieses iPad hat %@", "other": "Dieses iPhone hat %@"]))}}")
+        #expect(try StringCatalogAudit.findings(catalogJSON: good, languages: ["de"]).isEmpty)
+        let bad = catalog("\"This iPhone has %@\":{\"localizations\":{\"en\":\(en),\"de\":\(perDevice(["ipad": "Dieses iPad", "other": "Dieses iPhone hat %@"]))}}")
+        #expect(try StringCatalogAudit.findings(catalogJSON: bad, languages: ["de"]) == [.init(key: "This iPhone has %@", language: "de", problem: .placeholderMismatch)])
+    }
+
+    @Test func findsThePhoneInAnIPadsTranslation() throws {
+        let json = catalog("\"Hold it near\":{\"localizations\":{\"sl\":\(unit("Pridržite ob telefon"))}},\"This iPhone\":{\"localizations\":{\"en\":\(perDevice(["ipad": "This iPad", "other": "This iPhone"]))}}")
+        #expect(try StringCatalogAudit.keysNamingThePhoneOnIPad(catalogJSON: json) == ["Hold it near"])
+    }
+
+    /// No text may call an iPad a phone: give it an iPad form (Vary by Device
+    /// in the String Catalog). (0.40 TestFlight report.)
+    @Test func noTextCallsTheIPadAPhone() throws {
+        // Shown only while the device's own NFC reads or writes; an iPad has none.
+        let needsDeviceNFC = [
+            "Hold a blank tag near your iPhone to copy onto it.",
+            "Hold your iPhone near a location tag",
+            "Hold your iPhone near a spool tag",
+            "Hold your iPhone near a spool's tag to see what it holds and what you can do next.",
+            "Hold your iPhone near the NFC tag to read.",
+            "Hold your iPhone near the NFC tag to write (ACE format).",
+            "Hold your iPhone near the NFC tag to write.",
+            "Hold your iPhone near the same tag to clear it.",
+            "Hold your iPhone near the tag to make it a location tag.",
+            "Hold your iPhone near the tag to make it a slot tag.",
+            "Hold your iPhone near the tag to read all of it.",
+            "That's the tag you scanned. Tap Clone Tag again and hold a blank tag.",
+            "The iPhone can't reach the tag on the printer. Take the spool off first.",
+            "This tag is now set up. Hold it near again to write.",
+            "Update this tag, and your iPhone can open Assign Spools from it even when SpoolKid is closed.",
+            "Write Other Side with iPhone",
+            "Write Tag with iPhone",
+            "iOS stopped the NFC scan. Try again in a moment. If it keeps happening, restart your iPhone.",
+        ]
+        // Means an iPhone on an iPad too: the job needs one.
+        let meansAnIPhone = [
+            "Location tags are written with the iPhone.",
+            "Read by the printer's RFID reader. iPhones can't read this type of tag.",
+            "Slot tags are written with the iPhone.",
+            "This format needs a tag the printer can't write. Use the iPhone.",
+            "This tag's type could not be identified, so SpoolKid won't format it. Use the iPhone.",
+        ]
+        let found = try StringCatalogAudit.keysNamingThePhoneOnIPad(
+            catalogJSON: Data(contentsOf: StringCatalogAudit.repoCatalogURL()))
+        #expect(Set(found) == Set(needsDeviceNFC + meansAnIPhone))
+    }
+
     @Test func shippedCatalogIsComplete() throws {
         let languages = ["de", "sl", "zh-Hans", "it"]
         let localizable = StringCatalogAudit.repoCatalogURL()

@@ -238,6 +238,52 @@ struct LocalRepositoryWritesTests {
         #expect(spool.location == nil)
     }
 
+    // MARK: - Remaining and used weight
+
+    /// Edit Spool's Total Used states only the used weight. What remains
+    /// follows it, as it does on Spoolman; the old figure must not stay.
+    @Test func aUsedWeightSetsWhatRemains() async throws {
+        let repo = try makeRepo()
+        let filament = try #require(await repo.addFilament(draft: FilamentDraft(name: "PLA", weight: .set(1000))))
+        let created = try #require(
+            await repo.addSpool(draft: SpoolDraft(filamentId: filament.id, remainingWeight: .set(850)))
+        )
+        #expect(await repo.updateSpool(id: created.id, draft: SpoolDraft(usedWeight: .set(300))))
+        #expect(repo.spools.first?.remainingWeight == 700)
+    }
+
+    @Test func aNewSpoolWithAUsedWeightKnowsWhatRemains() async throws {
+        let repo = try makeRepo()
+        let filament = try #require(await repo.addFilament(draft: FilamentDraft(name: "PLA", weight: .set(1000))))
+        let spool = try #require(await repo.addSpool(draft: SpoolDraft(
+            filamentId: filament.id, initialWeight: .set(750), usedWeight: .set(300)
+        )))
+        #expect(spool.remainingWeight == 450)
+    }
+
+    /// Weighing states only what remains. An older used weight says nothing
+    /// true after that, and it would win in `SpoolUsage`.
+    @Test func aRemainingWeightReplacesAnOlderUsedWeight() async throws {
+        let repo = try makeRepo()
+        let filament = try #require(await repo.addFilament(draft: FilamentDraft(name: "PLA", weight: .set(1000))))
+        let created = try #require(
+            await repo.addSpool(draft: SpoolDraft(filamentId: filament.id, usedWeight: .set(300)))
+        )
+        #expect(await repo.updateSpool(id: created.id, draft: SpoolDraft(remainingWeight: .set(500))))
+        let spool = try #require(repo.spools.first)
+        #expect(spool.remainingWeight == 500)
+        #expect(SpoolUsage.effectiveUsedWeight(of: spool) == 500)
+    }
+
+    /// Nothing to work the remaining weight out from: the used weight is kept.
+    @Test func aUsedWeightWithNoInitialWeightIsKeptAlone() async throws {
+        let repo = try makeRepo()
+        let filament = try #require(await repo.addFilament(draft: FilamentDraft(name: "PLA")))
+        let spool = try #require(await repo.addSpool(draft: SpoolDraft(filamentId: filament.id, usedWeight: .set(300))))
+        #expect(spool.usedWeight == 300)
+        #expect(spool.remainingWeight == nil)
+    }
+
     // MARK: - UID mapping & locations
 
     @Test func findSpoolByCardUIDNormalizes() async throws {

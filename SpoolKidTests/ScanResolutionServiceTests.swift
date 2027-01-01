@@ -168,26 +168,6 @@ struct ScanResolutionServiceTests {
         }
     }
 
-    /// A token hit before 2026-10-11 recorded the UID in the ledger, which
-    /// still identifies the spool — the ledger tier, never a link.
-    @Test("A lot_nr token with a ledger row resolves through the ledger")
-    func lotNrTokenWithALedgerRowResolvesThroughTheLedger() async {
-        let spool = makeSpool(id: 7, lotNr: "card_uid:bb")
-        let ledger = makeIsolatedLedger()
-        ledger.record(uid: "bb", spoolId: 7)
-        let service = makeResolutionService(spools: [spool], ledger: ledger)
-        let scan = ScanResult(cardUID: "bb", tagData: makeTag(), format: .openSpool)
-
-        let result = await service.resolve(scan, effectiveTagData: nil)
-
-        guard case .cardUIDSpool(let s, let source) = result else {
-            Issue.record("Expected .cardUIDSpool via the ledger, got \(result)")
-            return
-        }
-        #expect(s.id == 7)
-        #expect(source == .onDeviceLedger)
-    }
-
     @Test("Heuristic match returns matchResults when no embedded id or UID match")
     func heuristicMatchReturnsMatchResults() async {
         let spool = makeSpool(id: 5, material: "PLA", vendorName: "Elegoo", name: "PLA Basic", colorHex: "FF0000")
@@ -293,59 +273,26 @@ struct ScanResolutionServiceTests {
         }
     }
 
-    // MARK: - Ledger fallback tests (G15)
+    // MARK: - The on-device record never names a spool
 
-    @Test("Ledger resolves when card_uids misses")
-    func ledgerResolvesWhenCardUIDsMisses() async {
-        let spool = makeSpool(id: 55)  // no card_uids entry
+    /// The owner's ELEGOO spool: this iPhone remembered both of its tags from
+    /// an earlier database, whose spool numbers other spools have now.
+    @Test("A tag only the on-device record knows resolves by its content, not to the recorded spool")
+    func aRecordOnlyTagResolvesByItsContent() async {
+        let recorded = makeSpool(id: 39, material: "PETG", vendorName: "AzureFilm", name: "Banana Yellow Pastel", colorHex: "FFFFBA")
         let ledger = makeIsolatedLedger()
-        ledger.record(uid: "ee", spoolId: 55)
-        let service = makeResolutionService(spools: [spool], ledger: ledger)
-        let tag = makeTag()
-        let scan = ScanResult(cardUID: "ee", tagData: tag, format: .openSpool)
+        ledger.record(uid: "53440308300004", spoolId: 39)
+        let service = makeResolutionService(spools: [recorded], ledger: ledger)
+        let tag = makeTag(material: "PLA", brand: "ELEGOO", name: nil, colorHex: "FFFFFF")
+        let scan = ScanResult(cardUID: "53440308300004", tagData: tag, format: .elegoo)
 
         let result = await service.resolve(scan, effectiveTagData: nil)
 
-        if case .cardUIDSpool(let s, _) = result {
-            #expect(s.id == 55)
-        } else {
-            Issue.record("Expected .cardUIDSpool(55) via ledger fallback, got \(result)")
+        switch result {
+        case .matchResults, .noMatch: break
+        default: Issue.record("An unlinked tag must not resolve to a spool, got \(result)")
         }
-    }
-
-    @Test("card_uids wins over ledger")
-    func cardUIDsWinsOverLedger() async {
-        let spoolA = makeSpool(id: 10, cardUIDs: ["ff"])  // card_uids has "ff"
-        let spoolB = makeSpool(id: 20)
-        let ledger = makeIsolatedLedger()
-        ledger.record(uid: "ff", spoolId: 20)  // ledger points to B
-        let service = makeResolutionService(spools: [spoolA, spoolB], ledger: ledger)
-        let tag = makeTag()
-        let scan = ScanResult(cardUID: "ff", tagData: tag, format: .openSpool)
-
-        let result = await service.resolve(scan, effectiveTagData: nil)
-
-        if case .cardUIDSpool(let s, _) = result {
-            #expect(s.id == 10, "card_uids (spool A) must win over ledger (spool B)")
-        } else {
-            Issue.record("Expected .cardUIDSpool(10), got \(result)")
-        }
-    }
-
-    @Test("Ledger skips archived owner")
-    func ledgerSkipsArchivedOwner() async {
-        let archived = makeSpool(id: 77, archived: true)
-        let ledger = makeIsolatedLedger()
-        ledger.record(uid: "gg", spoolId: 77)
-        let service = makeResolutionService(spools: [archived], ledger: ledger)
-        let tag = makeTag()
-        let scan = ScanResult(cardUID: "gg", tagData: tag, format: .openSpool)
-
-        let result = await service.resolve(scan, effectiveTagData: nil)
-
-        if case .cardUIDSpool = result {
-            Issue.record("Archived ledger owner must not resolve as cardUIDSpool, got \(result)")
-        }
+        #expect(await service.resolveMappedSpool(scan) == nil)
     }
 
     @Test("Scan records ledger on card_uids hit")

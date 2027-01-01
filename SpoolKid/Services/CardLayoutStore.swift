@@ -88,6 +88,21 @@ nonisolated enum PrusaPrinterCardKind: String, CustomizableCard {
     var defaultVisible: Bool { true }
 }
 
+/// A Klipper printer's Printer tab cards: its info card, camera and multi-material units. The heads are always shown.
+nonisolated enum KlipperPrinterCardKind: String, CustomizableCard {
+    case status, camera, units
+    var id: String { rawValue }
+    static let storageKey = AppConfig.klipperPrinterHiddenCardsKey
+    var title: String {
+        switch self {
+        case .status: String(localized: "Printer status", comment: "Name of a Printer tab card, in its Customize list: the card with the printer's name, state and print progress.")
+        case .camera: String(localized: "Camera", comment: "Name of a Printer tab card, in its Customize list and as the card title: the printer's camera and screen pictures.")
+        case .units: String(localized: "Multi-material units", comment: "Name of a Klipper printer's Printer tab cards, in its Customize list: the units run by Happy Hare, such as an ERCF, each with its gates.")
+        }
+    }
+    var defaultVisible: Bool { true }
+}
+
 /// Card visibility for one screen, keyed by `Kind.storageKey`.
 nonisolated struct CardLayoutStore<Kind: CustomizableCard> {
     private let userDefaults: UserDefaults
@@ -111,3 +126,4 @@ typealias DashboardLayoutStore = CardLayoutStore<DashboardCardKind>
 typealias PrinterLayoutStore = CardLayoutStore<PrinterCardKind>
 typealias BambuPrinterLayoutStore = CardLayoutStore<BambuPrinterCardKind>
 typealias PrusaPrinterLayoutStore = CardLayoutStore<PrusaPrinterCardKind>
+typealias KlipperPrinterLayoutStore = CardLayoutStore<KlipperPrinterCardKind>

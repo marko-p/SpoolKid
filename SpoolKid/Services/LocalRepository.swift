@@ -431,8 +431,25 @@ final class LocalRepository: ObservableObject, SpoolDataRepository {
             filament: filament
         )
         context.insert(spool)
+        settleWeights(of: spool, after: draft)
         guard commit() else { return nil }
         return dto(from: spool)
+    }
+
+    /// A draft states what remains or what was used, never both, and the other
+    /// figure follows, as it does on Spoolman: an older one left beside it would
+    /// be shown, or uploaded by the migration, as if it were current.
+    private func settleWeights(of spool: LocalSpool, after draft: SpoolDraft) {
+        switch (draft.remainingWeight.valueOnCreate, draft.usedWeight.valueOnCreate) {
+        case (.some, nil):
+            // Not stored: `SpoolUsage` works it out from what remains.
+            spool.usedWeight = nil
+        case (nil, let used?):
+            guard let basis = dto(from: spool).flatMap(DashboardStatsService.weightBasis(for:)) else { return }
+            spool.remainingWeight = max(0, basis - used)
+        default:
+            break
+        }
     }
 
     @discardableResult
@@ -463,6 +480,7 @@ final class LocalRepository: ObservableObject, SpoolDataRepository {
         case .set(let v): spool.usedWeight = v
         case .setNil: spool.usedWeight = nil
         }
+        settleWeights(of: spool, after: draft)
         if let v = draft.archived { spool.archived = v }
         // Location is a tri-state patch.
         switch draft.location {

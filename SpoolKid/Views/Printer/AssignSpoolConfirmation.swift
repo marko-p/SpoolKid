@@ -54,7 +54,7 @@ private struct AssignSpoolConfirmation: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: { pending in
                 if let toolhead = toolhead(for: pending), let warning = warning(for: pending, toolhead: toolhead) {
-                    Text([warning.line, multiAceNote(for: pending, toolhead: toolhead)].compactMap { $0 }.joined(separator: "\n"))
+                    Text([warning.line, trackingNote(for: pending, toolhead: toolhead)].compactMap { $0 }.joined(separator: "\n"))
                 }
             }
             .alert(
@@ -76,10 +76,15 @@ private struct AssignSpoolConfirmation: ViewModifier {
         printer.toolheads.first { $0.index == pending.toolhead }
     }
 
-    /// Said only when multiACE would have bound the spool to a bay but uses another Spoolman.
-    private func multiAceNote(for pending: PendingAssignment, toolhead: ToolheadState) -> String? {
+    /// multiACE would have bound the spool to a bay but uses another Spoolman, or nothing tracks the spool.
+    private func trackingNote(for pending: PendingAssignment, toolhead: ToolheadState) -> String? {
         let plan = MultiAceBind.plan(ace: printer.ace, toolhead: toolhead.index, spoolID: pending.spool.id, connectionTarget: store.connectionTarget)
-        guard plan == .otherSpoolman else { return nil }
+        guard plan == .otherSpoolman else {
+            return ToolheadAssignmentWarning.untrackedNote(
+                capabilities: printer.capabilities, route: printer.usageRoute(connectionTarget: store.connectionTarget),
+                bind: plan, isOnDeviceStorage: store.capabilities.isOnDeviceStorage
+            )
+        }
         return String(localized: "multiACE uses a different Spoolman, so the bay won't be bound.", comment: "Assign Spool popup, second line: the printer's multiACE is linked to a different Spoolman than the app's, so Assign sets the toolhead but won't bind the spool to the ACE bay.")
     }
 

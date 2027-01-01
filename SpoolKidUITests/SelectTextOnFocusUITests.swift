@@ -33,7 +33,9 @@ final class SelectTextOnFocusUITests: XCTestCase {
             "-disableVocabularyRefresh", "YES", "-disableMessages", "YES", "-has_completed_welcome", "YES",
             "-changelog_auto_show", "NO",
             "-support_opted_out", "YES",
-            "-select_text_on_focus", selectTextOnFocus ? "YES" : "NO"
+            "-select_text_on_focus", selectTextOnFocus ? "YES" : "NO",
+            // The app reopens on the last tab used; 0 is Tags.
+            "-last_selected_tab", "0"
         ]
         app.pinEnglish()
         app.launch()

@@ -163,13 +163,6 @@ struct AceTextTests {
         #expect(AceText.bayState(bay(motion: .following), locale: en) == "Ready")
     }
 
-    @Test func aBayShowsItsToolheadLoadingOrUnloading() {
-        #expect(AceText.bayState(bay(motion: .following), headPhase: .loading, locale: en) == "Loading")
-        #expect(AceText.bayState(bay(motion: .idle), headPhase: .unloading, locale: en) == "Unloading")
-        #expect(AceText.bayState(bay(motion: .following), headPhase: .loaded, locale: en) == "Ready")
-        #expect(AceText.bayState(bay(hasFilament: false), headPhase: .loading, locale: en) == "Empty")
-    }
-
     @Test func bayErrorIsShownAsItsText() {
         #expect(AceText.bayState(bay(motion: .other("stalled"), error: "Jam at feeder"), locale: en) == "Jam at feeder")
     }

@@ -15,6 +15,7 @@
 
 import Combine
 import Foundation
+import Observation
 import UIKit
 import os.log
 
@@ -59,6 +60,18 @@ enum PrinterActionOutcome: Equatable {
     }
 }
 
+/// The numbers a printer pushes all the time: print progress and temperatures
+/// four times a second, a drying ACE's climate every few seconds. Observed
+/// apart from `PrinterService`: every screen that uses the printer observes
+/// the service, and a redraw makes an open menu fade out and in. SwiftUI
+/// tracks who reads these, so only a view showing them redraws.
+@MainActor
+@Observable
+final class PrinterTelemetry {
+    fileprivate(set) var status = PrinterLiveStatus()
+    fileprivate(set) var ace = AceStatus(units: [])
+}
+
 @MainActor
 final class PrinterService: ObservableObject {
     @Published private(set) var connection: PrinterConnection = .notConfigured
@@ -76,13 +89,23 @@ final class PrinterService: ObservableObject {
     @Published private(set) var filamanServer: String?
     /// The SpoolKid RFID Writer plugin, as the printer reports it.
     @Published private(set) var tagPlugin: PrinterTagPlugin = .notInstalled
+    private let telemetry = PrinterTelemetry()
     /// Extruder temperatures, the active toolhead and the running print.
-    @Published private(set) var live = PrinterLiveStatus()
+    /// Redraws only the views that read it (`PrinterTelemetry`).
+    private(set) var live: PrinterLiveStatus {
+        get { telemetry.status }
+        set { telemetry.status = newValue }
+    }
     /// The printing file's slicer estimate and G-code byte range; nil until read.
     @Published private(set) var printFile: PrintFileInfo?
     /// The file whose metadata was asked for in this print, so it is asked once.
     private var metadataAskedFor: String?
-    @Published private(set) var ace = AceStatus(units: [])
+    /// The ACE units with their readings. Redraws only the views that read it
+    /// (`PrinterTelemetry`).
+    private(set) var ace: AceStatus {
+        get { telemetry.ace }
+        set { telemetry.ace = newValue }
+    }
     /// The pictures the camera card offers, read at connect (`PrinterCamera.list`).
     @Published private(set) var cameras: [PrinterCamera] = []
     /// One picture per source, made when first asked for and kept, so a
@@ -136,16 +159,33 @@ final class PrinterService: ObservableObject {
 
     /// True while any operation would be abandoned by a switch.
     var isBusy: Bool {
-        batchRunning || !runningFeed.isEmpty || !ejecting.isEmpty || !dryerBusy.isEmpty || tagCallsInFlight > 0
+        batchRunning || !runningFeed.isEmpty || !ejecting.isEmpty || !dryerBusy.isEmpty || tagCallsInFlight > 0 || klipperWriting
     }
 
     /// The saved printer this service talks to; nil when none is set up. This is the
     /// build-time copy: a rename or an ACE change is not reflected here. Views read
     /// `PrinterRegistry.selected` for the name and the ACE settings.
     let printer: SavedPrinter?
-    var profile: PrinterProfile { printer?.model.profile ?? .snapmakerU1 }
+    /// What the printer is: the saved model until it connects, then what its
+    /// own object list says (`KlipperObjects.model`).
+    private(set) var model: PrinterModel
+    /// Told the model each time a connect finds it; the registry saves a change.
+    var onModelDetected: ((PrinterModel) -> Void)?
+    var profile: PrinterProfile { model.profile }
+    /// Tools, units and gates of a Klipper printer that isn't a U1; empty on one.
+    @Published private(set) var klipper = KlipperState()
+    /// The spool Moonraker books usage to, on a Klipper printer that isn't a U1.
+    @Published private(set) var activeSpoolID: Int?
+    /// An Assign or Clear on a Klipper printer is being sent or read back.
+    @Published var klipperWriting = false
 
-    static var busyMessage: String {
+    /// Read from the object list on a Klipper printer, fixed on a U1.
+    private(set) var extruderCount: Int
+    /// Where the AFC lanes of a Klipper printer belong; read when it connects.
+    private var lanePlaces: [String: AfcLanePlace] = [:]
+    private var chamberSensor: String?
+
+    nonisolated static var busyMessage: String {
         String(localized: "The printer is busy with a print.", comment: "Printer error: a toolhead can't be changed while a print runs.")
     }
 
@@ -216,6 +256,10 @@ final class PrinterService: ObservableObject {
         // Nil printer: no account, so nothing is read and nothing is written.
         let account = printer.map { KeychainStore.printerCredentialsAccount(for: $0.id) }
         self.printer = printer
+        let model = printer?.model ?? .snapmakerU1
+        self.model = model
+        extruderCount = model.profile.toolheadCount
+        chamberSensor = model.profile.chamberSensor
         self.defaults = defaults
         self.makeTransport = makeTransport
         self.fetchText = fetchText
@@ -416,8 +460,13 @@ final class PrinterService: ObservableObject {
             softwareVersion: info?["software_version"] as? String ?? "", objects: objects, configFiles: configFiles
         )
         let sections = config?["config"] as? [String: Any]
-        let spoolman = (sections?["spoolman"] as? [String: Any])?["server"] as? String
+        let spoolman = KlipperObjects.spoolmanServer((sections?["spoolman"] as? [String: Any])?["server"] as? String, base: base)
         let filaman = (sections?["filaman"] as? [String: Any])?["server"] as? String
+
+        let detected = KlipperObjects.model(objects: objects, state: info?["state"] as? String)
+        let model = detected ?? self.model
+        let extruders = model == .klipper ? KlipperObjects.extruderCount(objects) : model.profile.toolheadCount
+        let chamber = model == .klipper ? KlipperObjects.chamberSensor(objects) : model.profile.chamberSensor
 
         var readerMode = PrinterReaderMode.unknown
         if stack == .extendedFirmware, let url = URL(string: "\(base)/server/files/config/extended/extended2.cfg"),
@@ -427,25 +476,49 @@ final class PrinterService: ObservableObject {
 
         let watched = Self.subscribed + (objects.contains(PrinterTagPlugin.objectName) ? [PrinterTagPlugin.objectName] : [])
         var subscription = Dictionary(uniqueKeysWithValues: watched.map { ($0, NSNull() as Any) })
-        let liveObjects = PrinterLiveStatus.liveSubscription(toolheadCount: profile.toolheadCount, chamberSensor: profile.chamberSensor, available: objects)
+        let liveObjects = PrinterLiveStatus.liveSubscription(toolheadCount: extruders, chamberSensor: chamber, available: objects)
         subscription.merge(liveObjects.mapValues { $0 as Any }) { _, new in new }
         for object in AceStatus.subscription(objects: objects) + FeedChannels.objects.filter(objects.contains) {
             subscription[object] = NSNull()
         }
+        if model == .klipper { subscription.merge(KlipperState.subscription(objects: objects)) { _, new in new } }
+        if stack == .bespok3d {
+            for macro in toolMacros where objects.contains(macro) { subscription[macro] = NSNull() }
+        }
+        var places: [String: AfcLanePlace] = [:]
+        if model == .klipper, !AfcLanes.objects(objects).isEmpty {
+            // Once per connection: the whole configuration can be 100 KB.
+            let answer = try? await candidate.call("printer.objects.query", params: ["objects": ["configfile": ["config"]]]).value as? [String: Any]
+            let file = (answer?["status"] as? [String: Any])?["configfile"] as? [String: Any]
+            places = AfcLanes.places(config: file?["config"] as? [String: Any] ?? [:])
+        }
         let reply = try await candidate.call("printer.objects.subscribe", params: ["objects": subscription])
+        // The status first, so a printer that has no `[spoolman]` still connects.
+        let activeSpool = model == .klipper && spoolman != nil
+            ? try? await candidate.call("server.spoolman.get_spool_id", params: [:]).value as? [String: Any] : nil
         guard generation == connectGeneration else { throw Superseded() }
         self.objects = objects
+        self.model = model
+        extruderCount = extruders
+        lanePlaces = places
+        chamberSensor = chamber
         status = [:]
         live = PrinterLiveStatus()
         metadataAskedFor = nil
         printFile = nil
         self.base = base
         watch = printer.map { .load(printerID: $0.id, address: $0.address, defaults: defaults) } ?? ToolheadAssignmentWatch(address: "")
+        klipper = KlipperState()
+        activeSpoolID = activeSpool?["spool_id"] as? Int
         merge((reply.value as? [String: Any])?["status"] as? [String: Any] ?? [:])
 
         candidate.onNotification = { [weak self] method, params in
             if method == "notify_gcode_response", let line = params.first as? String {
                 self?.record(consoleLine: line)
+                return
+            }
+            if method == "notify_active_spool_set", self?.model == .klipper {
+                self?.activeSpoolID = (params.first as? [String: Any])?["spool_id"] as? Int
                 return
             }
             guard method == "notify_status_update", let update = params.first as? [String: Any] else { return }
@@ -467,9 +540,12 @@ final class PrinterService: ObservableObject {
         spoolmanServer = spoolman
         spoolLinkTagStore = PrinterTagStoreMatch.printerStore(stack: stack, spoollink: sections?["spoollink"] as? [String: Any])
         filamanServer = filaman
-        capabilities = .of(stack, readerMode: readerMode, hasSpoolman: spoolman != nil)
-        cameras = PrinterCamera.list(webcams: webcams, stack: stack)
+        // The stacks and what they can do are the U1's.
+        capabilities = model == .klipper ? nil : .of(stack, readerMode: readerMode, hasSpoolman: spoolman != nil,
+                           toolsHoldSpoolID: toolMacros.allSatisfy { status[$0]?["spool_id"] != nil })
+        cameras = PrinterCamera.list(webcams: webcams, stack: stack, hasBuiltIn: model != .klipper)
         connection = .online
+        if let detected { onModelDetected?(detected) }
         if pendingBatchStop {
             pendingBatchStop = await send(PrinterCommands.batchStop) != nil
         }
@@ -489,14 +565,18 @@ final class PrinterService: ObservableObject {
         if current != activity { activity = current }
         let plugin = PrinterTagPlugin.parse(objects: objects, status: status[PrinterTagPlugin.objectName])
         if plugin != tagPlugin { tagPlugin = plugin }
-        let liveNow = PrinterLiveStatus.parse(status: status, toolheadCount: profile.toolheadCount, chamberSensor: profile.chamberSensor)
+        let liveNow = PrinterLiveStatus.parse(status: status, toolheadCount: extruderCount, chamberSensor: chamberSensor)
             .carryingOutcome(from: live)
         if liveNow != live { live = liveNow }
         syncEstimate()
         let aceNow = AceStatus.parse(status: status)
         if aceNow != ace { ace = aceNow }
-        let feedNow = FeedChannels.parse(status: status, toolheadCount: profile.toolheadCount)
+        let feedNow = FeedChannels.resolve(FeedChannels.parse(status: status, toolheadCount: profile.toolheadCount), ace: aceNow)
         if feedNow != feed { feed = feedNow }
+        if model == .klipper {
+            let klipperNow = KlipperState.parse(status: status, objects: objects, lanePlaces: lanePlaces)
+            if klipperNow != klipper { klipper = klipperNow }
+        }
         refreshNotes()
         for (id, waiter) in waiters {
             guard let outcome = waiter.evaluate() else { continue }
@@ -652,11 +732,67 @@ final class PrinterService: ObservableObject {
 
     // MARK: - Writes
 
+    private var toolMacros: [String] { (0..<profile.toolheadCount).map(ToolheadState.toolMacro) }
+
     func assign(_ assignment: ToolheadAssignment, toolhead: Int, force: Bool) async -> ToolheadWriteOutcome {
+        if capabilities?.linksSpoolByTool == true {
+            return await assignLinkingTool(assignment, toolhead: toolhead, force: force)
+        }
         if let refused = await send(PrinterCommands.assign(assignment, toolhead: toolhead, force: force)) { return refused }
         let outcome = await readBack(toolhead) { PrinterCommands.confirms(assignment, state: $0) }
         if outcome == .confirmed { setWatched(assignment, toolhead: toolhead) }
         return outcome
+    }
+
+    /// Bespok3d: the tool's link first, then the filament, which leaves
+    /// `FILAMENT_SPOOL_ID` out because stock firmware has no such parameter.
+    /// An assignment without a spool id removes the link: another spool is in the
+    /// toolhead now, and the old one must not be charged for it.
+    private func assignLinkingTool(_ assignment: ToolheadAssignment, toolhead: Int, force: Bool) async -> ToolheadWriteOutcome {
+        var linked = assignment
+        linked.spoolID = assignment.spoolID ?? 0
+        var filament = assignment
+        filament.spoolID = nil
+        let (outcome, changed) = await linkTool(linked.spoolID.flatMap { $0 > 0 ? $0 : nil }, toolhead: toolhead)
+        guard outcome == .confirmed else { return outcome }
+        let written = await writeUntilKept(
+            PrinterCommands.assign(filament, toolhead: toolhead, force: force), toolhead: toolhead, rewritten: changed
+        ) { PrinterCommands.confirms(linked, state: $0) && $0.alpha == linked.alpha }
+        if written == .confirmed { setWatched(linked, toolhead: toolhead) }
+        return written
+    }
+
+    /// Links the tool to a spool, or removes its link; `changed` is false when it already was so.
+    private func linkTool(_ id: Int?, toolhead: Int) async -> (outcome: ToolheadWriteOutcome, changed: Bool) {
+        guard toolheads.first(where: { $0.index == toolhead })?.spoolID != id else { return (.confirmed, false) }
+        if let refused = await send(PrinterCommands.linkSpool(id, toolhead: toolhead)) { return (refused, false) }
+        return (await readBack(toolhead) { $0.spoolID == id }, true)
+    }
+
+    /// After a link changes, the printer's add-ons (seen with Bespok3d and
+    /// multiACE together, U1, 2026-12-23) fill in the toolhead themselves about
+    /// half a second later, opaque. So a write next to a link change
+    /// (`rewritten`) only counts once it has stayed, and is sent again when it
+    /// was replaced. multiACE keeps refilling a cleared head from its bay.
+    private func writeUntilKept(_ gcode: String, toolhead: Int, rewritten: Bool,
+                                shown: (ToolheadState) -> Bool) async -> ToolheadWriteOutcome {
+        for _ in 0..<(rewritten ? 3 : 1) {
+            if let refused = await send(gcode) { return refused }
+            guard await readBack(toolhead, until: shown) == .confirmed else { continue }
+            guard rewritten else { return .confirmed }
+            if await stays(toolhead, shown: shown) { return .confirmed }
+        }
+        return .notConfirmed
+    }
+
+    /// Whether the toolhead still shows it after about two seconds.
+    private func stays(_ toolhead: Int, shown: (ToolheadState) -> Bool) async -> Bool {
+        for _ in 0..<7 {
+            await pause()
+            await refreshConfig()
+            guard let state = toolheads.first(where: { $0.index == toolhead }), shown(state) else { return false }
+        }
+        return true
     }
 
     /// The tab's Refresh. Asks each toolhead that has a tag to read it again,
@@ -700,6 +836,13 @@ final class PrinterService: ObservableObject {
     }
 
     func clear(toolhead: Int) async -> ToolheadWriteOutcome {
+        if capabilities?.linksSpoolByTool == true {
+            let outcome = await linkTool(nil, toolhead: toolhead).outcome
+            guard outcome == .confirmed else { return outcome }
+            // Forgotten first, as below.
+            setWatched(nil, toolhead: toolhead)
+            return await writeUntilKept(PrinterCommands.clear(toolhead: toolhead), toolhead: toolhead, rewritten: true) { !$0.hasData }
+        }
         if let refused = await send(PrinterCommands.clear(toolhead: toolhead)) { return refused }
         // Forgotten first: this clear is the user's own, not news to report.
         setWatched(nil, toolhead: toolhead)
@@ -945,11 +1088,12 @@ final class PrinterService: ObservableObject {
         phase == .loading || phase == .unloading
     }
 
-    /// The feed phase of the toolhead this bay is in; nil when it feeds none,
-    /// or shares its head with a bay the adapter picks instead.
-    func headPhase(of bay: AceBay) -> FeedPhase? {
-        guard let toolhead = bay.toolhead, ace.bay(feeding: toolhead) == bay else { return nil }
-        return feed[toolhead]?.phase
+    /// Where this bay's filament is; nil when the printer doesn't say.
+    func position(of bay: AceBay) -> FilamentPosition? {
+        FilamentPosition.of(
+            bay, channel: bay.toolhead.flatMap { feed[$0] },
+            isInUse: bay.toolhead.map { ace.bay(feeding: $0) == bay } ?? false
+        )
     }
 
     func eject(_ bay: AceBay, of unit: AceUnit) async -> PrinterActionOutcome {
@@ -1083,6 +1227,24 @@ final class PrinterService: ObservableObject {
         }
     }
 
+    // MARK: - Klipper printers (`PrinterService+Klipper`)
+
+    /// Sets Moonraker's active spool; nil when no spool is in use. Its reply
+    /// names the spool it now tracks, so a change it didn't take shows.
+    func setActiveSpool(_ id: Int?) async throws {
+        guard let transport else { throw MoonrakerError.notConnected }
+        let reply = try await transport.call("server.spoolman.post_spool_id", params: ["spool_id": id ?? NSNull()])
+        activeSpoolID = (reply.value as? [String: Any])?["spool_id"] as? Int
+    }
+
+    /// Reads tools and gates again, a moment later: a command can be answered before its result shows.
+    func rereadKlipper() async {
+        await pause()
+        guard let transport,
+              let reply = try? await transport.call("printer.objects.query", params: ["objects": KlipperState.subscription(objects: objects)]) else { return }
+        merge((reply.value as? [String: Any])?["status"] as? [String: Any] ?? [:])
+    }
+
     // MARK: - Camera
 
     /// `camera`'s picture, the same one each time it is asked for.
@@ -1113,7 +1275,7 @@ final class PrinterService: ObservableObject {
     }
 
     /// `path` on the printer's web server, with the sign-in the socket uses.
-    private func cameraRequest(_ path: String) -> URLRequest? {
+    func cameraRequest(_ path: String) -> URLRequest? {
         guard transport != nil, let base, let url = PrinterCamera.url(path, base: base) else { return nil }
         var request = URLRequest(url: url)
         for (field, value) in credentials?.httpHeaders ?? [:] { request.setValue(value, forHTTPHeaderField: field) }
@@ -1133,7 +1295,10 @@ final class PrinterService: ObservableObject {
 
     private func refreshConfig() async {
         guard let transport else { return }
-        let query = ["print_task_config": NSNull() as Any, "filament_detect": NSNull() as Any]
+        var query = ["print_task_config": NSNull() as Any, "filament_detect": NSNull() as Any]
+        if capabilities?.linksSpoolByTool == true {
+            for macro in toolMacros { query[macro] = NSNull() }
+        }
         guard let reply = try? await transport.call("printer.objects.query", params: ["objects": query]) else { return }
         merge((reply.value as? [String: Any])?["status"] as? [String: Any] ?? [:])
     }

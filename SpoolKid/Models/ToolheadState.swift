@@ -84,7 +84,7 @@ nonisolated struct ToolheadState: Equatable, Identifiable, Sendable {
     /// `filament_exist`: filament is at the toolhead.
     var isLoaded: Bool
     var isOfficial: Bool
-    /// `filament_spool_id`, nil for 0 or a stack without one.
+    /// `filament_spool_id`, or the tool macro's `spool_id` under Bespok3d; nil for 0 or a stack without one.
     var spoolID: Int?
     var tagUID: String?
     var tagType: String?
@@ -136,6 +136,15 @@ nonisolated struct ToolheadState: Equatable, Identifiable, Sendable {
         return SpoolMappingService.normalizeUID(bytes.map { String(format: "%02X", $0 & 0xFF) }.joined())
     }
 
+    /// The tool's macro. Its `spool_id` is read only where the service subscribes to it.
+    static func toolMacro(_ index: Int) -> String { "gcode_macro T\(index)" }
+
+    /// `spool_id` is a number once linked, "" or null without a spool.
+    private static func toolSpoolID(_ macro: [String: Any]?) -> Int? {
+        let value = macro?["spool_id"]
+        return (value as? Int ?? (value as? String).flatMap(Int.init)).flatMap { $0 > 0 ? $0 : nil }
+    }
+
     /// Nil only when the printer sent no `print_task_config` for this index.
     static func parse(index: Int, status: [String: [String: Any]]) -> ToolheadState? {
         guard let config = status["print_task_config"],
@@ -151,7 +160,7 @@ nonisolated struct ToolheadState: Equatable, Identifiable, Sendable {
             hexes = FilamentColors.normalizedHex(rgba).map { [String($0.prefix(6))] } ?? []
         }
         let detected = ((status["filament_detect"]?["info"] as? [Any]) ?? []).dropFirst(index).first as? [String: Any]
-        let spoolID = at("filament_spool_id", Int.self).flatMap { $0 > 0 ? $0 : nil }
+        let spoolID = toolSpoolID(status[toolMacro(index)]) ?? at("filament_spool_id", Int.self).flatMap { $0 > 0 ? $0 : nil }
         return ToolheadState(
             index: index,
             material: material,

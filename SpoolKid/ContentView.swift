@@ -59,8 +59,10 @@ struct ContentView: View {
     @StateObject private var dataStore: SpoolDataStore
     /// Held at the root so a connected scale survives navigation. Connecting
     /// takes seconds; a service owned by a screen would reconnect every time
-    /// that screen appeared, which is unusable on a bench.
-    @StateObject private var bleScale = BLEScaleService()
+    /// that screen appeared, which is unusable on a bench. Owned, not observed
+    /// (`@State`): it publishes with every packet, and each redraw of this view
+    /// makes every open menu in the app fade out and in.
+    @State private var bleScale = BLEScaleService()
     /// The empty-spool library: one per device, not per backend, so it sits
     /// beside the backend services rather than inside `SpoolDataStore`.
     @StateObject private var emptySpools: EmptySpoolLibrary
@@ -89,6 +91,7 @@ struct ContentView: View {
     @AppStorage(AppConfig.spoolmanUrlKey) private var spoolmanUrl: String = ""
     @AppStorage(AppConfig.hasCompletedWelcomeKey) private var hasCompletedWelcome: Bool = false
     @AppStorage(AppConfig.spoolmanConnectionValidKey) private var isConnectionValid: Bool = false
+    @AppStorage(AppConfig.tagFormatChoicePendingKey) private var tagFormatChoicePending: Bool = false
 
     // Incremented each time the welcome guide completes to force
     // SwiftUI to recreate tab views and the tabs' popover tips,
@@ -171,13 +174,13 @@ struct ContentView: View {
         return tab == .printer && !printerConfigured ? .home : tab
     }
 
-    /// The readers on hand: the device's NFC and the saved printer's toolhead
-    /// readers. Without a service (at launch) the printer is not yet usable.
+    /// The readers on hand: the device's NFC and the toolhead readers of the
+    /// saved printers that have them (a U1; not Bambu or Prusa). Without a
+    /// service (at launch) the printer is not yet usable.
     nonisolated static func readerAvailability(
-        deviceReadsNFC: Bool, hasPrinter: Bool, plugin: PrinterTagPlugin?, isOnline: Bool
+        deviceReadsNFC: Bool, printers: [SavedPrinter], plugin: PrinterTagPlugin?, isOnline: Bool
     ) -> ReaderAvailability {
-        let configured = hasPrinter
-            && PrinterProfile.snapmakerU1.hasToolheadTagReaders
+        let configured = printers.contains { $0.model.profile.hasToolheadTagReaders }
         return ReaderAvailability(
             deviceReadsNFC: deviceReadsNFC,
             printerReadersConfigured: configured,
@@ -186,7 +189,7 @@ struct ContentView: View {
 
     private var readers: ReaderAvailability {
         Self.readerAvailability(
-            deviceReadsNFC: DeviceNFC.current, hasPrinter: printers.hasPrinters,
+            deviceReadsNFC: DeviceNFC.current, printers: printers.printers,
             plugin: printers.service.tagPlugin, isOnline: printers.service.connection == .online)
     }
 
@@ -278,12 +281,20 @@ struct ContentView: View {
             && hasCompletedWelcome && !isOfferingMigration && !isShowingWhatsNew
     }
 
+    /// The tag format the welcome guide skipped, asked once a U1 is saved.
+    private var isShowingTagFormatChoice: Bool {
+        tagFormatChoicePending && readers.printerReadersConfigured
+            && launchDecisionsMade && welcomeCoverGone && hasCompletedWelcome
+            && !isOfferingMigration && !isShowingWhatsNew && !isShowingTagIdentityExplanation
+            && !isPresentingSupportSheet && !messageSheetOnScreen
+    }
+
     /// The owner's messages come last of all: never over the welcome cover or
     /// any other launch sheet.
     private var launchMessage: AppMessage? {
         messages.launchSheetMessage(settled: launchDecisionsMade && welcomeCoverGone && hasCompletedWelcome
             && !isOfferingMigration && !isShowingWhatsNew && !isShowingTagIdentityExplanation
-            && !isPresentingSupportSheet && !router.isAssigningSpools)
+            && !isShowingTagFormatChoice && !isPresentingSupportSheet && !router.isAssigningSpools)
     }
 
     /// Assign Spools from a link or a Shortcut waits its turn behind the launch
@@ -303,18 +314,33 @@ struct ContentView: View {
     /// would present on top of it, so they are hidden meanwhile.
     private var isPresentingLaunchSheet: Bool {
         isOfferingMigration || isPresentingSupportSheet || isShowingWhatsNew || isShowingTagIdentityExplanation
-            || messageSheetOnScreen
+            || isShowingTagFormatChoice || messageSheetOnScreen
     }
 
     /// The saved printers; in a debug build `-bambu_fixture` swaps in one canned Bambu printer,
-    /// `-prusa_fixture` one canned Prusa XL.
+    /// `-prusa_fixture` one canned Prusa XL, `-klipper_fixture` a canned Klipper printer.
     private static func makePrinterRegistry() -> PrinterRegistry {
         #if DEBUG
         if let fixture = BambuFixture.registry() { return fixture }
         if let fixture = PrusaFixture.registry() { return fixture }
+        if let fixture = KlipperFixture.registry() { return fixture }
         #endif
-        return PrinterRegistry()
+        return PrinterRegistry(defaults: printerDefaults)
     }
+
+    /// Where the saved printers live; in a debug build `-no_printers` swaps in an empty
+    /// throwaway suite, so a UI test sees no printer whatever the simulator has saved.
+    private static let printerDefaults: UserDefaults = {
+        #if DEBUG
+        let suiteName = "com.markopraprotnik.SpoolKid.noPrinters"
+        if ProcessInfo.processInfo.arguments.contains("-no_printers"),
+           let empty = UserDefaults(suiteName: suiteName) {
+            empty.removePersistentDomain(forName: suiteName)
+            return empty
+        }
+        #endif
+        return .standard
+    }()
 
     init(
         modelContext: ModelContext,
@@ -329,13 +355,13 @@ struct ContentView: View {
         // The first tab is chosen before any view exists, so the old single
         // printer is moved into the list here; the registry's own upgrade then
         // finds nothing left to move.
-        _ = SavedPrinterStore.upgradeLegacy(defaults: .standard, keychain: .live)
-        let hasPrinter = !SavedPrinterStore.load(.standard).isEmpty
+        _ = SavedPrinterStore.upgradeLegacy(defaults: Self.printerDefaults, keychain: .live)
+        let savedPrinters = SavedPrinterStore.load(Self.printerDefaults)
         _selectedTab = State(initialValue: Self.startTab(
             uiStartOnSpoolman: shouldStartOnSpoolman, restored: restoredTab, saved: savedTab,
-            printerConfigured: hasPrinter,
+            printerConfigured: !savedPrinters.isEmpty,
             tagsVisible: Self.readerAvailability(
-                deviceReadsNFC: DeviceNFC.current, hasPrinter: hasPrinter,
+                deviceReadsNFC: DeviceNFC.current, printers: savedPrinters,
                 plugin: nil, isOnline: false).showsTagsTab
         ))
 
@@ -429,6 +455,8 @@ struct ContentView: View {
                             BamBuddyPrinterTabView(service: bambu)
                         } else if let prusa = printers.prusaConnect, printers.selected?.prusaConnect != nil {
                             PrusaPrinterTabView(service: prusa)
+                        } else if printers.selected?.model == .klipper {
+                            KlipperPrinterTabView()
                         } else {
                             PrinterTabView()
                         }
@@ -482,7 +510,10 @@ struct ContentView: View {
         tabs
         // A pending signed-out notice also hides the tips: a popover on the
         // rebuilt tabs would block the alert the Backend form is about to show.
-        .environment(\.hidesFirstRunTips, isPresentingLaunchSheet || spoolManService.signedOutNotice != nil)
+        // So does the welcome guide: a tip opening under its cover leaves the
+        // guide's buttons dead.
+        .environment(\.hidesFirstRunTips, isPresentingLaunchSheet || !hasCompletedWelcome || !welcomeCoverGone
+            || spoolManService.signedOutNotice != nil)
         // An expired OpenID sign-in is repaired in the Spoolman form, wherever
         // the user was: go to the Library and rebuild all three tabs, which
         // tears down the sheets they present and resets their state. (A UIKit
@@ -624,6 +655,12 @@ struct ContentView: View {
                 }
             )
         }
+        .sheet(isPresented: Binding(
+            get: { isShowingTagFormatChoice },
+            set: { if !$0 { tagFormatChoicePending = false } }
+        )) {
+            TagFormatChoiceSheet { tagFormatChoicePending = false }
+        }
         .onOpenURL { url in
             if let route = AppRoute.route(for: url) { router.open(route) }
         }
@@ -735,6 +772,8 @@ struct ContentView: View {
             }
         }
         .onChange(of: hasCompletedWelcome) { _, done in
+            // Restarted from Settings: the cover is back.
+            if !done { welcomeCoverGone = false }
             if done { reconcileSpoolLink() }
         }
         // Provisioning settles after launch: once a server's version is read

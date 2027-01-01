@@ -3,7 +3,7 @@
 //  SpoolKidTests
 //
 //  Spec 4: a filament link is a resolution tier — after spool links (and a
-//  tag's own spool ID in Spool ID mode), before the ledger.
+//  tag's own spool ID in Spool ID mode).
 //
 
 import Foundation
@@ -71,7 +71,7 @@ struct FilamentTagResolutionTests {
         #expect(resolved.id == 9)
     }
 
-    /// The link wins over the ledger, which only remembers.
+    /// The ledger only remembers; it never answers a scan.
     @Test func aFilamentLinkWinsOverTheLedger() async {
         let spool = Spool(id: 9, filament: linkedFilament, statusId: nil, externalId: nil, purchaseDate: nil)
         let writer = MockMigrationWriter(serverFilaments: [linkedFilament], serverSpools: [spool])

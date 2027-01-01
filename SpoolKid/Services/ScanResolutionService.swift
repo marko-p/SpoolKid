@@ -23,13 +23,11 @@ private let logger = Logger(subsystem: "com.spoolkid", category: "ScanResolution
 @MainActor
 class ScanResolutionService {
 
-    /// How a mapping-tier hit was stored. `cardUIDs` is the SpoolLink
-    /// `card_uids` field; `onDeviceLedger` is SpoolKid's own UID→spool record,
-    /// reached only on a `card_uids` miss.
+    /// How a mapping-tier hit was stored. `cardUIDs` is any stored link
+    /// (Spoolman Tags, `card_uids`).
     /// `nonisolated` so the hub's nonisolated caption helpers can compare it.
     nonisolated enum CardUIDResolutionSource: Equatable, Sendable {
         case cardUIDs
-        case onDeviceLedger
         /// Linked during this scan from the spool ID on the tag (Tag Links, spec §3).
         case spoolIDMigration
     }
@@ -44,8 +42,7 @@ class ScanResolutionService {
         case parsedWebData(FilamentTagData)
         /// Tag Links: the tag carries a spool ID whose spool's filament
         /// differs (or the automatic link failed). `otherwise` is what the
-        /// scan resolves to without it — heuristics only; the ledger is not
-        /// asked, because the card is the answer.
+        /// scan resolves to without it — heuristics only.
         indirect case spoolIDMismatch(SpoolIDMismatch, otherwise: Resolution)
         /// Spec 4: the tag is linked to a filament type.
         case filamentTag(Filament)
@@ -246,7 +243,10 @@ class ScanResolutionService {
     /// The stored-identity tiers in the order `identity.effectiveMode` gives
     /// them — spec §3 — and nothing else. Which tiers run, and in what order,
     /// follows `identity`: a spool id written on the tag counts only in Spool
-    /// ID mode, while a link and the on-device ledger resolve in every mode.
+    /// ID mode, while a link resolves in every mode. The on-device ledger is
+    /// never asked: a tag nothing links belongs to no spool (owner,
+    /// 2026-12-31). Its rows outlive the links and even the database they were
+    /// recorded against, so one named whatever spool had since taken the number.
     /// `nil` means no stored mapping claims this tag; it does NOT mean the tag
     /// is unknown, only that answering needs a guess (a heuristic filament
     /// match, a web page).
@@ -262,10 +262,8 @@ class ScanResolutionService {
         }
         if let linked = await linkedSpool(scan) { return linked }
         if let filament = await linkedFilament(scan) { return .filamentTag(filament) }
-        if identity.effectiveMode == .tagLinks, let migrated = await migrateSpoolID(scan, tagData: tagData) {
-            return migrated
-        }
-        return await ledgerSpool(scan)
+        if identity.effectiveMode == .tagLinks { return await migrateSpoolID(scan, tagData: tagData) }
+        return nil
     }
 
     /// Tier: the spool ID written on the tag. Spool ID mode only.
@@ -355,25 +353,6 @@ class ScanResolutionService {
         case .ask(let mismatch):
             return .spoolIDMismatch(mismatch, otherwise: await heuristicResolution(scan, tagData: tagData))
         }
-    }
-
-    /// Tier: the on-device ledger (G15), only on a link miss — a UID the local
-    /// ledger knows resolves to its recorded spool when the links didn't. A
-    /// link always wins (this is only reached on a link miss). Archived owners
-    /// are skipped. Every mode; identifies, never links.
-    private func ledgerSpool(_ scan: ScanResult) async -> Resolution? {
-        guard let uid = scan.cardUID else { return nil }
-        if repository.spools.isEmpty {
-            await repository.fetchSpools()
-        }
-        let norm = SpoolMappingService.normalizeUID(uid)
-        guard let spoolId = ledger.snapshot()[norm],
-              let spool = repository.activeSpools.first(where: { $0.id == spoolId })
-        else { return nil }
-        WorkflowTraceStore.log(path: "hub", step: "resolve.ledger-hit", details: [
-            "uid": norm, "spoolId": String(spool.id)
-        ])
-        return .cardUIDSpool(spool, source: .onDeviceLedger)
     }
 
     /// The spool a stored mapping claims, WITHOUT the web fetch.

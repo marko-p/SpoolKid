@@ -65,16 +65,11 @@ struct ScanResultHubView: View {
         case backendLabelProblem(ScanResolutionService.BackendLabelProblem)
     }
 
-    /// How the hub's current answer was reached. Drives two things: the
-    /// footer's resolution part (`HubActionPlan.footerResolutionPart`) and
-    /// `HubLinkState`'s `resolvedViaLedger` — only `.onDeviceLedger` lets a
-    /// ledger row count as a link, so changing how this is set can bring back
-    /// Link Tag and Unlink offered side by side (audit H8). Every action keeps
-    /// operating on the resolved spool whichever source reached it.
+    /// How the hub's current answer was reached. Drives the footer's
+    /// resolution part (`HubActionPlan.footerResolutionPart`).
     enum HubResolutionSource: Equatable {
         case embeddedSpoolID
         case spoolLinkMapping
-        case onDeviceLedger
         case spoolIDMigration
         /// The record a printed Spoolman/FilaMan label names.
         case backendLabel
@@ -148,8 +143,8 @@ struct ScanResultHubView: View {
     @State private var writeInitialData: FilamentTagData? = nil
     @State private var newSpoolInitialFilamentId: Int? = nil
     /// What the scanned tag says about the spool, for the form: set by the
-    /// routes that build the new spool on the tag's data; nil on a tag that
-    /// a spool or a filament already owns.
+    /// routes that build the new spool on the tag's data; nil where the new
+    /// spool is built on a backend filament the hub shows.
     @State private var newSpoolTagWeights: TagSpoolWeights? = nil
     @State private var didJustMapCurrentTag = false
     @State private var secondTagTargetSpoolId: Int? = nil
@@ -382,7 +377,7 @@ struct ScanResultHubView: View {
         VStack(alignment: .leading, spacing: 4) {
             let parts = [
                 Self.provenanceCaption(format: result.format, hasParsedWebData: parsedTagData != nil, webHost: result.url?.host),
-                HubActionPlan.footerResolutionPart(resolutionSource, backendName: store.capabilities.displayName),
+                HubActionPlan.footerResolutionPart(resolutionSource),
             ].compactMap { $0 }
             if !parts.isEmpty {
                 Text(parts.joined(separator: " · "))
@@ -684,12 +679,7 @@ struct ScanResultHubView: View {
     /// One answer for "is this tag linked?". Link Tag and Unlink both read it,
     /// so they can never be offered together (audit H8).
     private var linkState: HubLinkState {
-        HubLinkState.resolve(
-            uid: result.cardUID,
-            resolvedViaLedger: resolutionSource == .onDeviceLedger,
-            spools: store.spools,
-            ledger: TagAssociationStore.shared.snapshot()
-        )
+        HubLinkState.resolve(uid: result.cardUID, spools: store.spools)
     }
 
     /// The spool Unlink releases — a claim SpoolKid can actually remove.
@@ -816,9 +806,6 @@ struct ScanResultHubView: View {
                 secondTagNFCManager.startScanning()
             }
         case .linkTag:
-            // A ledger-only hit goes through the chooser too: the record can
-            // be stale (a link removed on purpose), so the person picks the
-            // spool (issue #24 final review I-3).
             chooserAllowAllSpools = true
             chooserIntent = .mapUIDToSpool
             var suggested: [Int] = []
@@ -831,6 +818,14 @@ struct ScanResultHubView: View {
         case .createNewSpool:
             if case .filament(let tagData, _, _) = unified {
                 createSpool(fromScannedFilament: tagData)
+            } else if case .spool(let spool, let tagData, _) = unified,
+                      let shown = Self.tagFilamentShown(
+                          tagData, showsTagPayload: showsTagPayload, spoolFilament: spool.filament
+                      ) {
+                persistenceError = nil
+                createSpool(fromScannedFilament: shown) {
+                    createTagMoveOffer = store.tagIdentity.writesLinks ? Self.tagMoveOffer(for: unified) : nil
+                }
             } else {
                 newSpoolInitialFilamentId = Self.initialFilamentIdForCreateSpool(unified)
                 newSpoolTagWeights = nil
@@ -1280,7 +1275,7 @@ struct ScanResultHubView: View {
                 }
                 Button("Cancel", role: .cancel) { cloneUnlinkOfferUID = nil }
             } message: { uid in
-                Text("Continuing overwrites it with the copy and unlinks it from \(TagCloneService.ownerName(store.owner(ofTagUID: uid))). You'll hold it against the phone once more.")
+                Text("Continuing overwrites it with the copy and unlinks it from \(TagCloneService.ownerName(store.owner(ofTagUID: uid))). Keep the tag at hand: it's needed once more.")
             }
             .alert(
                 cloneLinkStep.flatMap(TagCloneService.linkAlertCopy(for:))?.title ?? "",
@@ -1513,7 +1508,6 @@ struct ScanResultHubView: View {
         case .cardUIDSpool(_, let source):
             switch source {
             case .cardUIDs: return .spoolLinkMapping
-            case .onDeviceLedger: return .onDeviceLedger
             case .spoolIDMigration: return .spoolIDMigration
             }
         case .spoolIDMismatch(_, let otherwise):
@@ -1586,6 +1580,33 @@ struct ScanResultHubView: View {
     nonisolated static func initialFilamentIdForCreateSpool(_ result: UnifiedScanResult) -> Int? {
         guard case .spool(let spool, _, _) = result else { return nil }
         return spool.filament.id
+    }
+
+    /// The tag's own filament when the Filament row shows it: the switch is on
+    /// Tag and the tag disagrees with the spool's filament. Nil when the row
+    /// stands for the spool's filament. The row's tap and Create New Spool both
+    /// follow it, so they act on what the row shows.
+    static func tagFilamentShown(
+        _ tagData: FilamentTagData?, showsTagPayload: Bool, spoolFilament: Filament
+    ) -> FilamentTagData? {
+        guard showsTagPayload, let tagData,
+              HubActionPlan.tagDiffers(tagData: tagData, filament: spoolFilament) else { return nil }
+        return tagData
+    }
+
+    /// What tapping the Filament row of a resolved spool opens. On the Tag side
+    /// that is the filament saved from this scan, else the backend's filament
+    /// with the tag's identity, else the form to create it.
+    static func filamentRowRequest(
+        spoolFilament: Filament, tagData: FilamentTagData?, showsTagPayload: Bool, adopted: Filament?,
+        filaments: [Filament], format: TagFormat?
+    ) -> FilamentFormRequest {
+        guard let shown = tagFilamentShown(tagData, showsTagPayload: showsTagPayload, spoolFilament: spoolFilament)
+        else { return .editExisting(spoolFilament) }
+        let existing = adopted ?? ScanResolutionService.findExistingFilament(
+            tagData: shown, filaments: filaments, format: format
+        )
+        return existing.map(FilamentFormRequest.editExisting) ?? .createFromTagData(shown)
     }
 
     private static func mapResolution(_ resolution: ScanResolutionService.Resolution) -> HubState {
@@ -2170,7 +2191,7 @@ struct ScanResultHubView: View {
 
     @ViewBuilder
     private func hubSections(for unified: UnifiedScanResult) -> some View {
-        // Once per render: it reads the ledger snapshot and scans every spool.
+        // Once per render: it scans every spool.
         let linkState = self.linkState
         let plan = actionPlan(for: unified, linkState: linkState)
         let backendName = store.capabilities.displayName
@@ -2185,8 +2206,13 @@ struct ScanResultHubView: View {
                     infoLines: HubActionPlan.infoLines(
                         for: section, spoolTitle: nil, unlinkTargetTitle: nil, backendName: backendName,
                         filamentRowCreates: { () -> Bool in
-                            if case .filament = unified { return true }
-                            return false
+                            switch unified {
+                            case .filament: return true
+                            case .spool(let spool, let tagData, _):
+                                if case .createFromTagData = filamentRowRequest(spool: spool, tagData: tagData) { return true }
+                                return false
+                            case .uidOnly: return false
+                            }
                         }(),
                         offersFilamentTargets: store.tagIdentity.writesFilamentLinks(store: store.filamentTagStore),
                         catalogName: catalogName
@@ -2276,6 +2302,13 @@ struct ScanResultHubView: View {
         }
     }
 
+    private func filamentRowRequest(spool: Spool, tagData: FilamentTagData?) -> FilamentFormRequest {
+        Self.filamentRowRequest(
+            spoolFilament: spool.filament, tagData: tagData, showsTagPayload: showsTagPayload,
+            adopted: adoptedFilament, filaments: store.filaments, format: result.format?.tagFormat
+        )
+    }
+
     @ViewBuilder
     private func filamentRow(for unified: UnifiedScanResult) -> some View {
         let isACE = result.format == .anycubicACE
@@ -2293,7 +2326,7 @@ struct ScanResultHubView: View {
                     : (spool.filament.colors.hexes.isEmpty ? tagData?.colors : spool.filament.colors),
                 badge: tagData.map { HubActionPlan.tagDiffers(tagData: $0, filament: spool.filament) } == true
                     ? String(localized: "tag differs", comment: "Small badge on the filament row of the Scan Result screen: the tag and the backend disagree on material, colour or brand.") : nil,
-                onTap: { filamentFormRequest = .editExisting(spool.filament) }
+                onTap: { filamentFormRequest = filamentRowRequest(spool: spool, tagData: tagData) }
             )
         case .filament(let tagData, _, _):
             let display = Self.displayedFilamentData(adopted: adoptedFilament, tagData: tagData)

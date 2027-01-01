@@ -104,45 +104,18 @@ struct HubTagMaintenanceTests {
     @Test func cardUIDsClaimIsMappedAndReleasable() {
         let spool = Self.makeSpool(id: 42, cardUIDs: ["042F1356C92A81"])
         let state = HubLinkState.resolve(
-            uid: "042f1356c92a81", resolvedViaLedger: false, spools: [spool], ledger: [:]
+            uid: "042f1356c92a81", spools: [spool]
         )
         #expect(state == .mapped(spoolID: 42, releasable: true))
         #expect(state.unlinkSpoolID == 42)
         #expect(!state.offersLinkTag)
     }
 
-    @Test func ledgerClaimCountsWhenTheScanResolvedThroughIt() {
-        // Only this iPhone's record knows the tag: it is not linked on the
-        // backend, so Link Tag is offered and Unlink is not (issue #24).
-        let spool = Self.makeSpool(id: 7)
-        let state = HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: true, spools: [spool], ledger: ["042F1356C92A81": 7]
-        )
-        #expect(state == .ledger(spoolID: 7))
-        #expect(state.unlinkSpoolID == nil)
-        #expect(state.offersLinkTag)
-        #expect(!state.isLinked)
-    }
-
-    /// H8 (audit 2026-09-27): `ScanResolutionService.mappedSpool` writes a
-    /// ledger row when it resolves a tag by its embedded spool ID. That row is
-    /// bookkeeping from this very scan, not a link — counting it offered
-    /// "Link This Tag" and "Unlink from …" on the same screen.
-    @Test func ledgerRowFromAnEmbeddedIDLookupIsNotALink() {
-        let spool = Self.makeSpool(id: 53)
-        let state = HubLinkState.resolve(
-            uid: "04AABBCCDDEE01", resolvedViaLedger: false, spools: [spool], ledger: ["04AABBCCDDEE01": 53]
-        )
-        #expect(state == .notLinked)
-        #expect(state.unlinkSpoolID == nil)
-        #expect(state.offersLinkTag)
-    }
-
     /// Since 2026-10-11 a `lot_nr` token is lot text, not a link.
     @Test func aLotNrTokenAloneIsNotALink() {
         let spool = Self.makeSpool(id: 5, lotNr: "card_uid:042F1356C92A81, batch 7")
         let state = HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: false, spools: [spool], ledger: [:]
+            uid: "042F1356C92A81", spools: [spool]
         )
         #expect(state == .notLinked)
         #expect(state.offersLinkTag)
@@ -151,7 +124,7 @@ struct HubTagMaintenanceTests {
     @Test func rfidUIDOnlyClaimIsLinkedButNotReleasable() {
         let spool = Self.makeSpool(id: 5, rfidUID: "042F1356C92A81")
         let state = HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: false, spools: [spool], ledger: [:]
+            uid: "042F1356C92A81", spools: [spool]
         )
         #expect(state == .mapped(spoolID: 5, releasable: false))
         #expect(state.unlinkSpoolID == nil)
@@ -165,7 +138,7 @@ struct HubTagMaintenanceTests {
     @Test func aUIDInCardUIDsAndRFIDUIDIsNotReleasable() {
         let spool = Self.makeSpool(id: 5, cardUIDs: ["042F1356C92A81"], rfidUID: "042f1356c92a81")
         let state = HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: false, spools: [spool], ledger: [:]
+            uid: "042F1356C92A81", spools: [spool]
         )
         #expect(state == .mapped(spoolID: 5, releasable: false))
         #expect(state.unlinkSpoolID == nil)
@@ -174,7 +147,7 @@ struct HubTagMaintenanceTests {
     @Test func aLotNrTokenBesideCardUIDsDoesNotBlockRelease() {
         let spool = Self.makeSpool(id: 5, cardUIDs: ["042F1356C92A81"], lotNr: "card_uid:042F1356C92A81")
         let state = HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: false, spools: [spool], ledger: [:]
+            uid: "042F1356C92A81", spools: [spool]
         )
         #expect(state == .mapped(spoolID: 5, releasable: true))
         #expect(state.unlinkSpoolID == 5)
@@ -182,50 +155,25 @@ struct HubTagMaintenanceTests {
 
     @Test func noClaimIsNotLinked() {
         let state = HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: false,
-            spools: [Self.makeSpool(id: 1, cardUIDs: ["FFFFFFFFFFFF"])], ledger: [:]
+            uid: "042F1356C92A81", spools: [Self.makeSpool(id: 1, cardUIDs: ["FFFFFFFFFFFF"])]
         )
         #expect(state == .notLinked)
     }
 
     @Test func nilOrEmptyUIDIsNotLinked() {
         #expect(HubLinkState.resolve(
-            uid: nil, resolvedViaLedger: true, spools: [Self.makeSpool(id: 1)], ledger: ["042F1356C92A81": 1]
+            uid: nil, spools: [Self.makeSpool(id: 1)]
         ) == .notLinked)
         #expect(HubLinkState.resolve(
-            uid: "", resolvedViaLedger: true, spools: [Self.makeSpool(id: 1)], ledger: [:]
+            uid: "", spools: [Self.makeSpool(id: 1)]
         ) == .notLinked)
-    }
-
-    @Test func ledgerClaimToUnknownSpoolIsNotLinked() {
-        #expect(HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: true, spools: [Self.makeSpool(id: 1)],
-            ledger: ["042F1356C92A81": 99]
-        ) == .notLinked)
-    }
-
-    @Test func ledgerClaimToArchivedSpoolIsNotLinked() {
-        // The resolution fallback only follows the ledger to an active spool.
-        #expect(HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: true, spools: [Self.makeSpool(id: 7, archived: true)],
-            ledger: ["042F1356C92A81": 7]
-        ) == .notLinked)
-    }
-
-    @Test func cardUIDsClaimWinsOverLedger() {
-        let cardUIDsSpool = Self.makeSpool(id: 1, cardUIDs: ["042F1356C92A81"])
-        let other = Self.makeSpool(id: 2)
-        #expect(HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: true, spools: [cardUIDsSpool, other],
-            ledger: ["042F1356C92A81": 2]
-        ) == .mapped(spoolID: 1, releasable: true))
     }
 
     @Test func aLotNrTokenDoesNotCompeteWithACardUIDsHolder() {
         let lotNrSpool = Self.makeSpool(id: 1, lotNr: "card_uid:042F1356C92A81")
         let cardUIDsSpool = Self.makeSpool(id: 2, cardUIDs: ["042F1356C92A81"])
         #expect(HubLinkState.resolve(
-            uid: "042F1356C92A81", resolvedViaLedger: false, spools: [lotNrSpool, cardUIDsSpool], ledger: [:]
+            uid: "042F1356C92A81", spools: [lotNrSpool, cardUIDsSpool]
         ) == .mapped(spoolID: 2, releasable: true))
     }
 
@@ -234,7 +182,6 @@ struct HubTagMaintenanceTests {
             .notLinked,
             .mapped(spoolID: 1, releasable: true),
             .mapped(spoolID: 1, releasable: false),
-            .ledger(spoolID: 1),
         ]
         for state in states {
             #expect(!(state.offersLinkTag && state.unlinkSpoolID != nil))

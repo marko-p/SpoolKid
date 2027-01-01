@@ -24,6 +24,8 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
     let readsColorAlpha: Bool
     /// The Klipper object reporting the enclosure temperature, nil when there is none.
     let chamberSensor: String?
+    /// What the first toolhead is called: T1 on the U1's own screen, T0 on other Klipper printers.
+    let firstToolNumber: Int
     /// What Set by Hand offers, and nothing else (owner, 2026-11-09: U1
     /// compatibility first). The U1 takes any name, but its firmware has load,
     /// unload and soft-feed settings only for these types (filament parameters
@@ -39,7 +41,8 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
 
     init(
         name: String, toolheadCount: Int, canLayerMix: Bool, hasToolheadTagReaders: Bool,
-        readsColorAlpha: Bool, chamberSensor: String?, materials: [String], subtypes: [String: [String]]
+        readsColorAlpha: Bool, chamberSensor: String?, firstToolNumber: Int = 1,
+        materials: [String], subtypes: [String: [String]]
     ) {
         self.name = name
         self.toolheadCount = toolheadCount
@@ -47,6 +50,7 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
         self.hasToolheadTagReaders = hasToolheadTagReaders
         self.readsColorAlpha = readsColorAlpha
         self.chamberSensor = chamberSensor
+        self.firstToolNumber = firstToolNumber
         self.materials = materials
         self.subtypesByMaterial = subtypes
     }
@@ -81,6 +85,14 @@ nonisolated struct PrinterProfile: Equatable, Sendable {
     static let prusa = PrinterProfile(
         name: "Prusa", toolheadCount: 0, canLayerMix: false,
         hasToolheadTagReaders: false, readsColorAlpha: false, chamberSensor: nil,
+        materials: [], subtypes: [:]
+    )
+
+    /// Any other Klipper printer: its extruders, chamber sensor and spools are
+    /// read from the printer (`KlipperObjects`, `KlipperState`), no readers.
+    static let klipper = PrinterProfile(
+        name: "Klipper", toolheadCount: 0, canLayerMix: false,
+        hasToolheadTagReaders: false, readsColorAlpha: false, chamberSensor: nil, firstToolNumber: 0,
         materials: [], subtypes: [:]
     )
 
@@ -169,10 +181,16 @@ nonisolated struct PrinterCapabilities: Equatable, Sendable {
     let tagFormatsRead: Set<TagFormat>?
     /// Whether a spool id can be sent, so the printer tracks usage.
     let assignsSpoolID: Bool
+    /// The spool id lives in each tool's `gcode_macro Tn` `spool_id`, as
+    /// Bespok3d's Spoolman plugin keeps it, not in `print_task_config`.
+    let linksSpoolByTool: Bool
+    /// Nothing on the printer can take a spool id, so the Assign popup says so.
+    let cannotTrackSpools: Bool
     let canReRead: Bool
     let canClear: Bool
 
-    static func of(_ stack: PrinterStack, readerMode: PrinterReaderMode, hasSpoolman: Bool) -> PrinterCapabilities {
+    static func of(_ stack: PrinterStack, readerMode: PrinterReaderMode, hasSpoolman: Bool,
+                   toolsHoldSpoolID: Bool = false) -> PrinterCapabilities {
         let formats: Set<TagFormat>? = switch (stack, readerMode) {
         case (.stock, _): []
         case (.extendedFirmware, .builtIn): [.openSpool]
@@ -180,9 +198,12 @@ nonisolated struct PrinterCapabilities: Equatable, Sendable {
         case (.extendedFirmware, .external), (.extendedFirmware, .unknown): nil
         case (.bespok3d, _): [.openSpool, .openTag3D, .tigerTag, .openPrintTag, .anycubicACE, .elegoo]
         }
+        let linksByTool = stack == .bespok3d && hasSpoolman && toolsHoldSpoolID
+        let assigns = linksByTool || (stack == .extendedFirmware && hasSpoolman)
         return PrinterCapabilities(
             stack: stack, tagFormatsRead: formats,
-            assignsSpoolID: stack == .extendedFirmware && hasSpoolman,
+            assignsSpoolID: assigns, linksSpoolByTool: linksByTool,
+            cannotTrackSpools: stack != .extendedFirmware && !assigns,
             canReRead: true, canClear: true
         )
     }

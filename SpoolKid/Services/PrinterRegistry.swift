@@ -72,10 +72,8 @@ final class PrinterRegistry: ObservableObject {
     private let makePrusa: @MainActor (SavedPrinter, String) -> PrusaConnectPrinterService
     private let makePrusaClient: @MainActor (String, String) -> PrusaConnectClient
     private var selectedID: UUID?
-    /// Forwards the service's changes so a view observing the registry redraws with it.
+    /// Forwards the few service values that screens read through the registry (`observeService`).
     private var serviceChanges: AnyCancellable?
-    private var bambuddyChanges: AnyCancellable?
-    private var prusaChanges: AnyCancellable?
 
     init(
         defaults: UserDefaults = .standard,
@@ -107,7 +105,7 @@ final class PrinterRegistry: ObservableObject {
         let current = loaded.first { $0.id == stored } ?? loaded.first
         printers = loaded
         selectedID = current?.id
-        service = makeService(current?.isU1 == false ? nil : current)
+        service = makeService(current?.usesMoonraker == false ? nil : current)
         bambuddy = current?.bambuddy == nil ? nil : current.map { makeBambuddy($0, Self.storedKey(for: $0, keychain: keychain)) }
         prusaConnect = current?.prusaConnect == nil ? nil : current.map { makePrusa($0, Self.storedKey(for: $0, keychain: keychain, allowEmpty: true)) }
         SavedPrinterStore.setSelectedID(current?.id, in: defaults)
@@ -123,13 +121,14 @@ final class PrinterRegistry: ObservableObject {
     private var isBusy: Bool { service.isBusy || bambuddy?.isBusy == true || prusaConnect?.isBusy == true }
 
     /// Saves a printer and selects it. Refused while the selected printer is busy.
-    func add(name: String, address: String) -> AddResult {
+    /// `model` is the user's choice; the printer corrects it when it connects (`correctModel`).
+    func add(name: String, address: String, model: PrinterModel = .snapmakerU1) -> AddResult {
         if isBusy { return .busy }
         let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if let refusal = refusal(for: address, serial: nil, excluding: nil) { return refusal }
         let printer = SavedPrinter(
-            id: UUID(), name: resolvedName(name, excluding: nil), address: address,
-            model: .snapmakerU1, aceFirstSide: .left, aceFillOrder: .acrossFirst
+            id: UUID(), name: resolvedName(name, model: model, excluding: nil), address: address,
+            model: model, aceFirstSide: .left, aceFillOrder: .acrossFirst
         )
         printers.append(printer)
         guard persist() else {
@@ -278,13 +277,13 @@ final class PrinterRegistry: ObservableObject {
         let rebuilds = id == selectedID
             && (!sameAddress(previous.address, address) || newLink != previous.bambuddy || newPrusa != previous.prusaConnect)
         if rebuilds, isBusy { return .busy }
-        printers[index].name = resolvedName(name, fallback: previous.isU1 ? nil : previous.name, excluding: id)
+        printers[index].name = resolvedName(name, model: previous.model, fallback: previous.usesMoonraker ? nil : previous.name, excluding: id)
         printers[index].address = address
         printers[index].bambuddy = newLink
         printers[index].prusaConnect = newPrusa
         // The key is scoped to the address: carry it over before the list changes.
         var oldCredentials: String?
-        if !previous.isU1, !sameAddress(previous.address, address) {
+        if !previous.usesMoonraker, !sameAddress(previous.address, address) {
             let account = KeychainStore.printerCredentialsAccount(for: id)
             oldCredentials = keychain.read(account)
             let key = PrinterCredentials.decode(oldCredentials, address: previous.address)?.apiKey ?? ""
@@ -381,12 +380,27 @@ final class PrinterRegistry: ObservableObject {
     nonisolated static let prusaFallbackName = "Prusa"
 
     /// The first free default name: "Snapmaker U1", then "Snapmaker U1 2", "… 3".
-    nonisolated static func defaultName(taken: [String]) -> String {
-        let base = "Snapmaker U1"
+    nonisolated static func defaultName(for model: PrinterModel = .snapmakerU1, taken: [String]) -> String {
+        let base = model.profile.name
         guard taken.contains(base) else { return base }
         var number = 2
         while taken.contains("\(base) \(number)") { number += 1 }
         return "\(base) \(number)"
+    }
+
+    /// Saves what the printer itself says it is, whatever was picked when it was
+    /// added. A name that is still the old model's default becomes the new one's.
+    func correctModel(_ id: UUID, to model: PrinterModel) {
+        guard let index = printers.firstIndex(where: { $0.id == id }), printers[index].model != model else { return }
+        let previous = printers[index]
+        var corrected = previous
+        corrected.model = model
+        let others = printers.filter { $0.id != id }.map(\.name)
+        if previous.name == Self.defaultName(for: previous.model, taken: others) {
+            corrected.name = Self.defaultName(for: model, taken: others)
+        }
+        printers[index] = corrected
+        if !persist() { printers[index] = previous }
     }
 
     // MARK: - Private
@@ -417,11 +431,11 @@ final class PrinterRegistry: ObservableObject {
         ServerAddress.identity(of: a) == ServerAddress.identity(of: b)
     }
 
-    private func resolvedName(_ name: String, fallback: String? = nil, excluding id: UUID?) -> String {
+    private func resolvedName(_ name: String, model: PrinterModel = .snapmakerU1, fallback: String? = nil, excluding id: UUID?) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty else { return trimmed }
         if let fallback, !fallback.isEmpty { return fallback }
-        return Self.defaultName(taken: printers.filter { $0.id != id }.map(\.name))
+        return Self.defaultName(for: model, taken: printers.filter { $0.id != id }.map(\.name))
     }
 
     /// False when the list could not be stored. Callers roll back their in-memory change.
@@ -477,14 +491,23 @@ final class PrinterRegistry: ObservableObject {
         observeService()
     }
 
+    /// Forwards only what screens read through the registry, never a whole
+    /// service: `ContentView` observes the registry, and each of its redraws
+    /// makes every open menu in the app fade out and in. A screen that shows
+    /// anything else observes the service itself.
     private func observeService() {
-        serviceChanges = service.objectWillChange.sink { [weak self] _ in
-            self?.objectWillChange.send()
+        if let id = service.printer?.id {
+            service.onModelDetected = { [weak self] in self?.correctModel(id, to: $0) }
         }
-        bambuddyChanges = bambuddy?.objectWillChange.sink { [weak self] _ in
-            self?.objectWillChange.send()
+        var changes = [
+            service.$connection.dropFirst().map { _ in }.eraseToAnyPublisher(),
+            service.$tagPlugin.dropFirst().map { _ in }.eraseToAnyPublisher(),
+        ]
+        if let bambuddy {
+            // The Spool page stays open while a Mount runs.
+            changes.append(bambuddy.$isMounting.dropFirst().map { _ in }.eraseToAnyPublisher())
         }
-        prusaChanges = prusaConnect?.objectWillChange.sink { [weak self] _ in
+        serviceChanges = Publishers.MergeMany(changes).sink { [weak self] in
             self?.objectWillChange.send()
         }
     }

@@ -30,9 +30,9 @@ nonisolated enum TagIdentityMode: String, CaseIterable, Sendable {
 
 /// The ONE answer to "how does SpoolKid identify a spool from a tag right
 /// now". Every site that used to read `write_spool_id`, the SpoolLink switch
-/// or the store's two Bool link gates asks this instead. Links and the
-/// on-device ledger are READ in every mode; this decides what is written and
-/// whether a tag's `spool_id` counts.
+/// or the store's two Bool link gates asks this instead. Links are
+/// READ in every mode; this decides what is written and whether a tag's
+/// `spool_id` counts.
 nonisolated struct TagIdentityPolicy: Equatable, Sendable {
     let mode: TagIdentityMode
     /// Stores a NEW link goes to. Empty unless `mode == .tagLinks` and the

@@ -3,7 +3,7 @@
 //  SpoolKid
 //
 //  Purpose: The pictures a printer offers the camera card: its cameras and,
-//  on the extended firmware or Bespok3d, its own screen. Read from Moonraker's
+//  on the extended firmware or Bespok3d, its own screen; and multiACE's panel. Read from Moonraker's
 //  webcam list; a stock U1 lists none, so its built-in camera is added, woken
 //  with `camera.start_monitor`. Pure: `PrinterService` asks, this decides.
 //
@@ -21,6 +21,8 @@ nonisolated struct PrinterCamera: Equatable, Identifiable, Sendable {
         case camera
         /// The printer's touchscreen; `touchPath` takes its touches.
         case screen
+        /// A web page on the printer's web server, touched directly: multiACE's panel.
+        case page(path: String)
     }
 
     /// Moonraker's uid, else its name; stable across connects.
@@ -57,16 +59,27 @@ nonisolated struct PrinterCamera: Equatable, Identifiable, Sendable {
     /// What the printer lists, in its order. The extended firmware names its
     /// built-in camera `case`; its screen is an `iframe` webcam whose stream
     /// path ends in `screen/` (read from a U1 on 2.0.0-paxx12-24, 2026-12-07).
-    /// Other iframes are web pages, which the card cannot poll. A printer
-    /// that lists no camera, which is a stock U1, gets the built-in one.
-    static func list(webcams: [[String: Any]], stack: PrinterStack) -> [PrinterCamera] {
+    /// multiACE's panel is an `iframe` too, a page the card shows as it is;
+    /// any other iframe is left out. A printer
+    /// that lists no camera, which is a stock U1, gets the built-in one,
+    /// unless it is another Klipper printer, which has none (`hasBuiltIn`).
+    static func list(webcams: [[String: Any]], stack: PrinterStack, hasBuiltIn: Bool = true) -> [PrinterCamera] {
         var cameras: [PrinterCamera] = []
         for webcam in webcams where webcam["enabled"] as? Bool ?? true {
             let name = (webcam["name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
             let id = (webcam["uid"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? name
             let snapshot = (webcam["snapshot_url"] as? String ?? "").trimmingCharacters(in: .whitespaces)
             let stream = (webcam["stream_url"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-            guard !id.isEmpty, !snapshot.isEmpty, !cameras.contains(where: { $0.id == id }) else { continue }
+            guard !id.isEmpty, !cameras.contains(where: { $0.id == id }) else { continue }
+            // multiACE registers its panel without a snapshot.
+            if (webcam["service"] as? String) == "iframe", isMultiAcePanel(stream) {
+                cameras.append(PrinterCamera(
+                    id: id, name: name.isEmpty ? "multiACE" : name, kind: .page(path: stream),
+                    snapshotPath: "", touchPath: nil, needsWake: false, streamPath: nil
+                ))
+                continue
+            }
+            guard !snapshot.isEmpty else { continue }
             if (webcam["service"] as? String) == "iframe" {
                 guard stream.hasSuffix("screen/") else { continue }
                 cameras.append(PrinterCamera(
@@ -81,10 +94,23 @@ nonisolated struct PrinterCamera: Equatable, Identifiable, Sendable {
                 ))
             }
         }
-        if stack != .extendedFirmware, !cameras.contains(where: { $0.kind == .camera }) {
+        if hasBuiltIn, stack != .extendedFirmware, !cameras.contains(where: { $0.kind == .camera }) {
             cameras.insert(stockBuiltIn, at: 0)
         }
         return cameras
+    }
+
+    /// multiACE's compact panel (`/multiace/?panel=1`, more query allowed). Only
+    /// a path on the printer: the page is opened with the printer's sign-in.
+    private static func isMultiAcePanel(_ stream: String) -> Bool {
+        guard let parts = URLComponents(string: stream), parts.host == nil, parts.scheme == nil else { return false }
+        return parts.path.split(separator: "/").last == "multiace"
+            && parts.queryItems?.contains(URLQueryItem(name: "panel", value: "1")) == true
+    }
+
+    /// The sources a `CameraFeed` feeds; a page loads itself.
+    static func withPictures(_ cameras: [PrinterCamera]) -> [PrinterCamera] {
+        cameras.filter { if case .page = $0.kind { false } else { true } }
     }
 
     /// Where a camera streams MJPEG. mjpg-streamer's stream URL is one, and so

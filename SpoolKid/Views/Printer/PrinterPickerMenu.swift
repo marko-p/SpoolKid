@@ -16,9 +16,9 @@
 import SwiftUI
 import os.log
 
-/// Equatable on what it shows, and not observing the registry: the registry
-/// forwards every live status push, and a redraw while the menu is open makes it
-/// flicker. The caller applies `.equatable()`.
+/// Equatable on what it shows, and not observing the registry: a redraw while
+/// the menu is open makes it flicker, and the Printer tab redraws whenever the
+/// printer's state changes. The caller applies `.equatable()`.
 struct PrinterPickerMenu: View, Equatable {
     private static let logger = Logger(subsystem: "com.markopraprotnik.SpoolKid", category: "PrinterPickerMenu")
     let registry: PrinterRegistry

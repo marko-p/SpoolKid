@@ -44,9 +44,13 @@ nonisolated struct AppConfig {
     
     // Onboarding
     static let hasCompletedWelcomeKey = "has_completed_welcome" // Bool
+    /// The welcome guide skipped the tag format (no NFC, no U1 yet); it is
+    /// asked once a U1 is saved.
+    static let tagFormatChoicePendingKey = "tag_format_choice_pending" // Bool, default false
     
     // Reset
     static let resetAppDataKey = "reset_app_data"              // Bool
+    static let resetTipsKey = "reset_tips"                     // Bool, turns itself off
 
     // MARK: - Tag Matching & UID Persistence
 
@@ -156,6 +160,7 @@ nonisolated struct AppConfig {
     static let printerHiddenCardsKey = "printer_hidden_cards"               // Data (encoded [String: Bool] per-PrinterCardKind visibility override)
     static let bambuPrinterHiddenCardsKey = "bambu_printer_hidden_cards"    // Data (encoded [String: Bool] per-BambuPrinterCardKind visibility override)
     static let prusaPrinterHiddenCardsKey = "prusa_printer_hidden_cards"    // Data (encoded [String: Bool] per-PrusaPrinterCardKind visibility override)
+    static let klipperPrinterHiddenCardsKey = "klipper_printer_hidden_cards"  // Data (encoded [String: Bool] per-KlipperPrinterCardKind visibility override)
 
     // MARK: - Spool Form "Remember Last"
 

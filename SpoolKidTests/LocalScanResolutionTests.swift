@@ -80,39 +80,6 @@ struct LocalScanResolutionTests {
         }
     }
 
-    // MARK: - Ledger scope (P-3)
-
-    /// A ledger row recorded on a Spoolman server must not resolve a
-    /// same-numbered Library spool after a switch to the Library.
-    @Test("Local: a ledger row from another backend does not resolve a same-id Library spool")
-    func ledgerRowFromOtherBackendDoesNotResolve() async throws {
-        let repo = try makeRepo()
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        defaults.set("http://10.0.0.5:7912", forKey: AppConfig.spoolmanUrlKey)
-        let ledger = TagAssociationStore(userDefaults: defaults, key: "k")
-        let service = ScanResolutionService(
-            repository: repo,
-            spoolmanDBService: SpoolmanDBService.shared,
-            webParserService: WebSpoolParserService.shared,
-            identity: TagIdentityPolicy(mode: .neither, linkTargets: []),
-            ledger: ledger
-        )
-        let filament = try #require(await repo.addFilament(draft: FilamentDraft(name: "PLA Basic")))
-        let spool = try #require(await repo.addSpool(draft: SpoolDraft(filamentId: filament.id)))
-
-        ledger.activeBackend = .spoolman
-        ledger.record(uid: "cc", spoolId: spool.id)
-        ledger.activeBackend = .local
-
-        let result = await service.resolve(ScanResult(cardUID: "cc", tagData: nil, format: .openSpool), effectiveTagData: nil)
-        if case .cardUIDSpool(_, .onDeviceLedger) = result {
-            Issue.record("Spoolman's ledger row resolved a Library spool: \(result)")
-        }
-
-        ledger.activeBackend = .spoolman
-        #expect(ledger.snapshot() == ["CC": spool.id])
-    }
-
     // MARK: - card_uid hit
 
     /// Since 2026-10-11 a `lot_nr` token is lot text, not a link.

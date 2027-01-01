@@ -24,8 +24,8 @@ struct AceUnitCards: View {
     let isOnline: Bool
     /// The Library spool a bay's tag is linked to, if any.
     let spool: (AceBay) -> Spool?
-    /// The feed phase of the toolhead a bay is in, so a Load or Unload shows on its bay.
-    let headPhase: (AceBay) -> FeedPhase?
+    /// Where a bay's filament is, when the printer says so.
+    let position: (AceBay) -> FilamentPosition?
     /// Units (`AceUnit.object`) whose dryer is waiting for a change to show.
     let busyUnits: Set<String>
     let openDryer: (AceUnit) -> Void
@@ -37,7 +37,7 @@ struct AceUnitCards: View {
     /// `defaults` is for previews, so they never touch the real fold choice.
     init(
         units: [AceUnit], isOnline: Bool, spool: @escaping (AceBay) -> Spool?,
-        headPhase: @escaping (AceBay) -> FeedPhase? = { _ in nil },
+        position: @escaping (AceBay) -> FilamentPosition? = { _ in nil },
         busyUnits: Set<String> = [],
         openDryer: @escaping (AceUnit) -> Void,
         openBay: @escaping (AceUnit, AceBay) -> Void,
@@ -47,7 +47,7 @@ struct AceUnitCards: View {
         self.units = units
         self.isOnline = isOnline
         self.spool = spool
-        self.headPhase = headPhase
+        self.position = position
         self.busyUnits = busyUnits
         self.openDryer = openDryer
         self.openBay = openBay
@@ -66,7 +66,7 @@ struct AceUnitCards: View {
                     isFolded: folds.isFolded(unit.object),
                     isOnline: isOnline,
                     spool: spool,
-                    headPhase: headPhase,
+                    position: position,
                     isStopping: busyUnits.contains(unit.object),
                     toggleFold: { toggle(unit) },
                     openDryer: { openDryer(unit) },
@@ -92,7 +92,7 @@ private struct AceUnitCard: View {
     let isFolded: Bool
     let isOnline: Bool
     let spool: (AceBay) -> Spool?
-    let headPhase: (AceBay) -> FeedPhase?
+    let position: (AceBay) -> FilamentPosition?
     let isStopping: Bool
     let toggleFold: () -> Void
     let openDryer: () -> Void
@@ -210,7 +210,7 @@ private struct AceUnitCard: View {
     }
 
     private func bayButton(_ bay: AceBay) -> some View {
-        let state = AceText.bayState(bay, headPhase: headPhase(bay))
+        let state = AceText.bayState(bay, position: position(bay), short: true)
         let needsAttention = bay.isBlocked || bay.error != nil
         return Button { openBay(bay) } label: {
             VStack(spacing: 4) {

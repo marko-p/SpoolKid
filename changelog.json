@@ -1,5 +1,68 @@
 [
   {
+    "version": "0.41",
+    "date": "2026-12-31",
+    "headline": "Klipper printers and their MMUs",
+    "changes": [
+      {
+        "kind": "added",
+        "text": "Add any Klipper printer, with one print head or several. The Printer tab shows the spool in each head and lets you assign another."
+      },
+      {
+        "kind": "added",
+        "text": "MMUs on Klipper printers: Happy Hare units such as the ERCF show each gate, AFC units such as the Box Turtle each lane, and you can assign a spool to any of them."
+      },
+      {
+        "kind": "added",
+        "text": "On a Snapmaker U1 with Bespok3d, assigning a spool to a toolhead also links it on the printer, so its use is tracked in Spoolman. Clear removes the link."
+      },
+      {
+        "kind": "added",
+        "text": "multiACE's own panel can be shown in the Printer tab's camera card. In multiACE, press Add as a camera in Fluidd once to make it available."
+      },
+      {
+        "kind": "improved",
+        "text": "ACE 2 Pro bays and toolheads say where the filament is: parked, moving, at the toolhead or loaded."
+      },
+      {
+        "kind": "improved",
+        "text": "On an iPad without an NFC reader, the welcome guide asks for a tag format only once you add a Snapmaker U1, the Tags tab appears only with a printer that can read tags, and texts say iPad instead of iPhone."
+      },
+      {
+        "kind": "improved",
+        "text": "Bring the tips back with Show Tips Again on Next Launch in Settings. Restarting the welcome guide now does it too, and keeps your current server."
+      },
+      {
+        "kind": "fixed",
+        "text": "A tag that isn't linked to any spool no longer opens a spool SpoolKid remembered from long ago. You see the filament on the tag, ready to create."
+      },
+      {
+        "kind": "fixed",
+        "text": "On Scan Result, with the switch on Tag, tapping the filament or Create New Spool uses the filament on the tag."
+      },
+      {
+        "kind": "fixed",
+        "text": "With multiACE, Load is offered again after the printer restarts, an assigned spool is no longer labeled \"ACE tag\", and a dryer stopped by a fault can be started again."
+      },
+      {
+        "kind": "fixed",
+        "text": "Open menus no longer flicker while a printer is printing or a Bluetooth scale is connected."
+      },
+      {
+        "kind": "fixed",
+        "text": "Spools left behind when moving the on-device Library to Spoolman are now moved when you try again. Thanks to DrTob."
+      },
+      {
+        "kind": "fixed",
+        "text": "In the on-device Library, editing a spool's Total Used now changes what remains."
+      },
+      {
+        "kind": "fixed",
+        "text": "On iOS 27, a tip no longer stays open over the next screen, pointing at a button that isn't there."
+      }
+    ]
+  },
+  {
     "version": "0.40",
     "date": "2026-12-22",
     "headline": "Shortcuts and sturdier tag writing",

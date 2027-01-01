@@ -52,6 +52,18 @@ nonisolated struct AceStatus: Equatable, Sendable {
         return holding.count == 1 ? holding[0].key : nil
     }
 
+    /// The Spoolman spool multiACE has bound to the bay feeding `toolhead`,
+    /// while the toolhead shows that spool's color. Data set by hand since, or
+    /// refilled from the bay's tag, is not that spool's.
+    func boundSpoolID(for toolhead: ToolheadState) -> Int? {
+        guard let multi = multiAce, let key = feeder(of: toolhead.index),
+              let unit = units.first(where: { $0.object == key.unit })?.multiAce,
+              let spool = multi.binding["\(unit.index)_\(key.lane - 1)"].flatMap({ multi.spools[$0] }),
+              let color = spool.colorHex, let shown = toolhead.colorHexes.first,
+              shown.caseInsensitiveCompare(color) == .orderedSame else { return nil }
+        return spool.spoolmanID
+    }
+
     /// Whether another bay feeds the same toolhead as `bay`.
     func sharesHead(_ bay: AceBay) -> Bool {
         guard let toolhead = bay.toolhead else { return false }
@@ -214,6 +226,10 @@ nonisolated struct AceUnit: Equatable, Sendable, Identifiable {
     /// multiACE has no per-lane stop and no dryer fault clear, so those controls stay hidden.
     var canStopLane: Bool { multiAce == nil }
     var canClearDryerFault: Bool { multiAce == nil }
+
+    /// multiACE clears a dryer fault itself when drying starts (seen on a U1,
+    /// 2026-12-29), so Start is the way out of one there.
+    var offersDryStart: Bool { dryer.state == .idle || (dryer.state == .fault && !canClearDryerFault) }
 
     var dryTempRange: ClosedRange<Int> {
         multiAce.map { 15...$0.maxDryTempC } ?? PrinterCommands.dryTempRange

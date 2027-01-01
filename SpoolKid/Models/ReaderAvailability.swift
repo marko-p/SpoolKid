@@ -19,7 +19,7 @@ import SwiftUI
 nonisolated struct ReaderAvailability: Equatable, Sendable {
     /// This device can read and write NFC tags itself.
     var deviceReadsNFC: Bool
-    /// A printer is set up and its profile has tag readers on its toolheads.
+    /// A saved printer, selected or not, has tag readers on its toolheads.
     var printerReadersConfigured: Bool
     /// Its tag plugin is usable and the printer is online now.
     var printerReadersUsable: Bool

@@ -40,7 +40,7 @@
 			<key>FooterText</key>
 			<string>Turns on the bug button in the top-left of the Tags and Library tabs, where the features being worked on collect samples you can share: filament label scans, and Bluetooth scales.
 
-While it is on, every label scan you finish reviewing is kept on this phone so you can send it later. Nothing is ever sent automatically and nothing is uploaded — each capture ends at a Share sheet you drive.
+While it is on, every label scan you finish reviewing is kept on this device so you can send it later. Nothing is ever sent automatically and nothing is uploaded — each capture ends at a Share sheet you drive.
 
 To send one, open an issue at github.com/marko-p/SpoolKid and attach the file.</string>
 			<key>Title</key>

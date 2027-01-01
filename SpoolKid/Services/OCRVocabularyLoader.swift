@@ -59,10 +59,18 @@ nonisolated struct ColorPhraseEntry: Sendable {
 /// Bundled entries always win a key clash. Builds happen outside the lock.
 nonisolated final class OCRVocabularyLoader: @unchecked Sendable {
     static let shared = OCRVocabularyLoader(
-        deltaDirectory: FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Vocabulary", isDirectory: true)
+        deltaDirectory: sharedDeltaDirectory(environment: ProcessInfo.processInfo.environment)
     )
+
+    /// Unit tests run inside the app, so its cached online delta would change what
+    /// the parser reads: they get a folder nothing writes to, and the bundle alone.
+    static func sharedDeltaDirectory(environment: [String: String]) -> URL {
+        let isUnitTest = environment["XCTestConfigurationFilePath"] != nil
+        return FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(isUnitTest ? "Vocabulary-UnitTests" : "Vocabulary", isDirectory: true)
+    }
+
     static let deltaFileNames = [
         "OCRColorMap.json", "OCRBrandList.json", "OCRMaterialList.json", "OCRFilamentTemps.json",
     ]

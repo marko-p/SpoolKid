@@ -23,10 +23,9 @@
 
 import SwiftUI
 
-/// Equatable on what it shows: the spool lists sit under `ContentView`, which
-/// observes `PrinterRegistry`, so every live printer push re-renders them, and a
-/// redraw while the menu is open makes it flicker (as the Printer tab's title
-/// menu did). Callers apply `.equatable()`.
+/// Equatable on what it shows, so a redraw of the list around it does not make
+/// the open menu flicker. Callers apply `.equatable()`. It does not help
+/// against a redraw of `ContentView`, which refreshes every open menu.
 struct SpoolGroupingMenu: View, Equatable {
     nonisolated enum Style {
         /// An icon-only toolbar button.

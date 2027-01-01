@@ -28,7 +28,7 @@ struct PrinterSettingsView: View {
     @State private var addressDraft = ""
     @State private var problem: String?
     @State private var confirmsRemoval = false
-    /// What Add Printer adds: a U1, a Bambu printer through BamBuddy, or a Prusa printer through Prusa Connect Local.
+    /// What Add Printer adds: a U1, another Klipper printer, a Bambu printer through BamBuddy, or a Prusa printer through Prusa Connect Local.
     @State private var addKind: PrinterModel = .snapmakerU1
     private static let logger = Logger(subsystem: "com.markopraprotnik.SpoolKid", category: "PrinterSettings")
 
@@ -61,13 +61,13 @@ struct PrinterSettingsView: View {
                 Section {
                     Picker(selection: $addKind) {
                         Text(verbatim: "Snapmaker U1").tag(PrinterModel.snapmakerU1)
+                        Text(verbatim: "Klipper").tag(PrinterModel.klipper)
                         Text(verbatim: "Bambu Lab").tag(PrinterModel.bambuLab)
                         Text(verbatim: "Prusa").tag(PrinterModel.prusa)
                     } label: {
-                        Text("Printer", comment: "Add Printer: label of the picker that chooses between a Snapmaker U1, a Bambu Lab printer through BamBuddy and a Prusa printer.")
+                        Text("Printer", comment: "Add Printer: label of the picker that chooses between a Snapmaker U1, another Klipper printer, a Bambu Lab printer through BamBuddy and a Prusa printer.")
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityLabel(Text("Printer type", comment: "Add Printer: accessibility label of the picker that chooses the printer type."))
+                    .pickerStyle(.menu)
                 }
             }
 
@@ -82,7 +82,7 @@ struct PrinterSettingsView: View {
                     Text(problem).font(.body).foregroundStyle(.red)
                 }
             } else {
-                u1Form
+                moonrakerForm
             }
 
             if edited != nil {
@@ -113,7 +113,7 @@ struct PrinterSettingsView: View {
     }
 
     @ViewBuilder
-    private var u1Form: some View {
+    private var moonrakerForm: some View {
         let printer = registry.service
         Group {
             Section {
@@ -123,7 +123,11 @@ struct PrinterSettingsView: View {
                 Button("Connect") { connect() }
                     .disabled(!ServerAddress.isUsable(addressDraft))
             } footer: {
-                Text("SpoolKid shows what is in each toolhead and can put a Library spool into one. It works over your local network, with no pairing.")
+                if (edited?.model ?? addKind) == .klipper {
+                    Text("Enter the address of your printer's Mainsail, Fluidd or Moonraker. SpoolKid shows which spool is in each print head, or in each slot of a Happy Hare or AFC unit, and can assign one.", comment: "Printer settings, footer under the address of a Klipper printer. Mainsail, Fluidd, Moonraker, Happy Hare, AFC and SpoolKid are product names; keep them.")
+                } else {
+                    Text("SpoolKid shows what is in each toolhead and can put a Library spool into one. It works over your local network, with no pairing.")
+                }
             }
 
             if let problem {
@@ -131,7 +135,7 @@ struct PrinterSettingsView: View {
             }
 
             if isShowingSelected {
-                if let row = printer.tagPlugin.settingsRow(connection: printer.connection) {
+                if printer.model != .klipper, let row = printer.tagPlugin.settingsRow(connection: printer.connection) {
                     Section { Text(row) }
                 }
                 aceSection(units: printer.ace.units.count)
@@ -207,7 +211,7 @@ struct PrinterSettingsView: View {
         problem = nil
         let result: PrinterRegistry.AddResult
         switch mode {
-        case .add: result = registry.add(name: nameDraft, address: addressDraft)
+        case .add: result = registry.add(name: nameDraft, address: addressDraft, model: addKind)
         case .edit(let id): result = registry.update(id, name: nameDraft, address: addressDraft)
         }
         switch result {

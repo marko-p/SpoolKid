@@ -31,8 +31,7 @@ nonisolated enum SpoolUsage {
     ///
     /// A stored `usedWeight` above zero wins. Otherwise the figure is derived
     /// from the starting weight and what remains, because the on-device Library
-    /// stores weigh-ins as `remainingWeight` and does not keep `usedWeight` in
-    /// step. The basis is `DashboardStatsService.weightBasis(for:)`, the same
+    /// stores weigh-ins as `remainingWeight` alone. The basis is `DashboardStatsService.weightBasis(for:)`, the same
     /// one the fill fraction uses.
     static func effectiveUsedWeight(of spool: Spool) -> Double? {
         if let used = spool.usedWeight, used > 0 { return used }

@@ -60,6 +60,15 @@ nonisolated enum ToolheadAssignmentWarning {
         return (loadLine(tag: tag, formats: capabilities.tagFormatsRead, spoolLinkResolves: spoolLinkResolves), needsForce)
     }
 
+    /// Said when nothing will count the spool's usage: the printer takes no spool id,
+    /// the backend's own component isn't on it, and multiACE won't bind the spool.
+    /// A Library on this device never gets usage from a printer, so it isn't told.
+    static func untrackedNote(capabilities: PrinterCapabilities?, route: PrinterUsageRoute?,
+                              bind: MultiAceBindPlan, isOnDeviceStorage: Bool) -> String? {
+        guard let capabilities, capabilities.cannotTrackSpools, route != .filaman, bind == .none, !isOnDeviceStorage else { return nil }
+        return String(localized: "This printer can't track which spool it uses, so the filament used won't be deducted.", comment: "Assign Spool popup, second line: the printer has no Spoolman link, so assigning sets the toolhead's color and material only and the spool's remaining weight won't go down as it prints.")
+    }
+
     /// "Official" only means a tag or SpoolLink set the toolhead: an OpenSpool
     /// tag on the built-in reader does too (U1, 2026-11-07).
     private static func officialLine(_ toolhead: ToolheadState) -> String {

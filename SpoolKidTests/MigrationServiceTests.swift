@@ -881,6 +881,113 @@ struct MigrationServiceTests {
         return LocalSeed(vendor: vendor, filaments: [filament], spools: [spool])
     }
 
+    // MARK: - Retrying a partial run
+
+    /// A spool that failed AFTER its filament uploaded: the retry's plan holds
+    /// the spool alone, and has to find the filament on the server.
+    @Test func aRetryFindsTheFilamentAnEarlierRunUploaded() async throws {
+        let (container, local) = try makeLocalStore()
+        let vendor = Vendor(id: 7, name: "Bambu Lab")
+        let twin = Filament(id: 8, name: "PLA Basic", material: "PLA", vendor: vendor, diameter: 1.75, weight: 1000)
+        let uploaded = Filament(id: 9, name: "PLA Basic", material: "PLA", vendor: vendor, diameter: 1.75, weight: 1000)
+        local.vendor.serverId = 7
+        local.filaments[0].serverId = 9
+        try container.mainContext.save()
+        let writer = MockMigrationWriter(serverVendors: [vendor], serverFilaments: [twin, uploaded])
+        let service = MigrationService(context: container.mainContext, writer: writer)
+
+        let plan = try #require(await service.buildPlan())
+        #expect(plan.filaments.isEmpty)
+        let result = await service.execute(plan)
+
+        #expect(result.created == 1)
+        #expect(result.isComplete)
+        #expect(writer.createdSpools.map(\.filament.id) == [9])
+    }
+
+    /// The same one level up: a filament whose manufacturer already uploaded.
+    @Test func aRetryFindsTheManufacturerAnEarlierRunUploaded() async throws {
+        let (container, local) = try makeLocalStore()
+        local.vendor.serverId = 7
+        try container.mainContext.save()
+        let writer = MockMigrationWriter(serverVendors: [Vendor(id: 7, name: "Bambu Lab")])
+        writer.requiresManufacturer = true
+        let service = MigrationService(context: container.mainContext, writer: writer)
+
+        let plan = try #require(await service.buildPlan())
+        #expect(service.blockedFilaments(in: plan).isEmpty)
+        let result = await service.execute(plan)
+
+        #expect(result.isComplete)
+        #expect(writer.createdFilaments.map { $0.vendor?.id } == [7])
+    }
+
+    /// A stamp from another server can name an unrelated filament here. The
+    /// spool is skipped, never attached to it.
+    @Test func aStampThatNamesAnotherFilamentIsNotTrusted() async throws {
+        let (container, local) = try makeLocalStore()
+        local.vendor.serverId = 7
+        local.filaments[0].serverId = 9
+        try container.mainContext.save()
+        let other = Filament(id: 9, name: "ASA", material: "ASA", vendor: nil, diameter: 1.75, weight: 1000)
+        let writer = MockMigrationWriter(serverFilaments: [other])
+        let service = MigrationService(context: container.mainContext, writer: writer)
+
+        let plan = try #require(await service.buildPlan())
+        let result = await service.execute(plan)
+
+        #expect(writer.createdSpools.isEmpty)
+        #expect(result.skipped.count == 1)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<LocalSpool>()) == 1)
+    }
+
+    /// Spoolman answers 400 to a create that states both weights.
+    @Test func aSpoolWithBothWeightsSendsOnlyTheRemainingWeight() async throws {
+        let (container, local) = try makeLocalStore()
+        local.spools[0].usedWeight = 100
+        try container.mainContext.save()
+        let writer = MockMigrationWriter()
+        let service = MigrationService(context: container.mainContext, writer: writer)
+
+        let plan = try #require(await service.buildPlan())
+        _ = await service.execute(plan)
+
+        let draft = try #require(writer.createdSpoolDrafts.first)
+        #expect(draft.remainingWeight == .set(850))
+        #expect(draft.usedWeight == .ignore)
+    }
+
+    /// Total Used, edited after a weigh-in: the server gets the weight the
+    /// edit left, not the older one.
+    @Test func aUsedWeightEditedLastDecidesWhatIsSent() async throws {
+        let (container, local) = try makeLocalStore()
+        let repository = LocalRepository(context: container.mainContext)
+        #expect(await repository.updateSpool(id: local.spools[0].localId, draft: SpoolDraft(usedWeight: .set(300))))
+        let writer = MockMigrationWriter()
+        let service = MigrationService(context: container.mainContext, writer: writer)
+
+        let plan = try #require(await service.buildPlan())
+        _ = await service.execute(plan)
+
+        let draft = try #require(writer.createdSpoolDrafts.first)
+        #expect(draft.remainingWeight == .set(700))
+        #expect(draft.usedWeight == .ignore)
+    }
+
+    @Test func aSpoolWithOnlyAUsedWeightStillSendsIt() async throws {
+        let (container, local) = try makeLocalStore()
+        local.spools[0].remainingWeight = nil
+        local.spools[0].usedWeight = 100
+        try container.mainContext.save()
+        let writer = MockMigrationWriter()
+        let service = MigrationService(context: container.mainContext, writer: writer)
+
+        let plan = try #require(await service.buildPlan())
+        _ = await service.execute(plan)
+
+        #expect(writer.createdSpoolDrafts.first?.usedWeight == .set(100))
+    }
+
     /// A filament with NO manufacturer — the shape that produced the device
     /// finding: a Library used without ever creating a manufacturer.
     private func makeLocalStoreWithoutAManufacturer() throws -> ModelContainer {

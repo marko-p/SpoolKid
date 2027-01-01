@@ -532,6 +532,12 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             startPrinterScan(toolhead: index, rejectingLocationTags: rejectingLocationTags)
             return
         }
+        #if DEBUG
+        if let uid = Self.simulatedTagUID {
+            simulateScan(uid: uid)
+            return
+        }
+        #endif
         guard NFCNDEFReaderSession.readingAvailable else {
             alertMessage = String(localized: "NFC is not available on this device.", comment: "Alert when the device has no NFC reader.")
             WorkflowTraceStore.log(path: "nfc", step: "scan.unavailable")
@@ -549,6 +555,25 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         ])
         startTagSession(message: String(localized: "Hold your iPhone near the NFC tag to read.", comment: "Instruction in the system NFC sheet when scanning a tag."))
     }
+
+    #if DEBUG
+    /// UI tests: `-ui_simulated_tag <UID>` makes a scan find an unlinked tag,
+    /// since no simulator reads NFC. Debug builds only.
+    private static let simulatedTagUID: String? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-ui_simulated_tag"), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }()
+
+    /// Publishes as a real read does (`publish`), after a few seconds of scanning.
+    private func simulateScan(uid: String) {
+        DispatchQueue.main.async { self.isScanning = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            self.scanResult = ScanResult(cardUID: uid, tagData: nil, format: nil)
+            self.isScanning = false
+        }
+    }
+    #endif
 
     /// Reads a tag's whole user memory for the Diagnostics explorer.
     func startTagDump(reader: TagReader = .iPhone) {

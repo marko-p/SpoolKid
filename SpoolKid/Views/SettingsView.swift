@@ -15,16 +15,15 @@
 //
 
 import SwiftUI
-import TipKit
 
 struct SettingsView: View {
     @Environment(\.libraryDetail) private var libraryDetail
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: SpoolDataStore
     @EnvironmentObject private var changelog: ChangelogService
-    @EnvironmentObject private var scale: BLEScaleService
     @AppStorage(AppConfig.changelogAutoShowKey) private var changelogAutoShow: Bool = true
     @AppStorage(AppConfig.hasCompletedWelcomeKey) private var hasCompletedWelcome: Bool = true
+    @AppStorage(AppConfig.resetTipsKey) private var resetTips: Bool = false
     @AppStorage(AppConfig.nfcTagFormatKey) private var nfcTagFormat: String = TagFormat.openSpool.rawValue
     @AppStorage(AppConfig.recentTagsKeepFormatKey) private var recentTagsKeepFormat: Bool = true
     @AppStorage(AppConfig.writeOpacityToTagsKey) private var writeOpacityToTags: Bool = true
@@ -78,7 +77,7 @@ struct SettingsView: View {
             } header: {
                 Text("Printer")
             } footer: {
-                Text("Connect a Snapmaker U1, a Bambu Lab printer through BamBuddy, or a Prusa printer through Prusa Connect to see what each one holds in the Printer tab.", comment: "Settings: printer section footer. Snapmaker U1, Bambu Lab, BamBuddy, Prusa and Prusa Connect are names; keep them.")
+                Text("Connect a Snapmaker U1 or another Klipper printer, a Bambu Lab printer through BamBuddy, or a Prusa printer through Prusa Connect to see what each one holds in the Printer tab.", comment: "Settings: printer section footer. Snapmaker U1, Klipper, Bambu Lab, BamBuddy, Prusa and Prusa Connect are names; keep them.")
             }
 
             // Tag Writing
@@ -122,8 +121,7 @@ struct SettingsView: View {
                     HStack {
                         Label("Bluetooth Scale", systemImage: "scalemass")
                         Spacer()
-                        Text(scale.paired?.name ?? String(localized: "Not set up", comment: "Settings row value when no Bluetooth scale has been paired yet."))
-                            .foregroundStyle(.secondary)
+                        PairedScaleName()
                     }
                 }
             } header: {
@@ -135,7 +133,7 @@ struct SettingsView: View {
             Section {
                 Button(action: openAppSettings) {
                     HStack {
-                        Label("iOS Settings App", systemImage: "iphone")
+                        Label("iOS Settings App", systemImage: "gear")
                         Spacer()
                         Image(systemName: "arrow.up.forward.app")
                             .foregroundColor(.secondary)
@@ -159,13 +157,14 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle("Show Tips Again on Next Launch", isOn: $resetTips)
                 Button(action: restartWelcomeGuide) {
                     Label("Restart Welcome Guide", systemImage: "arrow.counterclockwise")
                 }
             } header: {
                 Text("App Guide")
             } footer: {
-                Text("Show the welcome guide again and reset all contextual tips.")
+                Text("To see every tip again, turn this on, then close SpoolKid in the app switcher and open it again. Your data stays. Restarting the welcome guide turns it on too.", comment: "Settings: App Guide section footer. 'This' is the switch Show Tips Again on Next Launch above it.")
             }
 
             // App identity
@@ -286,7 +285,18 @@ struct SettingsView: View {
 
     private func restartWelcomeGuide() {
         dismiss()
-        try? Tips.resetDatastore()
+        resetTips = true
         hasCompletedWelcome = false
+    }
+}
+
+/// The scale row's value, observing the scale on its own: a connected scale
+/// publishes with every packet, and redrawing the page makes an open menu flicker.
+private struct PairedScaleName: View {
+    @EnvironmentObject private var scale: BLEScaleService
+
+    var body: some View {
+        Text(scale.paired?.name ?? String(localized: "Not set up", comment: "Settings row value when no Bluetooth scale has been paired yet."))
+            .foregroundStyle(.secondary)
     }
 }

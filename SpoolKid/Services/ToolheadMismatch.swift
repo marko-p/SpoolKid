@@ -49,8 +49,8 @@ struct ToolheadMismatch: Equatable {
     /// Whether the iPhone can write the toolhead's tag. The U1 can't write
     /// tags (2.0.0-paxx12-24 has read, clear and query only), and the iPhone
     /// can't write MIFARE Classic, so only a tag the U1 reports as "NTAG".
-    nonisolated static func phoneWritesTag(tagType: String?) -> Bool {
-        tagType?.uppercased() == "NTAG"
+    nonisolated static func phoneWritesTag(tagType: String?, deviceReadsNFC: Bool) -> Bool {
+        deviceReadsNFC && tagType?.uppercased() == "NTAG"
     }
 
     private static func same(_ a: String?, _ b: String?) -> Bool {

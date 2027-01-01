@@ -6,6 +6,7 @@
 //  service is live. A switch builds a fresh service and lets the old one go.
 //
 
+import Combine
 import Foundation
 import Testing
 @testable import SpoolKid
@@ -89,6 +90,87 @@ struct PrinterRegistryTests {
         #expect(registry.printers[0].name == "Snapmaker U1")
         #expect(registry.selected?.id == id)
         #expect(registry.service.address == "http://10.0.0.5")
+    }
+
+    /// `ContentView` observes the registry, and each of its redraws makes every
+    /// open menu in the app fade out and in: only what screens read through the
+    /// registry may republish it.
+    @Test func onlyWhatScreensReadThroughItRepublishesTheRegistry() async throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let built = BuiltServices()
+        let registry = makeRegistry(defaults, RegistryVault(), built)
+        let id = try #require(addedID(registry.add(name: "", address: "http://10.0.0.5")))
+        let transport = try #require(built.transport(for: id))
+        var sends = 0
+        let watch = registry.objectWillChange.sink { sends += 1 }
+
+        await registry.service.connect()
+        #expect(registry.service.connection == .online)
+        #expect(sends > 0)
+
+        sends = 0
+        transport.onNotification?("notify_status_update", [["print_stats": ["state": "printing"], "virtual_sdcard": ["progress": 0.42]], 1.0])
+        #expect(registry.service.activity == .printing(percent: 42))
+        #expect(sends == 0)
+
+        transport.onClosed?()
+        #expect(sends > 0)
+        watch.cancel()
+    }
+
+    @Test func aMountRepublishesTheRegistry() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        _ = registry.addBambuddy(name: "", address: "https://bambuddy.local", apiKey: "k", printer: summary())
+        var sends = 0
+        let watch = registry.objectWillChange.sink { sends += 1 }
+        registry.bambuddy?.setMountingForTesting(true)
+        #expect(sends == 1)
+        registry.bambuddy?.setMountingForTesting(false)
+        #expect(sends == 2)
+        watch.cancel()
+    }
+
+    // MARK: - The model the printer reports
+
+    @Test func addsKlipperPrinter() throws {
+        let registry = makeRegistry(UserDefaults(suiteName: UUID().uuidString)!, RegistryVault(), BuiltServices())
+        _ = registry.add(name: "", address: "http://10.0.0.5", model: .klipper)
+        #expect(registry.selected?.model == .klipper)
+        #expect(registry.selected?.name == "Klipper")
+        #expect(registry.service.model == .klipper)
+    }
+
+    @Test func correctsModelAndDefaultName() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let registry = makeRegistry(defaults, RegistryVault(), BuiltServices())
+        let id = try #require(addedID(registry.add(name: "", address: "http://10.0.0.5")))
+        registry.correctModel(id, to: .klipper)
+        #expect(registry.selected?.model == .klipper)
+        #expect(registry.selected?.name == "Klipper")
+        #expect(SavedPrinterStore.load(defaults).first?.model == .klipper)
+    }
+
+    @Test func correctionKeepsATypedName() throws {
+        let registry = makeRegistry(UserDefaults(suiteName: UUID().uuidString)!, RegistryVault(), BuiltServices())
+        let id = try #require(addedID(registry.add(name: "Voron", address: "http://10.0.0.5")))
+        registry.correctModel(id, to: .klipper)
+        #expect(registry.selected?.name == "Voron")
+    }
+
+    /// The registry hears it from the service, and the service in use stays.
+    @Test func aConnectCorrectsTheSavedModel() async throws {
+        let built = BuiltServices()
+        let registry = makeRegistry(UserDefaults(suiteName: UUID().uuidString)!, RegistryVault(), built)
+        let id = try #require(addedID(registry.add(name: "", address: "http://10.0.0.5")))
+        let transport = try #require(built.transport(for: id))
+        transport.replies["printer.info"] = ["software_version": "v0.12.0", "state": "ready"]
+        transport.replies["printer.objects.list"] = ["objects": ["toolhead", "extruder"]]
+        let service = registry.service
+        await service.connect()
+        #expect(registry.selected?.model == .klipper)
+        #expect(registry.service === service)
+        #expect(service.connection == .online)
     }
 
     @Test func duplicateAddressIsRefused() {

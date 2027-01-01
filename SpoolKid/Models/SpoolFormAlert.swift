@@ -51,7 +51,7 @@ nonisolated enum SpoolFormAlert: Equatable, Sendable {
         case .actionFailed(_, let message):
             message
         case .shelfTag(_, let name):
-            String(localized: "This tag labels \(name). Continuing clears the tag and links it to this spool — you will be asked to hold it against the phone once more.",
+            String(localized: "This tag labels \(name). Continuing clears the tag and links it to this spool. Keep the tag at hand: it's needed once more.",
                    comment: "Alert message in the spool form when the scanned tag labels a storage location. %@ is the location name.")
         case .moveTag(let uid, let holder):
             TagHolderMove.confirmationToSpool(uid: uid, holder: holder).message

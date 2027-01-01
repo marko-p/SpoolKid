@@ -277,7 +277,7 @@ struct HubActionPlan: Equatable {
         switch linkState {
         case .notLinked:
             return String(localized: "No spool uses this tag", comment: "Title of the Spool row on the Scan Result screen when no spool holds the tag.")
-        case .mapped(let id, _), .ledger(let id):
+        case .mapped(let id, _):
             spoolID = id
         }
         guard let spool = spools.first(where: { $0.id == spoolID }) else { return String(localized: "Linked to a spool", comment: "Title of the Spool row on the Scan Result screen when the spool that holds the tag is not in the list.") }
@@ -408,15 +408,11 @@ struct HubActionPlan: Equatable {
     }
 
     /// D13: the footer's second part — how the hub found its answer.
-    /// `backendName` names the backend a record-only hit is not linked on.
-    nonisolated static func footerResolutionPart(
-        _ source: ScanResultHubView.HubResolutionSource?, backendName: String
-    ) -> String? {
+    nonisolated static func footerResolutionPart(_ source: ScanResultHubView.HubResolutionSource?) -> String? {
         switch source {
         // Any link: `card_uids`, Spoolman Tags or the Library's Tags.
         case .spoolLinkMapping: return String(localized: "found by its tag link", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment joined with other parts by a separator.")
         case .embeddedSpoolID: return String(localized: "found by the spool ID on the tag", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")
-        case .onDeviceLedger: return String(localized: "found only by this iPhone's record of this tag, not linked on \(backendName)", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment. %@ is the backend's name.")
         case .spoolIDMigration: return String(localized: "linked using the spool ID on the tag", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")
         case .backendLabel: return String(localized: "found by its printed label", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")
         case .manualChoice: return String(localized: "spool chosen by you", comment: "Footer of the Scan Result screen: how the spool was found. Lowercase fragment.")

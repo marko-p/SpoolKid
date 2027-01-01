@@ -77,7 +77,7 @@ final class LibrarySearchFocusUITests: XCTestCase {
     /// Dragging the list puts the keyboard away, as iOS search screens do
     /// (issue #27). Down, not up: a drag up would dock the field instead.
     @MainActor
-    func testDraggingTheListEndsSearchEditing() {
+    func testDraggingTheListEndsSearchEditing() throws {
         let app = launch()
 
         let field = app.collectionViews.textFields["Search spools..."].firstMatch
@@ -85,6 +85,12 @@ final class LibrarySearchFocusUITests: XCTestCase {
         field.tap()
         let focused = app.textFields.element(matching: NSPredicate(format: "hasKeyboardFocus == true"))
         XCTAssertTrue(focused.waitForExistence(timeout: 2), "The search field never took focus")
+        // A drag dismisses an on-screen keyboard only. A headless simulator has
+        // a hardware keyboard connected, which keeps it below the screen's edge.
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 2), keyboard.frame.minY < app.frame.maxY else {
+            throw XCTSkip("No on-screen keyboard: the simulator has a hardware keyboard connected")
+        }
 
         app.collectionViews.firstMatch.swipeDown()
 

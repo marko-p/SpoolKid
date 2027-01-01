@@ -7,6 +7,7 @@
 //  fullscreen view (pinch out, or the expand button; pinch in or Close
 //  leaves): in portrait every source stacked, in landscape the chosen one,
 //  swiped or picked. Over the printer's screen, touches reach the printer.
+//  multiACE's panel is a web page, shown and touched as one.
 //  Pictures come only while shown and the app is active.
 //
 
@@ -50,8 +51,17 @@ struct PrinterCameraCard: View {
         PrinterCamera.chosen(registry.selected?.cameraID, from: cameras)
     }
 
-    /// The sources to show now; the rest stop.
+    /// A page's address with the printer's sign-in; nil while not connected.
+    private func pageRequest(_ path: String) -> URLRequest? {
+        source == nil && isOnline ? printer.cameraRequest(path) : nil
+    }
+
+    /// The sources to feed now; the rest stop.
     private var polled: [PrinterCamera] {
+        PrinterCamera.withPictures(watched)
+    }
+
+    private var watched: [PrinterCamera] {
         guard isOnline, scenePhase == .active, let camera else { return [] }
         if isFullscreen { return fullscreenShown.isEmpty ? [camera] : fullscreenShown }
         return isOpen && isOnScreen ? [camera] : []
@@ -72,7 +82,10 @@ struct PrinterCameraCard: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             if isOpen, let camera {
-                CameraPicture(feed: feed(camera), camera: camera, isFullscreen: false) { isFullscreen = true }
+                CameraSourceView(
+                    camera: camera, isFullscreen: false, isShown: isOnScreen && !isFullscreen,
+                    feed: feed, pageRequest: pageRequest
+                ) { isFullscreen = true }
                     .disabled(!isOnline)
             }
         }
@@ -85,7 +98,7 @@ struct PrinterCameraCard: View {
         .fullScreenCover(isPresented: $isFullscreen, onDismiss: { fullscreenShown = [] }) {
             CameraFullscreen(
                 cameras: cameras, choice: choice, shown: $fullscreenShown,
-                feed: { feed($0) }
+                feed: { feed($0) }, pageRequest: { pageRequest($0) }
             ) {
                 // Back to portrait first, so the tab is never laid out sideways.
                 OrientationLock.allowLandscape(false)
@@ -138,6 +151,29 @@ struct PrinterCameraCard: View {
     }
 }
 
+/// One source: a picture, or a page.
+private struct CameraSourceView: View {
+    let camera: PrinterCamera
+    let isFullscreen: Bool
+    /// False while covered or off screen, where a page would go on loading.
+    let isShown: Bool
+    let feed: (PrinterCamera) -> CameraFeed
+    let pageRequest: (String) -> URLRequest?
+    let toggleFullscreen: () -> Void
+
+    var body: some View {
+        if case .page(let path) = camera.kind {
+            PrinterPageView(
+                request: isShown ? pageRequest(path) : nil, name: camera.name,
+                isFullscreen: isFullscreen, toggleFullscreen: toggleFullscreen
+            )
+            .id(camera.id)
+        } else {
+            CameraPicture(feed: feed(camera), camera: camera, isFullscreen: isFullscreen, toggleFullscreen: toggleFullscreen)
+        }
+    }
+}
+
 /// The picture with its status line; over the printer's screen it takes touches.
 private struct CameraPicture: View {
     @ObservedObject var feed: CameraFeed
@@ -162,7 +198,7 @@ private struct CameraPicture: View {
                 statusLine
                 if !isFullscreen {
                     Spacer(minLength: 0)
-                    expandButton
+                    CameraExpandButton(action: toggleFullscreen)
                 }
             }
         }
@@ -199,17 +235,6 @@ private struct CameraPicture: View {
         }
     }
 
-    private var expandButton: some View {
-        Button(action: toggleFullscreen) {
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                .font(.body.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Full Screen", comment: "VoiceOver label of the button on the Printer tab's camera picture that shows it full screen."))
-    }
-
     @ViewBuilder
     private var statusLine: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -242,6 +267,22 @@ private struct CameraPicture: View {
     }
 }
 
+/// Full Screen, under a source's picture or page.
+struct CameraExpandButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Full Screen", comment: "VoiceOver label of the button on the Printer tab's camera picture that shows it full screen."))
+    }
+}
+
 /// The source picker: segments, one per source (owner, 2026-12-08: the
 /// menu flickered while open, its rows fading 2–3 times a second as the
 /// Printer tab updated live). Where the names do not fit, the menu.
@@ -271,7 +312,7 @@ private struct CameraSourcePicker: View {
         Menu {
             Picker(selection: choice) {
                 ForEach(cameras) { option in
-                    Label(option.name, systemImage: option.kind == .screen ? "rectangle.and.hand.point.up.left" : "video")
+                    Label(option.name, systemImage: option.kind == .camera ? "video" : "rectangle.and.hand.point.up.left")
                         .tag(option.id)
                 }
             } label: {
@@ -305,6 +346,7 @@ private struct CameraFullscreen: View {
     /// Set to what is on screen, so only those get pictures.
     @Binding var shown: [PrinterCamera]
     let feed: (PrinterCamera) -> CameraFeed
+    let pageRequest: (String) -> URLRequest?
     let close: () -> Void
 
     private var current: PrinterCamera? { PrinterCamera.chosen(choice.wrappedValue, from: cameras) }
@@ -327,11 +369,18 @@ private struct CameraFullscreen: View {
         .onDisappear { OrientationLock.allowLandscape(false) }
     }
 
+    private func fullscreenSource(_ camera: PrinterCamera) -> some View {
+        CameraSourceView(
+            camera: camera, isFullscreen: true, isShown: true,
+            feed: feed, pageRequest: pageRequest, toggleFullscreen: close
+        )
+    }
+
     /// Portrait: every source, the printer's order, under the Close button.
     private var stack: some View {
         VStack(spacing: 12) {
             ForEach(cameras) { camera in
-                CameraPicture(feed: feed(camera), camera: camera, isFullscreen: true, toggleFullscreen: close)
+                fullscreenSource(camera)
             }
         }
         .padding(.top, 60)
@@ -342,7 +391,9 @@ private struct CameraFullscreen: View {
     private var pages: some View {
         TabView(selection: Binding(get: { current?.id ?? "" }, set: { choice.wrappedValue = $0 })) {
             ForEach(cameras) { camera in
-                CameraPicture(feed: feed(camera), camera: camera, isFullscreen: true, toggleFullscreen: close)
+                fullscreenSource(camera)
+                    // A page has its own buttons at the top, under the picker.
+                    .padding(.top, PrinterCamera.withPictures([camera]).isEmpty ? 64 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .tag(camera.id)
             }

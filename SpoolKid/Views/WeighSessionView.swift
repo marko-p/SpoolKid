@@ -954,10 +954,9 @@ struct WeighSessionView: View {
     }
 
     /// Resolves the tag through `ScanResolutionService` rather than
-    /// `findSpool(byCardUID:)` alone. That call is tier 2 of three: it misses a
-    /// tag carrying an embedded spool id (tier 1) and a UID only the on-device
-    /// ledger knows (tier 3), and it searches archived spools as well as
-    /// active ones.
+    /// `findSpool(byCardUID:)` alone. That call misses a tag carrying an
+    /// embedded spool id, and it searches archived spools as well as active
+    /// ones.
     ///
     /// `resolveMappedSpool` FIRST, then the two-pass `resolve` as a fallback.
     ///

@@ -135,9 +135,10 @@ nonisolated enum AceText {
 
     // MARK: - Bays
 
-    /// `headPhase` is the feed phase of the toolhead the bay is in: while that
-    /// head loads or unloads, the lane itself may only follow, yet the bay is busy.
-    static func bayState(_ bay: AceBay, headPhase: FeedPhase? = nil, locale: Locale = .current) -> String {
+    /// `position` replaces "Ready" and the motion words where the printer says
+    /// where the filament is; `short` leaves the toolhead out, for a card that
+    /// names it under the text.
+    static func bayState(_ bay: AceBay, position: FilamentPosition? = nil, short: Bool = false, locale: Locale = .current) -> String {
         if !bay.hasFilament {
             return String(localized: LocalizedStringResource("Empty", locale: locale, comment: "Printer tab: an ACE 2 Pro bay has no filament in it."))
         }
@@ -149,24 +150,52 @@ nonisolated enum AceText {
         if let error = bay.error, !error.isEmpty {
             return error
         }
+        if let position { return Self.position(position, short: short, locale: locale) }
         switch bay.motion {
         case .loading:
             return String(localized: LocalizedStringResource("Loading", locale: locale, comment: "Printer tab: an ACE 2 Pro bay is loading filament in."))
         case .feeding:
             return String(localized: LocalizedStringResource("Feeding", locale: locale, comment: "Printer tab: an ACE 2 Pro bay is feeding filament to the toolhead."))
         case .idle, .following:
-            if headPhase == .loading {
-                return String(localized: LocalizedStringResource("Loading", locale: locale, comment: "Printer tab: an ACE 2 Pro bay is loading filament in."))
-            }
-            if headPhase == .unloading {
-                return String(localized: LocalizedStringResource("Unloading", locale: locale, comment: "Printer tab: an ACE 2 Pro bay is unloading filament, including rolling back a failed load."))
-            }
             return String(localized: LocalizedStringResource("Ready", locale: locale, comment: "Printer tab: an ACE 2 Pro bay holds filament and is ready to feed."))
         case .unloading, .rollingBack:
             return String(localized: LocalizedStringResource("Unloading", locale: locale, comment: "Printer tab: an ACE 2 Pro bay is unloading filament, including rolling back a failed load."))
         case .other(let raw):
             return spelledOut(raw)
         }
+    }
+
+    // MARK: - Filament position
+
+    static func position(_ position: FilamentPosition, short: Bool = false, locale: Locale = .current) -> String {
+        func name(_ toolhead: Int) -> String { "T\(toolhead + 1)" }
+        let text: LocalizedStringResource = switch position {
+        case .parked:
+            short
+                ? LocalizedStringResource("Parked (filament position)", defaultValue: "Parked", locale: locale, comment: "Printer tab, ACE bay on its card, short form with little room: where an ACE bay's filament is: in the ACE, not fed to the toolhead.")
+                : LocalizedStringResource("Parked in ACE", locale: locale, comment: "Printer tab, state row: where an ACE bay's filament is: in the ACE, not fed to the toolhead.")
+        case .moving where short:
+            LocalizedStringResource("Moving (filament position)", defaultValue: "Moving", locale: locale, comment: "Printer tab, ACE bay on its card, short form with little room: where an ACE bay's filament is: being fed to the toolhead, not there yet.")
+        case .moving(let toolhead):
+            LocalizedStringResource("Moving to \(name(toolhead))", locale: locale, comment: "Printer tab, state row: where an ACE bay's filament is: being fed to the toolhead, not there yet. The placeholder is the toolhead such as T2.")
+        case .atToolhead where short:
+            LocalizedStringResource("At toolhead (filament position)", defaultValue: "At toolhead", locale: locale, comment: "Printer tab, ACE bay on its card, short form with little room: where an ACE bay's filament is: at the toolhead, but not loaded.")
+        case .atToolhead(let toolhead):
+            LocalizedStringResource("At \(name(toolhead))", locale: locale, comment: "Printer tab, state row: where an ACE bay's filament is: at the toolhead, but not loaded. The placeholder is the toolhead such as T2.")
+        case .loaded where short:
+            LocalizedStringResource("Loaded", locale: locale, comment: "Printer tab, toolhead card: filament is at the toolhead.")
+        case .loaded(let toolhead):
+            LocalizedStringResource("Loaded in \(name(toolhead))", locale: locale, comment: "Printer tab, state row: where an ACE bay's filament is: loaded in the toolhead. The placeholder is the toolhead such as T2.")
+        case .returning:
+            short
+                ? LocalizedStringResource("Returning (filament position)", defaultValue: "Returning", locale: locale, comment: "Printer tab, ACE bay on its card, short form with little room: where an ACE bay's filament is: being pulled back to the ACE.")
+                : LocalizedStringResource("Returning to ACE", locale: locale, comment: "Printer tab, state row: where an ACE bay's filament is: being pulled back to the ACE.")
+        case .stoppedBefore where short:
+            LocalizedStringResource("Stopped (filament position)", defaultValue: "Stopped", locale: locale, comment: "Printer tab, ACE bay on its card, short form with little room: where an ACE bay's filament is: a load or unload failed and the filament is not at the toolhead; where exactly is unknown.")
+        case .stoppedBefore(let toolhead):
+            LocalizedStringResource("Stopped before \(name(toolhead))", locale: locale, comment: "Printer tab, state row: where an ACE bay's filament is: a load or unload failed and the filament is not at the toolhead; where exactly is unknown. The placeholder is the toolhead such as T2.")
+        }
+        return String(localized: text)
     }
 
     // MARK: - Time left

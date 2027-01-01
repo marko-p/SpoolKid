@@ -6,9 +6,10 @@
 //  recorded as tags are written/read, KEYED BY BACKEND (kind + server URL, or
 //  the Library): spool ids are only meaningful on the backend that issued them,
 //  and Library and server ids both start at small integers. Feeds Home-tab
-//  tag-coverage stats and a ScanResolutionService fallback. Safe to mutate
-//  from NFCManager's non-@MainActor callbacks (serial queue guards the
-//  dictionary + persistence).
+//  tag-coverage stats and the Backend page's copy of remembered links. It never
+//  answers a scan: rows outlive the links they came from. Safe to mutate from
+//  NFCManager's non-@MainActor callbacks (serial queue guards the dictionary +
+//  persistence).
 //
 
 //

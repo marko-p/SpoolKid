@@ -23,7 +23,7 @@ struct SpoolFormAlertTests {
     @Test func aShelfTagSaysWhatContinuingDoes() {
         let alert = SpoolFormAlert.shelfTag(uid: "04AA", name: "Shelf A")
         #expect(alert.title == "That's a Location Tag")
-        #expect(alert.message == "This tag labels Shelf A. Continuing clears the tag and links it to this spool — you will be asked to hold it against the phone once more.")
+        #expect(alert.message == "This tag labels Shelf A. Continuing clears the tag and links it to this spool. Keep the tag at hand: it's needed once more.")
     }
 
     @Test func aMoveAsksTheSpoolFormsQuestion() {

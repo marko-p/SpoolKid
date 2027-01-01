@@ -7,7 +7,7 @@
 //  1. Welcome + NFC format selection (full-screen cards with printer brand hints)
 //  2. Backend selection (Library / Spoolman / FilaMan) + that backend's
 //     connection form (skippable) — delegates to the per-backend forms
-//  3. Snapmaker U1 connection (skippable) — the Printer tab appears once set up
+//  3. Printer connection, a Snapmaker U1 or another Klipper printer (skippable) — the Printer tab appears once set up
 //  4. Completion confirmation + how spools are identified (Tag Identity)
 //
 
@@ -28,7 +28,7 @@ struct WelcomeGuideView: View {
     /// The backend this launch is actually running, from the live
     /// `SpoolDataStore`. The guide WRITES the user's choice but cannot make it
     /// current: `ContentView.init` builds the repository once, before the guide
-    /// is ever presented. Step 3 compares the two and says so when they differ,
+    /// is ever presented. The last step compares the two and says so when they differ,
     /// rather than implying a backend is in use that is not.
     let activeKind: BackendKind
 
@@ -40,9 +40,12 @@ struct WelcomeGuideView: View {
     /// shared surfaces F34 was about.
     private var availability = BackendAvailability()
 
-    @State private var currentStep = 0
+    @AppStorage(AppConfig.tagFormatChoicePendingKey) private var tagFormatChoicePending: Bool = false
+    @State private var currentStep: Step
     @State private var selectedFormat: TagFormat = .openSpool
-    @State private var selectedBackend: BackendKind = .local
+    /// Starts on the running backend: the guide can be restarted from Settings,
+    /// and a plain Continue must not switch the user off their server.
+    @State private var selectedBackend: BackendKind
     @State private var showSkipSummary = false
     @EnvironmentObject private var printers: PrinterRegistry
     @State private var printerDraft = ""
@@ -50,7 +53,28 @@ struct WelcomeGuideView: View {
     @State private var addedPrinterID: UUID?
     @State private var printerProblem: String?
 
-    private let totalSteps = 4
+    enum Step: Hashable {
+        case format, backend, printer, completion
+    }
+
+    /// The tag format is asked only where something can write a tag: first on
+    /// a device with NFC; on one without, only once a U1 is added, after it.
+    nonisolated static func steps(_ readers: ReaderAvailability) -> [Step] {
+        if readers.deviceReadsNFC { return [.format, .backend, .printer, .completion] }
+        return readers.printerReadersConfigured
+            ? [.backend, .printer, .format, .completion]
+            : [.backend, .printer, .completion]
+    }
+
+    private var steps: [Step] {
+        Self.steps(ContentView.readerAvailability(
+            deviceReadsNFC: DeviceNFC.current, printers: printers.printers, plugin: nil, isOnline: false))
+    }
+
+    private func goToNextStep() {
+        guard let index = steps.firstIndex(of: currentStep), index + 1 < steps.count else { return }
+        withAnimation { currentStep = steps[index + 1] }
+    }
 
     /// Spelled out because `availability` is a private stored property of a
     /// non-property-wrapper type, which would otherwise make the memberwise
@@ -65,6 +89,8 @@ struct WelcomeGuideView: View {
         _spoolManService = ObservedObject(wrappedValue: spoolManService)
         _filaManService = ObservedObject(wrappedValue: filaManService)
         self.activeKind = activeKind
+        _selectedBackend = State(initialValue: activeKind)
+        _currentStep = State(initialValue: DeviceNFC.current ? .format : .backend)
     }
 
     private var backendCapabilities: BackendCapabilities { .for(selectedBackend) }
@@ -85,10 +111,14 @@ struct WelcomeGuideView: View {
 
             // Step content
             TabView(selection: $currentStep) {
-                welcomeStep.tag(0)
-                backendStep.tag(1)
-                printerStep.tag(2)
-                completionStep.tag(3)
+                ForEach(steps, id: \.self) { step in
+                    switch step {
+                    case .format: formatStep
+                    case .backend: backendStep
+                    case .printer: printerStep
+                    case .completion: completionStep
+                    }
+                }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut(duration: 0.3), value: currentStep)
@@ -96,9 +126,7 @@ struct WelcomeGuideView: View {
         .interactiveDismissDisabled()
         .keyboardDoneBar()
         .onAppear {
-            if let format = TagFormat(rawValue: nfcTagFormat) {
-                selectedFormat = format
-            }
+            selectedFormat = TagFormatChoice.starting(stored: nfcTagFormat, deviceReadsNFC: DeviceNFC.current)
         }
     }
 
@@ -174,84 +202,44 @@ struct WelcomeGuideView: View {
 
     private var stepIndicator: some View {
         HStack(spacing: 8) {
-            ForEach(0..<totalSteps, id: \.self) { index in
+            let current = steps.firstIndex(of: currentStep) ?? 0
+            ForEach(steps.indices, id: \.self) { index in
                 Capsule()
-                    .fill(index <= currentStep ? Color.accentColor : Color(.systemGray4))
-                    .frame(width: index == currentStep ? 24 : 8, height: 8)
+                    .fill(index <= current ? Color.accentColor : Color(.systemGray4))
+                    .frame(width: index == current ? 24 : 8, height: 8)
                     .animation(.spring(response: 0.3, dampingFraction: 0.7), value: currentStep)
             }
         }
     }
 
-    // MARK: - Step 1: Welcome + NFC Format
+    // MARK: - Tag Format
 
-    private var welcomeStep: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 20) {
-                    // Header
-                    VStack(spacing: 8) {
-                        Image("SpoolKidLogo")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 80, height: 80)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .padding(.bottom, 4)
-                        Text("Welcome to SpoolKid", comment: "Welcome guide first step title. SpoolKid is the app name, do not translate it.")
-                            .font(.largeTitle.bold())
-                        Text("Your NFC filament tag companion. Choose the tag format that matches your printer.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 24)
-                    }
-                    .padding(.top, 16)
-
-                    // Format cards
-                    VStack(spacing: 12) {
-                        ForEach(TagFormat.allCases) { format in
-                            FormatCard(
-                                format: format,
-                                isSelected: selectedFormat == format
-                            ) {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    selectedFormat = format
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .padding(.bottom, 24)
-            }
-
-            // Continue button
-            Button {
-                nfcTagFormat = selectedFormat.rawValue
-                withAnimation { currentStep = 1 }
-            } label: {
-                Text("Continue")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-            }
-            .buttonStyle(.borderedProminent)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
+    private var formatStep: some View {
+        TagFormatStep(deviceReadsNFC: DeviceNFC.current, format: $selectedFormat) {
+            nfcTagFormat = selectedFormat.rawValue
+            goToNextStep()
         }
     }
 
-    // MARK: - Step 2: Backend
+    // MARK: - Backend
 
     private var backendStep: some View {
         ScrollView {
             VStack(spacing: 20) {
                     // Header
                     VStack(spacing: 8) {
-                        Image(systemName: backendCapabilities.tabSymbol)
-                            .font(.system(size: 48))
-                            .foregroundColor(.accentColor)
-                            .padding(.bottom, 4)
+                        if steps.first == .backend {
+                            // The guide opens here on a device without NFC.
+                            WelcomeLogo()
+                            Text("Welcome to SpoolKid", comment: "Welcome guide first step title. SpoolKid is the app name, do not translate it.")
+                                .font(.headline)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Image(systemName: backendCapabilities.tabSymbol)
+                                .font(.system(size: 48))
+                                .foregroundColor(.accentColor)
+                                .padding(.bottom, 4)
+                        }
                         Text(Self.backendStepTitle(backendCapabilities))
                             .font(.largeTitle.bold())
                             .multilineTextAlignment(.center)
@@ -313,7 +301,7 @@ struct WelcomeGuideView: View {
             VStack(spacing: 10) {
                 Button {
                     commitBackendChoice(selectedBackend)
-                    withAnimation { currentStep = 2 }
+                    goToNextStep()
                 } label: {
                     Text("Continue")
                         .font(.headline)
@@ -353,7 +341,7 @@ struct WelcomeGuideView: View {
                 // reached is what the F37 dead-end screen was about.
                 selectedBackend = .local
                 commitBackendChoice(.local)
-                withAnimation { currentStep = 2 }
+                goToNextStep()
             }
             Button("Connect Instead", role: .cancel) { }
         } message: {
@@ -379,7 +367,7 @@ struct WelcomeGuideView: View {
         UserDefaults.standard.set(kind.rawValue, forKey: AppConfig.backendKindKey)
     }
 
-    // MARK: - Step 3: Printer
+    // MARK: - Printer
 
     /// What the printer step says about the connection, or nil before one is tried.
     nonisolated static func printerStatusText(_ connection: PrinterConnection) -> String? {
@@ -400,10 +388,10 @@ struct WelcomeGuideView: View {
                         .font(.system(size: 48))
                         .foregroundColor(.accentColor)
                         .padding(.bottom, 4)
-                    Text("Connect Your Snapmaker U1")
+                    Text("Connect Your Printer", comment: "Welcome guide printer step: title.")
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
-                    Text("See what each toolhead holds and load Library spools into them from the Printer tab. SpoolKid talks to the printer over your local network, with no pairing.")
+                    Text("For a Snapmaker U1 or another Klipper printer: see what each toolhead holds and assign Library spools from the Printer tab. SpoolKid talks to the printer over your local network, with no pairing.", comment: "Welcome guide printer step: what connecting the printer is for. Snapmaker U1, Klipper and SpoolKid are product names; keep them.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -440,7 +428,7 @@ struct WelcomeGuideView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             Button {
-                withAnimation { currentStep = 3 }
+                goToNextStep()
             } label: {
                 Text(printers.hasPrinters
                     ? String(localized: "Continue", comment: "Button that moves to the next step of the Welcome guide (here: the printer step, shown once a printer address is entered); also closes the What's New sheet.")
@@ -471,7 +459,7 @@ struct WelcomeGuideView: View {
         }
     }
 
-    // MARK: - Step 4: Completion
+    // MARK: - Completion
 
     private var completionStep: some View {
         VStack(spacing: 0) {
@@ -489,11 +477,13 @@ struct WelcomeGuideView: View {
                             .font(.largeTitle.bold())
 
                         VStack(spacing: 12) {
-                            summaryRow(
-                                icon: "dot.radiowaves.left.and.right",
-                                label: "Tag Format",
-                                value: selectedFormat.displayName
-                            )
+                            if steps.contains(.format) {
+                                summaryRow(
+                                    icon: "dot.radiowaves.left.and.right",
+                                    label: "Tag Format",
+                                    value: selectedFormat.displayName
+                                )
+                            }
                             summaryRow(
                                 icon: backendCapabilities.tabSymbol,
                                 label: "Library",
@@ -552,7 +542,9 @@ struct WelcomeGuideView: View {
                                 .padding(.horizontal, 32)
                         }
 
-                        Text("You can change the tag format and the printer anytime in Settings, and the library and how spools are identified in Library → \(backendCapabilities.connectionRowLabel). Contextual tips will help you discover features as you explore.")
+                        (steps.contains(.format)
+                            ? Text("You can change the tag format and the printer anytime in Settings, and the library and how spools are identified in Library → \(backendCapabilities.connectionRowLabel). Contextual tips will help you discover features as you explore.")
+                            : Text("You can change the printer anytime in Settings, and the library and how spools are identified in Library → \(backendCapabilities.connectionRowLabel). Contextual tips will help you discover features as you explore.", comment: "Welcome guide completion step: closing note on a device that was not asked for a tag format. %@ is the label of the first row in the Library tab: the server name (Spoolman, FilaMan) or \"Library Mode\"."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -574,6 +566,7 @@ struct WelcomeGuideView: View {
             }
 
             Button {
+                tagFormatChoicePending = !steps.contains(.format)
                 hasCompletedWelcome = true
             } label: {
                 Text("Get Started")
@@ -601,6 +594,113 @@ struct WelcomeGuideView: View {
                 .fontWeight(.medium)
         }
         .padding(.vertical, 6)
+    }
+}
+
+// MARK: - Tag Format Step
+
+private struct WelcomeLogo: View {
+    var body: some View {
+        Image("SpoolKidLogo")
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: 80, height: 80)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.bottom, 4)
+    }
+}
+
+/// Chooses the tag format. It greets a device with NFC; one without sees it
+/// once a U1 is added, in the guide or later in `TagFormatChoiceSheet`.
+private struct TagFormatStep: View {
+    let deviceReadsNFC: Bool
+    @Binding var format: TagFormat
+    let onContinue: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 20) {
+                    VStack(spacing: 8) {
+                        header
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
+
+                    VStack(spacing: 12) {
+                        ForEach(TagFormatChoice.offered(deviceReadsNFC: deviceReadsNFC)) { offered in
+                            FormatCard(format: offered, isSelected: format == offered) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { format = offered }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .padding(.bottom, 24)
+            }
+
+            Button(action: onContinue) {
+                Text("Continue")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+        }
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        if deviceReadsNFC {
+            WelcomeLogo()
+            Text("Welcome to SpoolKid", comment: "Welcome guide first step title. SpoolKid is the app name, do not translate it.")
+                .font(.largeTitle.bold())
+            Text("Your NFC filament tag companion. Choose the tag format that matches your printer.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } else {
+            Image(systemName: "tag")
+                .font(.system(size: 48))
+                .foregroundColor(.accentColor)
+                .padding(.bottom, 4)
+            Text("Choose a Tag Format", comment: "Title of the tag format choice on a device without NFC, shown once a Snapmaker U1 is added.")
+                .font(.largeTitle.bold())
+            Text("With SpoolKid RFID Writer installed, your U1's RFID readers can write filament tags. Choose the format for them. You can change it anytime in Settings.", comment: "Tag format choice on a device without NFC, shown once a Snapmaker U1 is added. SpoolKid RFID Writer is the printer plugin's name; keep it.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Which formats the choice offers.
+nonisolated enum TagFormatChoice {
+    /// A U1 can't write OpenPrintTag's tags, so a device that writes only
+    /// through one is not offered it.
+    static func offered(deviceReadsNFC: Bool) -> [TagFormat] {
+        TagFormat.allCases.filter { deviceReadsNFC || $0 != .openPrintTag }
+    }
+
+    static func starting(stored: String, deviceReadsNFC: Bool) -> TagFormat {
+        offered(deviceReadsNFC: deviceReadsNFC).first { $0.rawValue == stored } ?? .openSpool
+    }
+}
+
+/// The step the welcome guide skipped, raised by `ContentView` once a U1 is
+/// saved. Swiping it away keeps the current format.
+struct TagFormatChoiceSheet: View {
+    @AppStorage(AppConfig.nfcTagFormatKey) private var nfcTagFormat: String = TagFormat.openSpool.rawValue
+    @State private var format: TagFormat = .openSpool
+    let onDone: () -> Void
+
+    var body: some View {
+        TagFormatStep(deviceReadsNFC: DeviceNFC.current, format: $format) {
+            nfcTagFormat = format.rawValue
+            onDone()
+        }
+        .onAppear { format = TagFormatChoice.starting(stored: nfcTagFormat, deviceReadsNFC: DeviceNFC.current) }
     }
 }
 

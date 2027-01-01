@@ -163,7 +163,7 @@ struct AceBayContent: View {
                 let name = toolhead.name
                 Text("Feeds \(name)", comment: "Bay sheet: the toolhead this bay feeds. The placeholder is the toolhead such as T4.")
             }
-            LabeledContent(String(localized: "State", comment: "Bay sheet row label: the bay's state, such as Ready or Blocked."), value: AceText.bayState(bay, headPhase: printer.headPhase(of: bay)))
+            LabeledContent(String(localized: "State", comment: "Bay sheet row label: the bay's state, such as Parked in ACE or Blocked."), value: AceText.bayState(bay, position: printer.position(of: bay)))
             if bay.isBlocked {
                 Text("The filament doesn't move. Clear the tube, then pull the filament out and push it in again.", comment: "Bay sheet: what to do when an ACE bay's filament is blocked.")
                     .font(.subheadline).foregroundStyle(.orange)
@@ -279,7 +279,7 @@ struct AceBayContent: View {
 }
 
 /// The Spool page, built where the store is in scope.
-private struct SpoolPageLink: View {
+struct SpoolPageLink: View {
     let spoolID: Int
     @EnvironmentObject private var store: SpoolDataStore
 

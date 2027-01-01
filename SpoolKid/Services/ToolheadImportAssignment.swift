@@ -132,7 +132,8 @@ extension ToolheadImportAssignment {
         let sharesSpoolman = PrinterService.sharesSpoolman(printerServer: printer.spoolmanServer, connectionTarget: store.connectionTarget)
         return ToolheadAssignmentWarning.line(
             toolhead: toolhead, tag: tag, capabilities: capabilities,
-            spoolLinkResolves: sharesSpoolman && capabilities.assignsSpoolID && !spool.cardUIDs.isEmpty,
+            // SpoolLink's rule; under Bespok3d the tag's own data wins by default.
+            spoolLinkResolves: sharesSpoolman && capabilities.assignsSpoolID && !capabilities.linksSpoolByTool && !spool.cardUIDs.isEmpty,
             otherSpoolman: !sharesSpoolman && capabilities.assignsSpoolID
         )
     }

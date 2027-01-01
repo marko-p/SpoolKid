@@ -56,9 +56,11 @@ enum AceSpoolOffer {
         feedOffer != .setFilament
     }
 
-    /// Data the bay's tag put on the toolhead reads "ACE tag", not "Set by hand".
-    static func source(for toolhead: ToolheadState, bay: AceBay?) -> ToolheadState.Source {
+    /// Data the bay's tag put on the toolhead reads "ACE tag", not "Set by hand";
+    /// a spool multiACE bound to the bay reads "Spoolman", whatever the tag says.
+    static func source(for toolhead: ToolheadState, bay: AceBay?, ace: AceStatus = AceStatus(units: [])) -> ToolheadState.Source {
         let source = toolhead.source
+        if source == .byHand, ace.boundSpoolID(for: toolhead) != nil { return .spoolman }
         guard source == .byHand, bay?.tagUID != nil, let tagColor = bay?.tagColorHex,
               let first = toolhead.colorHexes.first,
               first.caseInsensitiveCompare(tagColor) == .orderedSame else { return source }

@@ -60,8 +60,13 @@ struct SpoolmanTabView: View {
     /// screen: a popover anchored on this root would present over it.
     @State private var isRootOnScreen = false
 
+    /// Also false from the tap that opens a screen, not only once the list has
+    /// gone: that tap retires the button's tip and makes the next one current,
+    /// which iOS 27 leaves up over the pushed screen. The split pushes nothing
+    /// over the list.
     private var showsFirstRunTips: Bool {
         isRootOnScreen && !hidesFirstRunTips
+            && (showsSplit || page == nil) && !showingAddSpoolFlow
     }
 
     /// Read for the grouping tip only; the list owns the setting.

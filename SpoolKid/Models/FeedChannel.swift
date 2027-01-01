@@ -27,12 +27,15 @@ nonisolated struct FeedChannel: Equatable, Sendable {
     /// "preload_finish" with filament waiting at the feeder, "wait_insert"
     /// with none, and the in-between states. Empty when the printer sent none.
     let state: String
+    /// Whether filament reaches the toolhead's extruder; nil when the printer doesn't say.
+    let atExtruder: Bool?
 
-    init(action: String, error: String, filamentDetected: Bool, state: String = "") {
+    init(action: String, error: String, filamentDetected: Bool, state: String = "", atExtruder: Bool? = nil) {
         self.action = action
         self.error = error
         self.filamentDetected = filamentDetected
         self.state = state
+        self.atExtruder = atExtruder
     }
 
     /// Stands in for an error value of the wrong JSON type. Any error other
@@ -92,11 +95,37 @@ nonisolated enum FeedChannels {
                     action: channel["channel_action_state"] as? String ?? "",
                     error: channelError(channel["channel_error"]),
                     filamentDetected: channel["filament_detected"] as? Bool == true,
-                    state: channel["channel_state"] as? String ?? ""
+                    state: channel["channel_state"] as? String ?? "",
+                    atExtruder: channel["filament_at_extruder"] as? Bool
                 )
             }
         }
         return channels
+    }
+
+    /// Under multiACE a channel reads "wait_insert" after every restart, and
+    /// a spool put into the ACE doesn't move it on, so there multiACE's own
+    /// state decides: a head with a source is loaded, and an idle filled bay
+    /// waits to be loaded. Filament at the extruder that no source explains
+    /// (or a source without filament there) is left as it is, never guessed.
+    static func resolve(_ channels: [Int: FeedChannel], ace: AceStatus) -> [Int: FeedChannel] {
+        guard let multi = ace.multiAce else { return channels }
+        return Dictionary(uniqueKeysWithValues: channels.map { toolhead, channel in
+            guard channel.state == "wait_insert", multi.feeds(toolhead) else { return (toolhead, channel) }
+            let state: String
+            if multi.headSource[toolhead] != nil {
+                guard channel.atExtruder != false else { return (toolhead, channel) }
+                state = "load_finish"
+            } else {
+                guard channel.atExtruder != true, channel.filamentDetected,
+                      let bay = ace.bay(feeding: toolhead), bay.hasFilament, bay.motion == .idle else { return (toolhead, channel) }
+                state = "preload_finish"
+            }
+            return (toolhead, FeedChannel(
+                action: channel.action, error: channel.error, filamentDetected: channel.filamentDetected,
+                state: state, atExtruder: channel.atExtruder
+            ))
+        })
     }
 
     /// Absent or null means no error. A string is the error code. Anything

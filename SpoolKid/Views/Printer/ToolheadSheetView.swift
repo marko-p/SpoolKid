@@ -59,6 +59,14 @@ struct ToolheadSheetView: View {
     private var toolhead: ToolheadState? { printer.toolheads.first { $0.index == index } }
     /// The ACE bay that feeds this toolhead, when the printer has one.
     private var feedingBay: AceBay? { printer.ace.bay(feeding: index) }
+
+    /// Where the feeding ACE bay's filament is, else only whether the toolhead is loaded.
+    private func filamentState(_ toolhead: ToolheadState) -> String {
+        if let position = feedingBay.flatMap({ printer.position(of: $0) }) { return AceText.position(position) }
+        return FeedControlsPlan.headLoaded(channel: printer.feed[index], sensorLoaded: toolhead.isLoaded)
+            ? String(localized: "Loaded", comment: "Toolhead sheet, value of the Filament row: filament is at the toolhead.")
+            : String(localized: "Not loaded", comment: "Toolhead sheet, value of the Filament row: no filament is at the toolhead.")
+    }
     private var writesBlocked: Bool { printer.activity.blocksWrites || printer.connection != .online || working }
     /// Saving and linking go ahead during a print; only the assignment waits.
     private var importBlocked: Bool { printer.connection != .online || working || serverLink.isDown }
@@ -100,9 +108,7 @@ struct ToolheadSheetView: View {
                         } else {
                             Text("Nothing set").foregroundStyle(.secondary)
                         }
-                        LabeledContent("Filament", value: FeedControlsPlan.headLoaded(channel: printer.feed[index], sensorLoaded: toolhead.isLoaded)
-                            ? String(localized: "Loaded", comment: "Toolhead sheet, value of the Filament row: filament is at the toolhead.")
-                            : String(localized: "Not loaded", comment: "Toolhead sheet, value of the Filament row: no filament is at the toolhead."))
+                        LabeledContent("Filament", value: filamentState(toolhead))
                         if let id = toolhead.spoolID { LabeledContent("Spoolman Spool", value: "#\(id)") }
                         if let uid = toolhead.tagUID { LabeledContent("Tag", value: uid) }
                     }
@@ -534,7 +540,7 @@ struct ToolheadSheetView: View {
                 correction: FilamentCorrection.from(tag: tag, spool: spool, spools: store.spools)
             )
         }]
-        if ToolheadMismatch.phoneWritesTag(tagType: toolhead.tagType) {
+        if ToolheadMismatch.phoneWritesTag(tagType: toolhead.tagType, deviceReadsNFC: readers.deviceReadsNFC) {
             tiles.append(ToolheadTile(title: Self.writeTagTitle, systemImage: "iphone.radiowaves.left.and.right") {
                 rewriting = spool
             })

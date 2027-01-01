@@ -22,7 +22,7 @@ final class LibraryBottomToolbarUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(freshTips: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
             "-disableVocabularyRefresh", "YES", "-disableMessages", "YES", "-has_completed_welcome", "YES",
@@ -31,8 +31,10 @@ final class LibraryBottomToolbarUITests: XCTestCase {
             "-backend_kind", "local",
             "-ui_start_spoolman_tab"
         ]
+        if freshTips { app.launchArguments.append("-ui_fresh_tips") }
         app.pinEnglish()
         app.launch()
+        if freshTips { return app }
         let close = app.popovers.buttons["Close"]
         // The Library shows five tips in a row, each after the last closes.
         for _ in 0..<6 where close.waitForExistence(timeout: 3) {
@@ -55,6 +57,22 @@ final class LibraryBottomToolbarUITests: XCTestCase {
         locations.tap()
         XCTAssertTrue(app.staticTexts["Manage Locations"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["library.addSpool"].exists)
+    }
+
+    /// Opening Locations retires its tip, which makes the next one current as
+    /// the screen is pushed. iOS 27 left it up there; iOS 26 never showed it.
+    @MainActor
+    func testNoTipShowsOverAPushedScreen() {
+        let app = launch(freshTips: true)
+        XCTAssertTrue(app.popovers.buttons["Close"].waitForExistence(timeout: 10), "The Locations tip did not show")
+        let pushed = app.staticTexts["Manage Locations"]
+        // The first tap only hides the tip; the next one opens the screen.
+        for _ in 0..<3 where !pushed.exists {
+            app.buttons["spoolman.manageLocations"].tap()
+            _ = pushed.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(pushed.exists, app.debugDescription)
+        XCTAssertFalse(app.popovers.firstMatch.waitForExistence(timeout: 4), "A tip shows over Manage Locations")
     }
 
     /// The prominent Add Spool carries its tip on a transparent overlay; one

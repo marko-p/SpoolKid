@@ -112,6 +112,11 @@ nonisolated enum PrinterCommands {
         return parts.joined(separator: " ")
     }
 
+    /// Links a tool to a Spoolman spool where Bespok3d keeps it; nil removes the link.
+    static func linkSpool(_ id: Int?, toolhead: Int) -> String {
+        "SET_GCODE_VARIABLE MACRO=T\(toolhead) VARIABLE=spool_id VALUE=\(id.map(String.init) ?? "None")"
+    }
+
     /// The firmware refuses to change an official toolhead, or one with a
     /// spool id when the command names none, unless it is forced.
     static func needsForce(_ toolhead: ToolheadState) -> Bool {

@@ -84,6 +84,35 @@ private let paxxWebcams: [[String: Any]] = [
         #expect(PrinterCamera.list(webcams: webcams, stack: .extendedFirmware).isEmpty)
     }
 
+    /// The owner's U1 on 2026-12-23: multiACE's "Add as a camera in Fluidd"
+    /// stores no snapshot, and Fluidd over HTTPS needs a longer query.
+    private func multiACE(_ stream: String, name: String = "multiACE") -> [String: Any] {
+        ["name": name, "service": "iframe", "stream_url": stream, "snapshot_url": "", "uid": "4a6d76f1"]
+    }
+
+    @Test(arguments: ["/multiace/?panel=1", "/multiace/?panel=1&sw=/api/"])
+    func theMultiACEPanelIsAPage(stream: String) {
+        let cameras = PrinterCamera.list(webcams: paxxWebcams + [multiACE(stream)], stack: .bespok3d)
+        #expect(cameras.map(\.kind) == [.camera, .screen, .page(path: stream)])
+        #expect(cameras.last?.name == "multiACE")
+        #expect(cameras.last?.id == "4a6d76f1")
+    }
+
+    @Test(arguments: ["/multiace/", "/fluidd/?panel=1", "http://elsewhere.example/multiace/?panel=1", "//elsewhere.example/multiace/?panel=1"])
+    func otherPagesAreNotThePanel(stream: String) {
+        #expect(PrinterCamera.list(webcams: [multiACE(stream)], stack: .extendedFirmware).isEmpty)
+    }
+
+    @Test func aStockPrinterWithThePanelKeepsItsBuiltInCamera() {
+        let cameras = PrinterCamera.list(webcams: [multiACE("/multiace/?panel=1")], stack: .stock)
+        #expect(cameras.map(\.kind) == [.camera, .page(path: "/multiace/?panel=1")])
+    }
+
+    @Test func aPageHasNoPictureToFeed() {
+        let cameras = PrinterCamera.list(webcams: paxxWebcams + [multiACE("/multiace/?panel=1")], stack: .bespok3d)
+        #expect(PrinterCamera.withPictures(cameras).map(\.kind) == [.camera, .screen])
+    }
+
     @Test func theStoredChoiceWinsWhileTheCameraIsThere() {
         let cameras = PrinterCamera.list(webcams: paxxWebcams, stack: .extendedFirmware)
         #expect(PrinterCamera.chosen(cameras[1].id, from: cameras) == cameras[1])

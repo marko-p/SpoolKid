@@ -90,8 +90,13 @@ struct TagsTabView: View {
     /// pointing at that screen's own toolbar button.
     @State private var isRootOnScreen = false
 
+    /// Also false from the tap on a scan button until its result is dealt with:
+    /// that tap retires the button's tip and makes the next one current, and a
+    /// tip shown under the scan stays up over the result it pushes.
     private var showsFirstRunTips: Bool {
         isRootOnScreen && !hidesFirstRunTips
+            && !nfcManager.isScanning && nfcManager.scanResult == nil && nfcManager.alertMessage.isEmpty
+            && cameraSheetRoute == .none && scanResult == nil
     }
 
     enum CameraSheetRoute: Equatable {

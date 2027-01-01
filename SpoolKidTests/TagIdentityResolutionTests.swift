@@ -2,8 +2,8 @@
 //  TagIdentityResolutionTests.swift
 //  SpoolKidTests
 //
-//  Spec §3: a tag's spool_id identifies only in Spool ID mode; links and the
-//  ledger resolve in every mode.
+//  Spec §3: a tag's spool_id identifies only in Spool ID mode; links resolve
+//  in every mode, and the on-device ledger in none.
 //
 
 import Foundation
@@ -76,13 +76,12 @@ struct TagIdentityResolutionTests {
     }
 
     @Test(arguments: [spoolID, links, neither])
-    func theLedgerResolvesInEveryMode(identity: TagIdentityPolicy) async {
+    func theLedgerResolvesInNoMode(identity: TagIdentityPolicy) async {
         let ledger = makeIsolatedLedger()
         ledger.record(uid: "04CC", spoolId: 7)
         let r = await service(identity, spools: [Self.spool(7)], ledger: ledger).resolve(
             ScanResult(cardUID: "04CC", tagData: nil, format: nil), effectiveTagData: nil
         )
-        guard case .cardUIDSpool(let s, .onDeviceLedger) = r else { Issue.record("expected ledger hit, got \(r)"); return }
-        #expect(s.id == 7)
+        guard case .unknownTag = r else { Issue.record("expected an unknown tag, got \(r)"); return }
     }
 }

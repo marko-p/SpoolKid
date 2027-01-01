@@ -107,16 +107,28 @@ struct SpoolKidApp: App {
         // once the active backend's tag stores are known.
         TagIdentityMigration.persistFreshInstallIfNeeded()
 
-        // UI tests: every tip unseen, whatever earlier runs closed. Before
-        // `configure`, which TipKit requires of a reset. Debug builds only.
+        // Settings leaves a flag because TipKit can only be reset before it is
+        // configured: from a running app the reset throws and does nothing.
+        if UserDefaults.standard.bool(forKey: AppConfig.resetTipsKey) {
+            do {
+                try Tips.resetDatastore()
+                UserDefaults.standard.set(false, forKey: AppConfig.resetTipsKey)
+            } catch {
+                logger.error("Failed to reset the tips: \(error.localizedDescription)")
+            }
+        }
+
+        // UI tests: every tip unseen, whatever earlier runs closed. A store of
+        // its own, so the tips it leaves open don't cover the screens of the
+        // next test. Debug builds only.
+        var tipOptions: [Tips.ConfigurationOption] = [.displayFrequency(.immediate)]
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains(Self.uiFreshTipsArgument) {
-            try? Tips.resetDatastore()
+            tipOptions.append(.datastoreLocation(.url(
+                FileManager.default.temporaryDirectory.appending(path: "tips-\(UUID().uuidString)"))))
         }
         #endif
-        try? Tips.configure([
-            .displayFrequency(.immediate)
-        ])
+        try? Tips.configure(tipOptions)
     }
 
     /// Bumped to rebuild `ContentView` from scratch, which is the only way to
